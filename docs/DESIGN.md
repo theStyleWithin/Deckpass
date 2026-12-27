@@ -51,7 +51,11 @@ Game icons sent by a stranger stay blurred until you reveal them. **(proposed)**
 
 ## Parental controls
 
-Very good parental controls are a requirement. The list is **(proposed)**:
+Very good parental controls are a requirement. These are approved:
+
+![Parental controls mockup](parental-controls-mockup.png)
+
+The passing hours and block count shown are examples. Child mode leaves the hours for the parent to choose. **(proposed)**
 
 - A parent PIN that locks these settings
 - A one-tap child mode with the strictest settings
