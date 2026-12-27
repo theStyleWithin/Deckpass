@@ -77,7 +77,11 @@ The cafe is big and built for people who love customizing. Arranging it should b
 
 Furniture can be placed on a grid or freely.
 
-The cafe is **one room**, not split into sections: big, but not big for its own sake, and not so small that it limits decorating. **(proposed: 12 tables and 24 seats as the starting layout, on one screen with a narrow margin at each side for coins and buttons)**
+The cafe is **one room**, not split into sections: big, but not big for its own sake, and not so small that it limits decorating. The starting layout has 12 tables and 24 seats on one screen, with a narrow margin at each side for coins and buttons. This look and size are approved:
+
+![Cafe Deckadia mockup](cafe-mockup.png)
+
+The names, pictures and numbers in the mockup are made up.
 
 Tools **(proposed)**:
 
