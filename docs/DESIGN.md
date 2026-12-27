@@ -54,7 +54,9 @@ This flow is approved. Each step is its own screen in the app.
 
 ![First-time setup mockup](setup-mockup.png)
 
-Typing uses a keyboard built into the app. **(proposed)** The app must not say passing works while you play until that is proven on a real Deck. **(proposed)**
+Typing uses a keyboard built into the app, and it must not conflict with the Steam Deck's keyboard. **(untested)**
+
+**(proposed)** The app never opens Steam's keyboard by itself and leaves Steam + X to it. If text arrives from Steam's keyboard or a plugged-in keyboard, the built-in one steps aside and the text goes into the same box. The app must not say passing works while you play until that is proven on a real Deck. **(proposed)**
 
 ## Privacy
 
