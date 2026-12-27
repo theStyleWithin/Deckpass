@@ -110,6 +110,12 @@ A built-in music player, for anyone who would rather not hear lofi.
 - Keeps a library of your songs
 - **Never copies your files into its own folder.** It only remembers where they are.
 
+This screen is approved:
+
+![Music player mockup](music-player-mockup.png)
+
+The songs and folders shown are made up. Removing a song from the library leaves the file in place.
+
 **(proposed)** Add single songs or whole folders, including from the SD card; playlists, shuffle and repeat; also OGG, FLAC and WAV. The app never changes or deletes your files. A moved or missing song is marked, with a way to point to it again. Your library is never shared with people you pass.
 
 ### Customization
