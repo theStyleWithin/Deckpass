@@ -4,6 +4,7 @@ import time
 import pygame
 
 import art
+import family
 import recipes
 import report
 import pads
@@ -125,6 +126,10 @@ class CafeScreen(View):
             self.button(4, 28 + n * 30, 70, label, BTN, name)
         if app.demo:
             self.button(4, 124, 70, "+ DEMO", BTN, "demo")
+        if app.me.data["role"] == "parent":
+            self.button(4, 154, 70, "FAMILY", ROSE, "family")
+        if len(family.profiles(app.root)) > 1:
+            self.button(4, 184, 70, "SWITCH", TEAL, "switch")
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")

@@ -27,12 +27,14 @@ def blank():
     return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "os": True, "hide_machine": False, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
-            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": [], "before_child": {}}
+            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": [], "before_child": {}, "role": "adult"}
 
 
 class Me:
-    def __init__(self, folder):
+    def __init__(self, folder, tries=None):
         self.folder = Path(folder)
+        self.guardians = []             # parents' PINs, which open a child's settings
+        self.tries = Path(tries or folder) / "pin-tries.json"
         self.path = self.folder / "profile.json"
         self.data = blank()
         try:
@@ -56,9 +58,11 @@ class Me:
         self.data["blocked"] = [b for b in self.data["blocked"] if isinstance(b, dict)
                                 and isinstance(b.get("id"), str) and isinstance(b.get("name"), str)]
         self.data["blocked_games"] = [g for g in self.data["blocked_games"] if isinstance(g, str)][-BLOCKED_GAMES:]
+        if self.data["role"] not in ("adult", "parent", "child"):
+            self.data["role"] = "adult"
         self.data["cafe"] = "".join(c for c in self.data["cafe"] if c.isprintable())[:CAFE_MAX]
         # wrong guesses are kept on disk, so restarting the game does not buy more
-        tries = read_json(self.folder / "pin-tries.json", {})
+        tries = read_json(self.tries, {})
         wrong, until = tries.get("wrong"), tries.get("until")
         self.wrong = wrong if isinstance(wrong, int) else 0
         self.wait_until = until if isinstance(until, (int, float)) else 0.0
@@ -107,7 +111,7 @@ class Me:
         if self.wrong >= TRIES:
             self.wrong, self.wait_until = 0, time.time() + WAIT
         try:
-            write_json(self.folder / "pin-tries.json", {"wrong": self.wrong, "until": self.wait_until})
+            write_json(self.tries, {"wrong": self.wrong, "until": self.wait_until})
         except OSError:
             pass
         return right
@@ -117,10 +121,10 @@ class Me:
         self.data["pin"] = [salt, self._hash(pin, salt)]
 
     def check_pin(self, pin):
-        if not self.data["pin"]:
+        pins = self.guardians or ([self.data["pin"]] if self.data["pin"] else [])
+        if not pins:
             return True
-        salt, digest = self.data["pin"]
-        return secrets.compare_digest(self._hash(pin, salt), digest)
+        return any(secrets.compare_digest(self._hash(pin, salt), digest) for salt, digest in pins)
 
     @staticmethod
     def _hash(pin, salt):

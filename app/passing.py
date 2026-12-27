@@ -18,6 +18,7 @@ from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
+import family
 import games
 import hardware
 import recipes
@@ -101,25 +102,32 @@ class Advert(ServiceInterface):
 
 
 class Helper:
-    def __init__(self, bus, folder, home=None):
-        self.bus, self.folder, self.home = bus, Path(folder), home
-        self.key = card.load_key(self.folder / "key")
-        self.id = card.id_for(card.public_bytes(self.key))
-        self.card, self.built = b"", 0.0
+    def __init__(self, bus, folder, home=None, root=None):
+        self.bus, self.home = bus, home
+        # root holds what belongs to the whole device; folder is one profile's
+        self.root, self.family = Path(root or folder), root is not None
+        self.adopt(folder)
         self.allowed = {}       # device path -> peer id that said hello
         self.tried = {}         # device path -> monotonic time
         self.adapter, self.active, self.denied = None, False, False
         self.radio = False       # is Bluetooth on, for the tray light
-        self.me = Me(self.folder)
         self.on_visitor = None   # told how many have arrived today
 
     # ---- settings and our own card ------------------------------------------
+    def adopt(self, folder):
+        """Pass as this profile: its card, its visitors."""
+        self.folder = Path(folder)
+        self.key = card.load_key(self.folder / "key")
+        self.id = card.id_for(card.public_bytes(self.key))
+        self.card, self.built = b"", 0.0
+        self.me = Me(self.folder)
+
     def reload(self):
         self.me = Me(self.folder)
 
     def wanted(self):
         d = self.me.data
-        if (self.folder / "paused").exists():        # paused from the tray
+        if (self.root / "paused").exists():        # paused from the tray
             return False
         return d["done"] and self.me.passing_allowed(time.localtime().tm_hour)
 
@@ -219,9 +227,9 @@ class Helper:
     async def bluetooth_ready(self):
         """Is Bluetooth on? Switch it on only if you asked for that in the tray."""
         path, on = await self.find_adapter()
-        if on or not (self.folder / "bluetooth-on").exists():
+        if on or not (self.root / "bluetooth-on").exists():
             self.denied = False
-        if not on and (self.folder / "bluetooth-on").exists():
+        if not on and (self.root / "bluetooth-on").exists():
             self.unblock()
             await asyncio.sleep(min(TICK, 1))
             path, on = await self.find_adapter()
@@ -353,9 +361,14 @@ class Helper:
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
-        write_json(self.folder / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
+        write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
 
     async def step(self):
+        if self.family:             # whoever opened the game last
+            folder = family.active_folder(self.root)
+            if folder != self.folder:
+                await self.stop()
+                self.adopt(folder)
         self.reload()
         if not self.wanted():
             await self.stop()
@@ -410,7 +423,7 @@ async def serve():
     helper = None
     try:
         bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
-        helper = Helper(bus, data_dir())
+        helper = Helper(bus, family.active_folder(data_dir()), root=data_dir())
         quit_asked = asyncio.Event()
         tray = Tray(helper, quit_asked.set)
         helper.on_visitor = tray.notify

@@ -19,7 +19,8 @@ class Screens(View):
     """One focusable screen at a time: D-pad moves, confirm presses, touch taps."""
 
     def __init__(self, me, pictures=None, game_list=None, on_done=None,
-                 start="who", unlock=None):
+                 start="who", unlock=None, trusted=False, prompt=None, others=False,
+                 cancel=None):
         self.me, self.on_done = me, on_done
         self.d = me.data
         self.pictures = profile.find_pictures() if pictures is None else pictures
@@ -32,10 +33,13 @@ class Screens(View):
         self.external = False       # text is coming from another keyboard
         self.picture_at, self.page = -1, 0
         self.target, self.after = start, unlock
+        self.prompt, self.others, self.cancel = prompt, others, cancel
         self.on_set = None           # what to do once a new PIN is chosen
         self.unlocked = not self.d["pin"]
         locked = self.d["pin"] and (unlock or start == "parents" or
                                     (self.d["done"] and me.rule("lock_sharing")))
+        locked = locked and not trusted
+        self.unlocked = self.unlocked or trusted
         self.step = "pin" if locked else start
         if locked:
             self.open_keyboard("pin")
@@ -119,7 +123,9 @@ class Screens(View):
         elif name == "cancel":
             self.finish_typing(keep=False)
         elif name == "field":
-            if arg == "pin":
+            if arg == "pin" and d["role"] == "child":
+                self.note = "PARENTS CHANGE THEIR OWN PIN"
+            elif arg == "pin":
                 self.with_pin(lambda: self.open_keyboard("pin"))
             else:
                 self.open_keyboard(arg)
@@ -149,11 +155,28 @@ class Screens(View):
                 self.child_on(lambda: None)
         elif name == "adult":               # no PIN needed, nothing locked
             if d["child"]:
-                self.with_pin(lambda: (self.toggle_child(), self.act("go", "open")))
+                self.with_pin(lambda: (self.toggle_child(), self.act("go", "tick")))
+            else:
+                self.act("go", "tick")
+        elif name == "tick":
+            def flip():
+                d["role"] = "adult" if d["role"] == "parent" else "parent"
+            if d["role"] == "parent" and self.others:
+                self.note = "REMOVE THE CHILD PROFILES FIRST"
+            elif d["pin"]:
+                self.with_pin(flip)
+            else:
+                flip()
+        elif name == "ticked":
+            if d["role"] == "parent" and not d["pin"]:
+                self.on_set = lambda: self.act("go", "open")
+                self.open_keyboard("pin")
             else:
                 self.act("go", "open")
         elif name == "kid":
-            if d["child"]:
+            if self.others:
+                self.note = "ADD A CHILD UNDER FAMILY"
+            elif d["child"]:
                 self.act("go", "open")
             else:
                 self.child_on(lambda: self.act("go", "open"))
@@ -189,10 +212,14 @@ class Screens(View):
         elif name == "go":
             if arg == "games" and self.step == "who" and not d["name"]:
                 self.note = "TYPE A NAME FIRST"
+            elif arg == "child" and d["role"] == "child":
+                self.step, self.focus = "open", 0
             elif arg == "open" and d["child"] and not d["pin"]:
                 self.note = "CHILD MODE NEEDS A PIN"
             else:
                 self.step, self.focus = arg, 0
+        elif name == "abandon":
+            self.cancel()
         elif name == "finish":
             d["done"] = True
             self.me.save()
@@ -257,7 +284,8 @@ class Screens(View):
         elif button == "b" and self.step == "parents":
             self.close()                    # leave without saving
         elif button == "b":
-            back = {"games": "who", "child": "games", "open": "child"}.get(self.step)
+            back = {"games": "who", "child": "games", "tick": "child",
+                    "open": "games" if self.d["role"] == "child" else "child"}.get(self.step)
             if back:
                 self.step, self.focus = back, 0
             elif self.d["done"]:
@@ -325,6 +353,8 @@ class Screens(View):
             on = self.d[part] and not locked
             self.button(x, 334, w, f"{title}: {value if on else 'HIDDEN'}", TEAL if on else BTN, "device", part)
         self.button(478, 334, 82, "NEXT", TEAL, "go", "games")
+        if self.cancel:
+            self.button(474, 36, 86, "CANCEL", ROSE, "abandon")
 
     def draw_games(self, _):
         s = self.s
@@ -362,6 +392,23 @@ class Screens(View):
         self.button(220, 254, 200, "CHANGE PIN" if self.d["pin"] else "SET PIN", WOOD, "field", "pin", h=28)
         self.button(84, 334, 82, "BACK", WOOD, "go", "games")
 
+    def draw_tick(self, _):
+        s = self.s
+        text(s, 84, 42, "ONE MORE THING")
+        rect(s, 80, 62, 480, 2, GOLD)
+        on = self.d["role"] == "parent"
+        self.button(144, 92, 352, "     I'M A PARENT OR GUARDIAN", WHITE, "tick", h=40, ink=INK)
+        rect(s, 154, 98, 28, 28, WHITE, INK)
+        if on:
+            pygame.draw.lines(s, TEAL, False, [(160, 112), (166, 119), (177, 104)], 4)
+        for n, line in enumerate(("FOSTER CARERS, GODPARENTS AND", "OTHER GUARDIANS COUNT TOO.",
+                                  "IT LETS YOU MAKE PROFILES FOR CHILDREN.", "THIS IS NEVER PUT ON YOUR CARD.",
+                                  "", "PLAY TIME STAYS ON THIS DEVICE. THE", "DEVELOPER CAN'T SEE HOW ANYONE PLAYS.",
+                                  "THAT'S NONE OF MY BUSINESS.")):
+            center(s, 320, 146 + n * 18, line, WOOD)
+        self.button(84, 334, 82, "BACK", WOOD, "go", "child")
+        self.button(430, 334, 130, "PICK A PIN" if on and not self.d["pin"] else "NEXT", TEAL, "ticked")
+
     def draw_open(self, _):
         s = self.s
         self.title(4, "OPEN THE CAFE")
@@ -371,7 +418,8 @@ class Screens(View):
         for n, line in enumerate(("IT KEEPS PASSING WHILE YOU PLAY.", "A SLEEPING DECK CAN'T PASS.", "",
                                   "STRANGERS START BLURRED.")):
             text(s, 84, 124 + n * 18, line, WOOD)
-        self.button(84, 334, 82, "BACK", WOOD, "go", "child")
+        before = "games" if self.d["role"] == "child" else "child"
+        self.button(84, 334, 82, "BACK", WOOD, "go", before)
         self.button(416, 334, 144, "OPEN CAFE", TEAL, "finish")
 
     def draw_parents(self):
@@ -446,7 +494,8 @@ class Screens(View):
     def draw_keyboard(self):
         s = self.s
         self.panel(72, 30, 496, 92)
-        title = {"name": "NAME", "status": "STATUS", "cafe": "CAFE NAME", "pin": "PARENT PIN"}[self.typing]
+        title = {"name": "NAME", "status": "STATUS", "cafe": "CAFE NAME",
+                 "pin": self.prompt or "PARENT PIN"}[self.typing]
         text(s, 90, 44, title, ROSE)
         center(s, 520, 44, f"{len(self.entry)}/{self.limit()}", WOOD)
         rect(s, 90, 62, 460, 44, WHITE, INK)

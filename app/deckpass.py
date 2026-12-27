@@ -23,12 +23,14 @@ from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
 from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
 from guests import Guests, ordinal, seating  # noqa: E402
 import card  # noqa: E402
+import family  # noqa: E402
+import playtime  # noqa: E402
 import hardware  # noqa: E402
 import recipes  # noqa: E402
 from library import Library  # noqa: E402
-from me import Me  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
+from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance  # noqa: E402
@@ -73,7 +75,8 @@ class App:
         folder = Path(folder)
         self.demo = demo
         # the demo keeps its own cafe, so it never touches the real one
-        self.folder = folder / "demo" if demo else folder
+        self.root = folder / "demo" if demo else folder
+        self.rain, self.screens, self.chosen = None, None, False
         try:
             pygame.mixer.pre_init(44100, -16, 2, 1024)
             mixer = True
@@ -89,14 +92,6 @@ class App:
         self.smooth_cost, self.smooth = 0.0, True
         pygame.display.set_caption("Deckpass")
         self.canvas = pygame.Surface((W, H))
-        self.cafe = Cafe(self.folder / "cafe.json")
-        self.data = self.cafe.data
-        self.me = Me(self.folder)
-        self.guests = Guests(self.folder)
-        try:        # the same key the passing helper signs with, so both agree on your ingredient
-            self.card_id = card.id_for(card.public_bytes(card.load_key(self.folder / "key")))
-        except (OSError, ValueError):
-            self.card_id = ""
         self.is_deck = pads.on_steam_deck()
         self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
@@ -104,10 +99,6 @@ class App:
         self.last_used = None
         for i in range(controller.get_count()):
             self.open_pad(i)
-        self.pictures = {}          # decoded guest pictures
-        self.sales = 0.0
-        self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
-        self.demo_next = len(self.guests.all)
         self.message, self.message_until, self.news = "", 0, []
         self.tick = 0
         self.running = True
@@ -115,39 +106,174 @@ class App:
         self.stick_way, self.heard = None, {}
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
-        self.rain = None
-        self.player = Player(self.data, Library(self.folder), self.sound_ok)
         if self.sound_ok:
             self.rain = rain_sound()
             self.rain.play(loops=-1)
+        pygame.key.stop_text_input()
+        # opening the cafe ends a pause; Game Mode has no tray to resume from
+        (self.root / "paused").unlink(missing_ok=True)
+        family.tidy(self.root)
+        self.adding = None              # a profile being set up, if any
+        self.open_profile(family.load(self.root)["active"])
+        if len(family.profiles(self.root)) > 1:     # ask who's playing before anyone plays
+            self.screens, self.chosen = None, False
+            self.screen = PickerScreen(self)
+
+    # ---- profiles ------------------------------------------------------------
+    def open_profile(self, pid):
+        """Load one person's save: their cafe, visitors, settings and music."""
+        self.profile, self.folder = pid, family.folder_of(self.root, pid)
+        self.cafe = Cafe(self.folder / "cafe.json")
+        self.data = self.cafe.data
+        self.me = family.open_me(self.root, pid)
+        self.guests = Guests(self.folder)
+        try:        # the same key the passing helper signs with, so both agree on your ingredient
+            self.card_id = card.id_for(card.public_bytes(card.load_key(self.folder / "key")))
+        except (OSError, ValueError):
+            self.card_id = ""
+        self.pictures = {}          # decoded guest pictures
+        self.sales = 0.0
+        self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
+        self.demo_next = len(self.guests.all)
+        self.message, self.message_until, self.news = "", 0, []
+        self.helper_state, self.checked = "", 0.0
+        self.chosen = True          # someone is really playing, not just at the picker
+        self.visit = None           # [start, last seen] of a child's play time
+        self.player = Player(self.data, Library(self.folder), self.sound_ok)
+        if self.sound_ok:
             self.player.lofi()
             self.volume()
         self.screens = None         # setup or music, drawn over everything
         self.home = CafeScreen(self)
         self.screen = self.home
         self.settle()               # guests from before recipes and stamps count too
-        pygame.key.stop_text_input()
-        # opening the cafe ends a pause; Game Mode has no tray to resume from
-        (self.folder / "paused").unlink(missing_ok=True)
         if not self.me.data["done"]:
             self.open_setup()
         else:
             self.publish()
         self.collect()
 
+    def enter(self, pid):
+        """Switch to a profile and remember it: passing now uses its card."""
+        self.leave()
+        family.set_active(self.root, pid)
+        pygame.key.stop_text_input()
+        self.open_profile(pid)
+        if self.me.data["role"] == "child" and self.me.data["done"]:
+            self.say("A GROWN-UP CAN SEE HOW LONG YOU PLAY")
+
+    def leave(self):
+        """Save what is open before another profile takes over."""
+        if self.chosen:
+            self.count_time(force=True)
+            self.close()
+
+    def count_time(self, force=False):
+        """Keep a child's play time, saved every half minute."""
+        if not self.chosen or self.me.data["role"] != "child" or not self.me.data["done"]:
+            return
+        now = time.time()
+        if not self.visit or now - self.visit[1] > 120:     # the device slept: a new visit
+            self.visit = [now, now]
+            force = True
+        if force or now - self.visit[1] >= 30:
+            self.visit[1] = now
+            try:
+                playtime.record(self.folder, *self.visit)
+            except OSError:
+                pass
+
+    def cancel_keyboard(self):
+        self.screens = None
+        pygame.key.stop_text_input()
+
+    def ask(self, lock, then, prompt=None):
+        """Show the PIN pad, and do something only if the PIN is right."""
+        if not lock.data["pin"]:
+            return then()
+
+        def passed():
+            self.cancel_keyboard()
+            then()
+
+        self.screens = Screens(lock, pictures=[], game_list=[], on_done=self.cancel_keyboard,
+                               unlock=passed, prompt=prompt)
+        pygame.key.start_text_input()
+
+    def ask_parent(self, then, prompt=None):
+        self.ask(family.gatekeeper(self.root), then, prompt)
+
+    def pick(self, pid, trusted=False):
+        if trusted or not family.locked(self.root, pid):
+            return self.enter(pid)
+        self.ask(family.lock_for(self.root, pid), lambda: self.enter(pid))
+
+    def switch(self):
+        """Back to WHO'S PLAYING. Leaving a child's cafe takes a parent."""
+        def go(trusted=False):
+            self.leave()
+            self.chosen, self.visit = False, None       # nobody is playing until they pick
+            self.screen = PickerScreen(self, trusted)
+
+        if self.me.data["role"] != "child":
+            return go()
+        name = "".join(c if c in art.FONT else "?" for c in self.me.data["name"])[:12]
+        self.ask_parent(lambda: go(True), f"LEAVE {name.upper()}'S CAFE? ASK A PARENT")
+
+    def open_family(self):
+        def show():
+            self.screen = FamilyScreen(self)
+
+        self.ask(family.open_me(self.root, self.profile), show)
+
+    def add_profile(self, role):
+        """A new child, parent or other adult, straight into their setup."""
+        pid = family.add(self.root)
+        if not pid:
+            return
+        if role == "child":
+            family.new_child(self.root, pid)
+        self.enter(pid)
+        self.adding = pid
+        if role == "parent":
+            self.me.data["role"] = "parent"         # the tick box starts ticked
+        self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon)
+        pygame.key.start_text_input()
+
+    def abandon(self):
+        """Give up on a half-made profile."""
+        pid, self.adding = self.adding, None
+        self.chosen = False
+        self.cancel_keyboard()
+        family.remove(self.root, pid)
+        self.open_profile(family.load(self.root)["active"])
+        self.chosen = False
+        self.screen = PickerScreen(self)
+
+    def child_settings(self, pid):
+        """A parent changes a child's safety settings without opening their cafe."""
+        self.screens = Screens(family.open_me(self.root, pid), pictures=[], game_list=[],
+                               on_done=self.cancel_keyboard, start="parents", trusted=True)
+
     # ---- screens -----------------------------------------------------------
     def open_setup(self, start="who"):
         self.screen = self.home
-        self.screens = Screens(self.me, on_done=self.close_setup, start=start)
+        others = self.me.data["role"] == "parent" and bool(family.children(self.root))
+        self.screens = Screens(self.me, on_done=self.close_setup, start=start, others=others)
         pygame.key.start_text_input()
 
     def close_setup(self):
         self.screens = None
         pygame.key.stop_text_input()
         self.me.data.clear()
-        self.me.data.update(Me(self.folder).data)       # drop unsaved changes
+        self.me.data.update(family.open_me(self.root, self.profile).data)       # drop unsaved changes
         if self.me.data["done"]:
             self.publish()
+        if self.adding and self.me.data["done"]:       # hand back to whoever is next
+            self.adding = None
+            self.leave()
+            self.chosen, self.visit = False, None
+            self.screen = PickerScreen(self)
 
     def close_player(self):
         self.screens = None
@@ -161,6 +287,10 @@ class App:
             self.open_setup()
         elif name == "parents":
             self.open_setup("parents")
+        elif name == "family":
+            self.open_family()
+        elif name == "switch":
+            self.switch()
         elif name == "arrange":
             self.screen = ArrangeScreen(self)
         elif name == "cafe":
@@ -224,7 +354,7 @@ class App:
             return "OFF"
         if time.monotonic() - self.checked > 2:
             self.checked = time.monotonic()
-            status = read_json(self.folder / "status.json", {})
+            status = read_json(self.root / "status.json", {})
             fresh = isinstance(status.get("at"), (int, float)) and time.time() - status["at"] < 90
             self.helper_state = {"ON": "ON", "OFF": "PAUSED", "NO BLUETOOTH": "NO BT",
                                  "BLUETOOTH OFF": "BT OFF",
@@ -575,11 +705,12 @@ class App:
         self.tick += 1
         self.player.update()
         self.repeat_held(dt)
+        self.count_time()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
         if self.tick % 120 == 0:
             self.is_docked = pads.docked()
-        if self.screens:
+        if self.screens or isinstance(self.screen, PickerScreen):
             return
         if self.news and time.monotonic() >= self.message_until:
             self.say(self.news.pop(0))
@@ -654,7 +785,7 @@ class App:
             self.update(dt)
             self.draw()
             n += 1
-        self.close()
+        self.leave()
 
 
 def main():

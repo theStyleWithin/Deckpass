@@ -219,7 +219,8 @@ def open_command():
 class Tray:
     def __init__(self, helper, on_quit):
         self.helper, self.on_quit = helper, on_quit
-        self.folder = Path(helper.folder)
+        self.helper = helper
+        self.folder = Path(helper.root)        # pause, status and the switch are device-wide
         self.shown = self.read()
         self.item, self.menu = Item(self), Menu(self)
         self.bus, self.note_id, self.sending = None, 0, None
@@ -234,7 +235,7 @@ class Tray:
             "NO BLUETOOTH": "Passing: no Bluetooth", "BLUETOOTH OFF": "Passing: Bluetooth is off",
             "BLUETOOTH BLOCKED": "Passing: Bluetooth needs permission"}.get(state, "Passing: starting")
         try:
-            waiting = len(list((self.folder / "inbox").glob("*.card")))
+            waiting = len(list((Path(self.helper.folder) / "inbox").glob("*.card")))
         except OSError:
             waiting = 0
         visitors = {0: "No new visitors", 1: "1 visitor waiting"}.get(waiting, f"{waiting} visitors waiting")
