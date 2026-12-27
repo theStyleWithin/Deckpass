@@ -4,7 +4,10 @@ StreetPass, revived for PC gamers on the Steam Deck.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. There is no public download yet.** The game is playable and has had a first try on a Steam Deck, but the newest changes have not been checked there yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test version. There is no public download yet.** The game is playable and has had a first try on a Steam Deck. The newest features, including family profiles and the latest fixes, have not been checked on real hardware yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+
+> [!WARNING]
+> **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
 
 ## Parents: read this first
 
@@ -34,12 +37,16 @@ Deckpass lets your child's device swap a small "profile card" with other players
 
 One device can hold a profile for each person, each with its own cafe, visitors and card.
 
-1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too.
+1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too. (Already set up? Select `SETUP`, then `NEXT` until you reach **who will play**.)
 2. Open **`FAMILY`** on the cafe screen and select **`ADD A CHILD`**. Child mode is on for that profile.
 3. To let another parent or guardian help, select **`ADD A PARENT`**. They get their own PIN.
 4. When the game opens it asks **who's playing**. A child can open their own profile, but needs a parent's PIN to get into anyone else's.
 
 **Play time:** `FAMILY`, then `PLAY TIME`, shows how long your child had Deckpass open. It does not count other games. Your child is told that a grown-up can see it.
+
+**Child settings:** `FAMILY`, then `SETTINGS`. **Removing a child:** `FAMILY`, `PLAY TIME`, then `REMOVE PROFILE` twice. This deletes their cafe too. Adult and parent profiles can't be removed in the game yet.
+
+**Block lists belong to one profile.** Blocking a person or game in your own cafe does not block it in your child's. In your child's cafe, open the card and select `BLOCK` there.
 
 **Which card gets swapped:** the profile opened last. After your child plays, open your own profile to pass as yourself again.
 
@@ -53,7 +60,7 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 ### When someone new is waiting
 
 1. Select `GREET`.
-2. Select `OK IT` and type your PIN to let them in, or `BLOCK` to keep them out.
+2. Select `OK IT` and type your PIN, then `WELCOME IN`. Or select `BLOCK` to keep them out.
 
 ### If you see something you don't like
 
@@ -68,7 +75,7 @@ Select `PARENT`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Pa
 
 ### Forgot your PIN?
 
-In desktop mode, delete the file `~/.local/share/deckpass/profile.json` and set the game up again. Your cafe and visitors stay. Your name, settings and block lists are reset.
+In desktop mode, delete the file `~/.local/share/deckpass/profile.json`. Then open the game, pick the first profile and set it up again with a new PIN (tick **parent or guardian** if you have child profiles). Cafes and visitors stay. That profile's name, settings and block lists are reset. A second parent's profile has its own file, in `~/.local/share/deckpass/profiles/`.
 
 ### What this can't do
 
@@ -101,6 +108,12 @@ Screenshots from the current development build, running in demo mode with Steam 
 **The guest book**
 ![Guest book](docs/screens/guest-book.png)
 
+**Recipe swap**
+![Recipes](docs/screens/recipes.png)
+
+**Cafe passport**
+![Passport](docs/screens/passport.png)
+
 **Arrange and decorate it your way**
 ![Arrange mode](docs/screens/arrange.png)
 
@@ -115,6 +128,12 @@ Screenshots from the current development build, running in demo mode with Steam 
 **Parental controls**
 ![Parental controls](docs/screens/parents.png)
 
+**Family profiles and play time**
+![Ticking parent or guardian](docs/screens/parent-tick.png)
+![Who's playing](docs/screens/who-is-playing.png)
+![Your family](docs/screens/family.png)
+![A child's play time](docs/screens/play-time.png)
+
 ## What's in it
 
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
@@ -123,6 +142,9 @@ Screenshots from the current development build, running in demo mode with Steam 
 - **A gate for visitors:** newcomers wait outside until you greet them or let everyone in. A doorman of our own turns blocked people away, and they never learn about it.
 - **Private by default:** every game starts hidden. You choose what people can see.
 - **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
+- **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
+- **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
+- **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
 - **Music:** original lofi tracks, or your own music, played from where it already is.
@@ -159,7 +181,7 @@ There's no download yet. To try it now, build it from the [`claude/cafe-app` bra
 ## Good to know
 
 - **Trying it alone:** start it with `--demo` to get pretend visitors. The demo keeps its own save, so your real cafe isn't touched.
-- **Background service:** passing is on by default, so finishing setup adds a small service under your user. Before deleting the app, turn passing off under **Parent**.
+- **Background service:** passing is on by default, so finishing setup adds a small service under your user. Before deleting the app, turn passing off under **Parent** (in the profile that played last).
 - **Not there yet:** cafe upkeep costs, and non-Steam games in setup.
 
 ## Design
