@@ -1,8 +1,8 @@
 # The cafe app (first playable version)
 
-Has: the cafe, moving furniture (grid, free, mirror, undo, buy and store), virtual coins, profile cards for **test guests**, three lofi tracks with rain, mouse, touch, keyboard and controller input, and saving.
+Has: the cafe, moving furniture (grid, free, mirror, undo, buy and store), virtual coins, profile cards for **test guests**, three lofi tracks with rain, first-time setup with the built-in keyboard, mouse, touch, keyboard and controller input, and saving.
 
-Not built yet: passing, first-time setup, parental controls, your own MP3s, the built-in keyboard, choosing your profile.
+Not built yet: passing, the parental controls screen, your own MP3s. Setup lists installed Steam games only. The parent PIN locks setup; a forgotten one means deleting `~/.local/share/deckpass/profile.json`.
 
 Test guests exist only to try the screens before passing works. They are removed when passing is built, because the design has no fake visitors.
 

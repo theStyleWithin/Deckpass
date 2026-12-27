@@ -9,11 +9,15 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+# never pop up Steam's keyboard by ourselves; Steam + X still opens it
+os.environ.setdefault("SDL_ENABLE_SCREEN_KEYBOARD", "0")
 import pygame  # noqa: E402
 from pygame._sdl2 import controller  # noqa: E402
 
 import art  # noqa: E402
 import pads  # noqa: E402
+from me import Me  # noqa: E402
+from setup_screens import Screens  # noqa: E402
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD,  # noqa: E402
                  WOOD_L, W, H, center, rect, text)
 from state import GRID, ITEMS, Cafe  # noqa: E402
@@ -84,6 +88,28 @@ class App:
             self.rain.play(loops=-1)
             self.play_track()
             self.volume()
+        self.me = Me(Path(save_path).parent)
+        self.screens = None
+        if not self.me.data["done"]:
+            self.open_setup()
+
+    def open_setup(self):
+        self.set_mode("cafe")
+        self.screens = Screens(self.me, on_done=self.close_setup)
+        pygame.key.start_text_input()
+
+    def close_setup(self):
+        self.screens = None
+        self.me.data.update(Me(self.me.folder).data)    # drop unsaved changes
+
+    def my_picture(self):
+        if self.me.data["picture"] == "own":
+            try:
+                return pygame.image.load(str(self.me.folder / "picture.png"))
+            except (pygame.error, OSError):
+                pass
+        kind = self.me.data["picture"]
+        return art.picture(kind if kind != "own" else "pet")
 
     # ---- sound -----------------------------------------------------------
     def play_track(self):
@@ -170,6 +196,8 @@ class App:
         d, cafe = self.data, self.cafe
         if name == "quit":
             self.running = False
+        elif name == "me":
+            self.open_setup()
         elif name == "arrange":
             self.set_mode("arrange")
             self.sel = min(self.sel, max(0, len(cafe.pieces) - 1))
@@ -183,7 +211,7 @@ class App:
             if self.visitors:
                 self.pick = arg if arg is not None else self.pick % len(self.visitors)
                 self.set_mode("card")
-        elif name == "reveal":
+        elif name == "reveal" and not self.me.data["child"]:
             v = self.visitors[self.pick]
             v["revealed"] = not v["revealed"]
         elif name == "block":
@@ -230,6 +258,8 @@ class App:
 
     # ---- input -----------------------------------------------------------
     def direction(self, dx, dy):
+        if self.screens:
+            return self.screens.move(dx, dy)
         if self.mode == "arrange" and self.cafe.pieces:
             if self.held:
                 i, partner, _ = self.held
@@ -252,6 +282,8 @@ class App:
         """button: a b x y l r start back ls rs (positions, not labels)."""
         if self.data["pad"] == "nintendo" or (self.data["pad"] == "auto" and self.pad_kind() == "nintendo"):
             button = {"a": "b", "b": "a"}.get(button, button)   # confirm is on the right
+        if self.screens:
+            return self.screens.press(button)
         if self.mode == "cafe":
             {"a": lambda: self.action("card"), "start": lambda: self.action("arrange"),
              "y": lambda: self.action("music"), "x": lambda: self.action("test")}.get(button, lambda: None)()
@@ -292,6 +324,8 @@ class App:
         return ((pos[0] - (ww - W * scale) / 2) / scale, (pos[1] - (wh - H * scale) / 2) / scale)
 
     def pointer_down(self, pos):
+        if self.screens:
+            return self.screens.tap(pos)
         x, y = pos
         for box, name, arg in reversed(self.buttons):
             if box.collidepoint(pos):
@@ -346,6 +380,21 @@ class App:
                 self.direction(*arrows[event.button])
             elif event.button in buttons:
                 self.press(buttons[event.button])
+        elif event.type == pygame.TEXTINPUT:
+            if self.screens:
+                self.last_used = "keyboard"
+                self.screens.outside_text(event.text)
+        elif event.type == pygame.KEYDOWN and self.screens and self.screens.typing:
+            # letters arrive as TEXTINPUT; only editing keys are handled here
+            self.last_used = "keyboard"
+            if event.key == pygame.K_BACKSPACE:
+                self.screens.act("delete")
+            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.screens.act("typed")
+            elif event.key == pygame.K_ESCAPE:
+                self.screens.act("cancel")
+            elif event.key in key_arrows:
+                self.screens.move(*key_arrows[event.key])
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
             if event.key in key_arrows:
@@ -380,6 +429,8 @@ class App:
     def update(self, dt):
         self.tick += 1
         self.stick(dt)
+        if self.screens:
+            return
         if self.tick % 120 == 0:
             self.is_docked = pads.docked()
         self.sales += dt * len(self.seated()) / SALE_EVERY
@@ -426,6 +477,7 @@ class App:
         self.button(564, 38, 72, 24, "MUSIC", BTN, "music")
         self.button(4, 330, 72, 24, "+ GUEST", BTN, "test")
         self.button(564, 370, 72, 24, "QUIT", BTN, "quit")
+        self.button(4, 30, 72, 24, "SETUP", BTN, "me")
         for n, line in enumerate(("TEST", "GUESTS", "ONLY")):
             center(s, 40, 358 + n * 12, line, WOOD_L)
         for n, (label, what) in enumerate(((a, "CARD"), (y, "MUSIC"), (x, "GUEST"))):
@@ -485,6 +537,9 @@ class App:
         shade.fill((20, 12, 20, 175))
         s.blit(shade, (0, 0))
         v = self.visitors[self.pick % len(self.visitors)]
+        child = self.me.data["child"]
+        if child:
+            v["revealed"] = False
         rect(s, 170, 30, 300, 340, CREAM, INK)
         pygame.draw.rect(s, GOLD, (173, 33, 294, 334), 1)
         rect(s, 187, 49, 70, 70, WOOD_L, INK)
@@ -503,12 +558,13 @@ class App:
             for n, game in enumerate(v["games"]):
                 text(s, 188, 236 + n * 16, f"{n + 1}. {game}")
         elif v["games"]:
-            center(s, 320, 210, "REVEAL TO SEE MORE", WOOD)
+            center(s, 320, 210, "CHILD MODE IS ON" if child else "REVEAL TO SEE MORE", WOOD)
         else:
             center(s, 320, 200, "PLAYING SOMETHING.")
             center(s, 320, 224, "IT'S NONE OF YOUR", ROSE)
             center(s, 320, 240, "BUSINESS, MOVE ALONG.", ROSE)
-        self.button(186, 330, 84, 24, "BLUR" if v["revealed"] else "REVEAL", TEAL, "reveal")
+        if not child:
+            self.button(186, 330, 84, 24, "BLUR" if v["revealed"] else "REVEAL", TEAL, "reveal")
         self.button(278, 330, 84, 24, "BLOCK", ROSE, "block")
         self.button(370, 330, 84, 24, "CLOSE", WOOD, "cafe")
 
@@ -540,9 +596,14 @@ class App:
 
     def draw(self):
         self.buttons = []
-        self.draw_cafe()
-        self.draw_side()
-        if self.mode == "arrange":
+        if self.screens:
+            self.screens.draw(self.canvas, self.my_picture())
+        else:
+            self.draw_cafe()
+            self.draw_side()
+        if self.screens:
+            pass
+        elif self.mode == "arrange":
             self.draw_arrange()
         elif self.mode == "card" and self.visitors:
             self.buttons = []
