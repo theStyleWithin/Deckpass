@@ -106,11 +106,11 @@ The cafe is **one room**, not split into sections: big, but not big for its own 
 
 The names, pictures and numbers in the mockup are made up.
 
-Tools **(proposed)**:
+Arrange mode is approved: categories on the left, items on the right, and grid, free placement, mirror, undo, color and saved layouts along the bottom. The cafe stays in full view.
 
-- Alignment guides and a mirror mode, so layouts can be exact and symmetrical
-- Separate catalogues for tables, chairs, floors, walls, lights, plants, decor and music
-- Recoloring, copying a table set, undo, and saved layouts
+![Arrange mode mockup](arrange-mockup.png)
+
+The items and prices shown are made up.
 
 Ideas **(proposed)**: a guest book listing everyone; visitors taking turns when seats run out; a bigger room or patio; window weather; a jukebox; nothing gets worse while you are away.
 
