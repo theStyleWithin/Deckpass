@@ -20,6 +20,7 @@ from dbus_fast.service import ServiceInterface, dbus_property, method
 import card
 import games
 import hardware
+import recipes
 from me import Me
 from store import data_dir, read_json, single_instance, write_json
 from tray import Tray
@@ -133,7 +134,7 @@ class Helper:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
         shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
-        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown)
+        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id))
         self.built = time.monotonic()
 
     def header(self):

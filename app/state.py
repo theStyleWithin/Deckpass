@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 
+from recipes import INGREDIENTS, NAMES, STAMPS
+
 # kind: (title, price, half width, height, y lowest, y highest, category)
 ITEMS = {
     "oak": ("OAK", 40, 46, 42, 80, 314, "tables"), "square": ("SQUARE", 40, 46, 42, 80, 314, "tables"),
@@ -36,7 +38,8 @@ def default_state():
     return {"version": 2, "coins": 200, "pieces": pieces, "stored": {},
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
             "shuffle": False, "repeat": "all", "styles": {g: o[0][0] for g, o in STYLES.items()},
-            "owned": [], "counter": 0, "staff": "npc", "layouts": [None] * SLOTS}
+            "owned": [], "counter": 0, "staff": "npc", "layouts": [None] * SLOTS,
+            "pantry": [], "recipes": [], "stamps": []}
 
 
 def bounds(kind):
@@ -84,6 +87,8 @@ def cleaned(saved):
         data["staff"] = "npc"
     if data["repeat"] not in ("all", "one", "off"):
         data["repeat"] = "all"
+    for key, known in (("pantry", INGREDIENTS), ("recipes", NAMES), ("stamps", [s[0] for s in STAMPS])):
+        data[key] = [v for v in known if v in data[key]]
     return data
 
 
@@ -232,7 +237,7 @@ class Cafe:
         return True
 
     def sale_value(self):
-        return 3 + self.data["counter"]
+        return 3 + self.data["counter"] + len(self.data["recipes"])     # each new dish adds a coin
 
     def save_layout(self, slot):
         self.data["layouts"][slot] = copy.deepcopy(self.pieces)

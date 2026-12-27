@@ -22,7 +22,9 @@ import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
 from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
 from guests import Guests, ordinal, seating  # noqa: E402
+import card  # noqa: E402
 import hardware  # noqa: E402
+import recipes  # noqa: E402
 from library import Library  # noqa: E402
 from me import Me  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
@@ -52,7 +54,8 @@ def demo_visitor(n):
             "status": rng.choice(["CHILL NIGHT", "SNACK BREAK", "ONE MORE RUN"]), "picture": b"",
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
             "most": games if sharing else [],
-            "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"])}
+            "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"]),
+            "bring": rng.choice(recipes.INGREDIENTS)}
 
 
 def rain_sound():
@@ -90,6 +93,10 @@ class App:
         self.data = self.cafe.data
         self.me = Me(self.folder)
         self.guests = Guests(self.folder)
+        try:        # the same key the passing helper signs with, so both agree on your ingredient
+            self.card_id = card.id_for(card.public_bytes(card.load_key(self.folder / "key")))
+        except (OSError, ValueError):
+            self.card_id = ""
         self.is_deck = pads.on_steam_deck()
         self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
@@ -118,6 +125,7 @@ class App:
         self.screens = None         # setup or music, drawn over everything
         self.home = CafeScreen(self)
         self.screen = self.home
+        self.settle()               # guests from before recipes and stamps count too
         pygame.key.stop_text_input()
         # opening the cafe ends a pause; Game Mode has no tray to resume from
         (self.folder / "paused").unlink(missing_ok=True)
@@ -256,18 +264,46 @@ class App:
             return False
         g["waiting"] = False
         self.save_guests()
+        self.settle([g])
         return True
 
     def let_all_in(self):
-        held = 0
+        held, came = 0, []
         for g in self.guests.at_gate():
             if self.needs_parent(g):
                 held += 1
             else:
                 g["waiting"] = False
+                came.append(g)
         self.save_guests()
+        self.settle(came)
         if held:
             self.say(f"{held} WAITING FOR A PARENT")
+
+    # ---- recipes and passport --------------------------------------------------
+    def jar(self):
+        return recipes.mine(self.card_id)
+
+    def would_unlock(self, g):
+        """Dishes that welcoming this visitor would put on the menu."""
+        pantry = self.data["pantry"] + [g.get("bring")]
+        return [n for n in recipes.unlocked(pantry, self.jar()) if n not in self.data["recipes"]]
+
+    def settle(self, came=()):
+        """Take in what new arrivals brought, then award any dishes and stamps."""
+        d = self.data
+        before = (list(d["pantry"]), list(d["recipes"]), list(d["stamps"]))
+        have = set(d["pantry"]) | {g.get("bring") for g in came}
+        d["pantry"] = [i for i in recipes.INGREDIENTS if i in have]
+        new = [n for n in recipes.unlocked(d["pantry"], self.jar()) if n not in d["recipes"]]
+        d["recipes"] = [n for n in recipes.NAMES if n in d["recipes"] or n in new]
+        welcomed = [g for g in self.guests.all.values() if not g.get("waiting")]
+        won = set(recipes.earned(welcomed, d["recipes"])) | set(d["stamps"])      # never taken back
+        d["stamps"] = [s[0] for s in recipes.STAMPS if s[0] in won]
+        if new:
+            self.say(f"NEW ON THE MENU: {new[0].upper()}" if len(new) == 1 else f"{len(new)} NEW DISHES ON THE MENU")
+        if before != (d["pantry"], d["recipes"], d["stamps"]):
+            self.save()
 
     def turn_away(self, count=1):
         self.turned = min(3, self.turned + count)   # a few scenes, never a long parade

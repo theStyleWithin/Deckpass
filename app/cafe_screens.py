@@ -4,6 +4,7 @@ import time
 import pygame
 
 import art
+import recipes
 import pads
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
@@ -510,6 +511,10 @@ class CardScreen(View):
             text(s, 266, 106, shown(machine, 25), WOOD)
         rect(s, 186, 122, 268, 2, GOLD)
         has_games = g["last"] or g["fav"] or g["most"]
+        bring = g.get("bring") if g.get("waiting") else ""
+        if bring:       # what they bring you, beside their name
+            art.jar(s, 423, 44, bring)
+            center(s, 432, 70, bring, WOOD)
         if waiting:
             center(s, 320, 200, "A PARENT NEEDS TO OKAY", WOOD)
             center(s, 320, 218, "THIS CARD FIRST.", WOOD)
@@ -531,6 +536,11 @@ class CardScreen(View):
                         text(s, 188, y, shown(f"{n + 1}. {game}" if numbered else game, 33))
                         y += 14
                     y += 6
+        dishes = app.would_unlock(g) if bring and not waiting else []
+        if dishes and not (visible and has_games):
+            rect(s, 200, 250, 240, 42, (250, 210, 130), INK)
+            center(s, 320, 256, "COMPLETES A RECIPE!", ROSE)
+            center(s, 320, 274, dishes[0])
         at_gate = bool(g.get("waiting"))
         if len(app.guests.at_gate() if at_gate else app.everyone()) > 1:
             self.button(188, 300, 60, "PREV", WOOD, "turn", -1)
@@ -555,10 +565,12 @@ class CardScreen(View):
 
 class BookScreen(View):
     ROWS = 7
+    TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"))
 
     def __init__(self, app, back):
         super().__init__()
         self.app, self.back, self.page = app, back, 0
+        self.tab = "guests"
 
     def pages(self):
         return max(1, (len(self.app.everyone()) + self.ROWS - 1) // self.ROWS)
@@ -568,6 +580,8 @@ class BookScreen(View):
             self.app.screen = self.back
         elif name == "page":
             self.page = (self.page + arg) % self.pages()
+        elif name == "tab":
+            self.tab = arg
         elif name == "card":
             self.app.screen = CardScreen(self.app, arg, self)
 
@@ -576,7 +590,10 @@ class BookScreen(View):
             View.press(self, button)
         elif button in ("b", "x", "start"):
             self.act("close")
-        elif button in ("l", "r"):
+        elif button == "y":
+            order = [key for key, _ in self.TABS]
+            self.act("tab", order[(order.index(self.tab) + 1) % len(order)])
+        elif button in ("l", "r") and self.tab == "guests":
             self.act("page", 1 if button == "r" else -1)
 
     def draw(self, s):
@@ -586,14 +603,23 @@ class BookScreen(View):
         rect(s, 100, 24, 440, 352, CREAM, INK)
         pygame.draw.rect(s, GOLD, (103, 27, 434, 346), 1)
         people = app.everyone()
-        text(s, 118, 38, "GUEST BOOK")
-        text(s, 522 - art.width(f"{len(people)} MET"), 38, f"{len(people)} MET", WOOD)
+        x = 116
+        for key, label in self.TABS:
+            w = art.width(label) + 28
+            self.button(x, 34, w, label, TEAL if self.tab == key else WOOD, "tab", key)
+            x += w + 6
+        if self.tab != "guests":
+            getattr(self, "draw_" + self.tab)(s)
+            self.button(442, 344, 84, "CLOSE", WOOD, "close")
+            self.outline()
+            return
+        text(s, 522 - art.width(f"{len(people)} MET"), 40, f"{len(people)} MET", WOOD)
         if not people:
             center(s, 320, 180, "NOBODY YET.", WOOD)
             center(s, 320, 200, "PASS SOMEONE TO SIGN THE FIRST PAGE.", WOOD)
         self.page = min(self.page, self.pages() - 1)
         for n, g in enumerate(people[self.page * self.ROWS:][:self.ROWS]):
-            y = 56 + n * 38
+            y = 66 + n * 37
             rect(s, 114, y, 412, 34, WHITE, INK)
             visible = g["revealed"] and not app.me.rule("blurred") and \
                 not (app.me.rule("approve") and not g["approved"])
@@ -614,6 +640,40 @@ class BookScreen(View):
             self.button(246, 340, 40, "+", WOOD, "page", 1)
         self.button(442, 340, 84, "CLOSE", WOOD, "close")
         self.outline()
+
+
+    def draw_recipes(self, s):
+        data, own = self.app.data, self.app.jar()
+        text(s, 116, 66, "YOUR JAR THIS WEEK:", WOOD)
+        art.jar(s, 282, 60, own)
+        text(s, 308, 66, own)
+        rect(s, 116, 88, 408, 2, GOLD)
+        have = set(data["pantry"]) | {own}
+        for n, (name, need) in enumerate(recipes.RECIPES):
+            y = 96 + n * 34
+            done = name in data["recipes"]
+            rect(s, 112, y, 416, 30, (250, 210, 130) if done else WHITE, INK)
+            text(s, 120, y + 10, name, INK if done else WOOD)
+            for i, item in enumerate(need):
+                art.jar(s, 270 + i * 24, y + 4, item, done or item in have)
+            missing = len(set(need) - have)
+            label = "ON MENU" if done else f"NEED {missing or 1}"
+            text(s, 520 - art.width(label), y + 10, label, TEAL if done else ROSE)
+        text(s, 116, 310, "VISITORS BRING INGREDIENTS.", WOOD)
+        text(s, 116, 326, "EACH NEW DISH EARNS MORE COINS.", WOOD)
+
+    def draw_passport(self, s):
+        got = self.app.data["stamps"]
+        text(s, 116, 66, f"{len(got)} OF {len(recipes.STAMPS)} STAMPS", WOOD)
+        rect(s, 116, 84, 408, 2, GOLD)
+        for n, (key, first, second) in enumerate(recipes.STAMPS):
+            x, y = 116 + (n % 4) * 103, 94 + (n // 4) * 80
+            color = ROSE if key in got else (185, 168, 140)
+            rect(s, x, y, 97, 72, WHITE if key in got else (235, 220, 192), INK)
+            pygame.draw.rect(s, color, (x + 4, y + 4, 89, 64), 2)
+            center(s, x + 48, y + 22, first, color)
+            center(s, x + 48, y + 40, second, color)
+        text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
 
 
 class LayoutScreen(View):

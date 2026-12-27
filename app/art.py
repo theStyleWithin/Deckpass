@@ -269,6 +269,18 @@ def gate(s):
     rect(s, 80, 378, 480, 22, (38, 30, 40))
 
 
+JARS = {"CINNAMON": (176, 100, 60), "COCOA": (100, 66, 56), "VANILLA": (236, 214, 160),
+        "HONEY": (240, 178, 60), "BERRY": (190, 80, 130), "MINT": (110, 180, 130)}
+
+
+def jar(s, x, y, name, have=True):
+    """An ingredient jar, greyed until you have it."""
+    c = JARS[name] if have else (205, 190, 165)
+    rect(s, x + 4, y, 10, 4, WOOD_D if have else (180, 164, 140), INK)
+    rect(s, x, y + 4, 18, 18, c, INK)
+    rect(s, x + 3, y + 7, 3, 8, WHITE if have else c)
+
+
 def handheld(s, x, y, glow=TEAL):
     rect(s, x + 1, y, 18, 9, INK); rect(s, x, y + 1, 20, 7, INK)
     rect(s, x + 5, y + 1, 10, 6, glow); rect(s, x + 2, y + 3, 2, 2, CREAM)
