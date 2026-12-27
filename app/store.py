@@ -23,3 +23,16 @@ def write_json(path, value):
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(value))
     os.replace(tmp, path)
+
+
+def single_instance(folder, name):
+    """Hold a lock file for as long as the program runs, or exit."""
+    import fcntl
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = open(folder / name, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        raise SystemExit("already running")
+    return lock

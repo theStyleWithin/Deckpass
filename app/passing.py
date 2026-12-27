@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import random
+import subprocess
 import time
 from pathlib import Path
 
@@ -19,7 +20,8 @@ from dbus_fast.service import ServiceInterface, dbus_property, method
 import card
 import games
 from me import Me
-from store import data_dir, read_json, write_json
+from store import data_dir, read_json, single_instance, write_json
+from tray import Tray
 
 BASE = "dec4{:04x}-9c1b-4e0a-b7d3-0a55c0ffee01"
 SERVICE, HELLO, HEADER = BASE.format(0), BASE.format(1), BASE.format(2)
@@ -104,8 +106,10 @@ class Helper:
         self.card, self.built = b"", 0.0
         self.allowed = {}       # device path -> peer id that said hello
         self.tried = {}         # device path -> monotonic time
-        self.adapter, self.active = None, False
+        self.adapter, self.active, self.denied = None, False, False
+        self.radio = False       # is Bluetooth on, for the tray light
         self.me = Me(self.folder)
+        self.on_visitor = None   # told how many have arrived today
 
     # ---- settings and our own card ------------------------------------------
     def reload(self):
@@ -113,6 +117,8 @@ class Helper:
 
     def wanted(self):
         d = self.me.data
+        if (self.folder / "paused").exists():        # paused from the tray
+            return False
         return d["done"] and self.me.passing_allowed(time.localtime().tm_hour)
 
     def blocked(self):
@@ -172,14 +178,7 @@ class Helper:
         return (await self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"))[0]
 
     async def start(self):
-        for path, faces in (await self.objects()).items():
-            if "org.bluez.GattManager1" in faces and "org.bluez.LEAdvertisingManager1" in faces:
-                break
-        else:
-            raise RuntimeError("NO BLUETOOTH FOUND")
-        self.adapter = path
-        await self.call(path, "org.freedesktop.DBus.Properties", "Set", "ssv",
-                        ["org.bluez.Adapter1", "Powered", Variant("b", True)])
+        path = self.adapter
         self.build_card()
         await self.call(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
         await self.call(path, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
@@ -187,6 +186,72 @@ class Helper:
         await self.call(path, "org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}", [{
             "Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE])}])
         self.active = True
+
+    async def find_adapter(self):
+        """(path, switched on) of the Bluetooth adapter, or (None, False)."""
+        for path, faces in (await self.objects()).items():
+            if "org.bluez.GattManager1" in faces and "org.bluez.LEAdvertisingManager1" in faces:
+                power = faces.get("org.bluez.Adapter1", {}).get("Powered")
+                return path, power is None or bool(power.value)
+        return None, False
+
+    async def check_radio(self):
+        """Kept up to date even while passing is paused, so the light stays true."""
+        try:
+            self.radio = (await self.find_adapter())[1]
+        except Exception:
+            self.radio = False
+
+    async def switch_on(self, path):
+        await self.call(path, "org.freedesktop.DBus.Properties", "Set", "ssv",
+                        ["org.bluez.Adapter1", "Powered", Variant("b", True)])
+
+    def unblock(self):
+        """Desktop Bluetooth switches often block the radio as well as powering it off."""
+        try:
+            subprocess.run(["rfkill", "unblock", "bluetooth"], capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    async def bluetooth_ready(self):
+        """Is Bluetooth on? Switch it on only if you asked for that in the tray."""
+        path, on = await self.find_adapter()
+        if on or not (self.folder / "bluetooth-on").exists():
+            self.denied = False
+        if not on and (self.folder / "bluetooth-on").exists():
+            self.unblock()
+            await asyncio.sleep(min(TICK, 1))
+            path, on = await self.find_adapter()
+            if path and not on:
+                try:
+                    await self.switch_on(path)
+                    on = True
+                except RuntimeError as e:       # this PC wants permission
+                    print(f"could not switch Bluetooth on: {e}", flush=True)
+            self.denied = not on
+        self.radio = on
+        if not path:
+            raise RuntimeError("NO BLUETOOTH FOUND")
+        self.adapter = path
+        return on
+
+    def ask_password(self):
+        """The system's own password box, for PCs that only let an administrator do this."""
+        try:
+            subprocess.run(["pkexec", "/bin/sh", "-c", "rfkill unblock bluetooth; timeout 15 bluetoothctl power on"],
+                           capture_output=True, timeout=180)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"could not ask for permission: {e}", flush=True)
+
+    async def turn_on(self):
+        """You just ticked the box in the tray: switch on now, asking if this PC needs it."""
+        try:
+            if not await self.bluetooth_ready():
+                await asyncio.to_thread(self.ask_password)
+                await asyncio.sleep(min(TICK, 2))
+                await self.bluetooth_ready()
+        except Exception as e:
+            print(f"could not switch Bluetooth on: {type(e).__name__}: {e}", flush=True)
 
     async def stop(self):
         if not self.active:
@@ -231,6 +296,8 @@ class Helper:
         record = {k: v for k, v in record.items() if v == today}
         record[peer] = today
         write_json(self.folder / "seen.json", record)
+        if self.on_visitor:
+            self.on_visitor(len(record))         # only today's people are kept
 
     async def meet(self, device):
         try:
@@ -266,13 +333,18 @@ class Helper:
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
-        write_json(self.folder / "status.json", {"state": state, "at": time.time()})
+        write_json(self.folder / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
 
     async def step(self):
         self.reload()
         if not self.wanted():
             await self.stop()
+            await self.check_radio()
             self.status("OFF")
+            return
+        if not await self.bluetooth_ready():
+            await self.stop()
+            self.status("BLUETOOTH BLOCKED" if self.denied else "BLUETOOTH OFF")
             return
         if not self.active:
             await self.start()
@@ -308,29 +380,33 @@ class Helper:
             except Exception as e:  # Bluetooth off, adapter gone, BlueZ restarted
                 print(f"passing paused: {type(e).__name__}: {e}", flush=True)
                 await self.stop()
+                await self.check_radio()
                 self.status("NO BLUETOOTH")
                 await asyncio.sleep(TICK * 4)
             await asyncio.sleep(TICK)
 
 
-def single_instance(folder):
-    import fcntl
-    folder.mkdir(parents=True, exist_ok=True)
-    lock = open(folder / "helper.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        raise SystemExit("already running")
-    return lock
-
-
 async def serve():
-    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
-    await Helper(bus, data_dir()).run()
+    helper = None
+    try:
+        bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+        helper = Helper(bus, data_dir())
+        quit_asked = asyncio.Event()
+        tray = Tray(helper, quit_asked.set)
+        helper.on_visitor = tray.notify
+        tasks = [asyncio.ensure_future(helper.run()), asyncio.ensure_future(tray.run())]
+        await quit_asked.wait()             # "Quit" in the tray menu
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+    finally:
+        if helper:
+            await helper.stop()
+            helper.status("OFF")
 
 
 def main():
-    lock = single_instance(data_dir())
+    lock = single_instance(data_dir(), "helper.lock")
     try:
         asyncio.run(serve())
     finally:

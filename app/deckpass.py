@@ -28,7 +28,7 @@ from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 from state import Cafe  # noqa: E402
-from store import data_dir, read_json  # noqa: E402
+from store import data_dir, read_json, single_instance  # noqa: E402
 
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
 REPEAT_WAIT, REPEAT_EVERY = 0.35, 0.11
@@ -101,6 +101,8 @@ class App:
         self.home = CafeScreen(self)
         self.screen = self.home
         pygame.key.stop_text_input()
+        # opening the cafe ends a pause; Game Mode has no tray to resume from
+        (self.folder / "paused").unlink(missing_ok=True)
         if not self.me.data["done"]:
             self.open_setup()
         else:
@@ -194,7 +196,9 @@ class App:
             self.checked = time.monotonic()
             status = read_json(self.folder / "status.json", {})
             fresh = isinstance(status.get("at"), (int, float)) and time.time() - status["at"] < 90
-            self.helper_state = {"ON": "ON", "OFF": "PAUSED", "NO BLUETOOTH": "NO BT"}.get(
+            self.helper_state = {"ON": "ON", "OFF": "PAUSED", "NO BLUETOOTH": "NO BT",
+                                 "BLUETOOTH OFF": "BT OFF",
+                                 "BLUETOOTH BLOCKED": "BT OFF"}.get(
                 status.get("state"), "STARTING") if fresh else "STARTING"
         return self.helper_state
 
@@ -498,6 +502,13 @@ def main():
     if args.smoke:
         os.environ["DECKPASS_NO_SERVICE"] = "1"
         import passing  # noqa: F401  (checks that its parts are in the build)
+    lock = None
+    if not args.smoke:
+        try:        # two cafes open at once would overwrite each other's saves
+            lock = single_instance(data_dir(), "cafe.lock")
+        except SystemExit:
+            print("Deckpass is already open", file=sys.stderr)
+            return
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
         app.run(frames=10 if args.smoke else None)
@@ -510,6 +521,8 @@ def main():
         raise
     finally:
         service.stop_child()
+        if lock:
+            lock.close()
     if args.smoke:
         print("smoke ok: sound", app.sound_ok, "music folder", bool(MUSIC))
     pygame.quit()

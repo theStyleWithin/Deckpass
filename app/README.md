@@ -12,6 +12,12 @@ Start it with `--demo` (in Steam: add it to the launch options). A **+ DEMO** bu
 
 After setup, Deckpass runs a small service as your user (`deckpass-passing.service`) so it keeps passing while you play. It needs Bluetooth, not the internet. Before deleting the AppImage, turn passing **Off** in Parental Controls, or run `systemctl --user disable --now deckpass-passing`.
 
+## Tray icon
+
+While passing is on, the helper puts a coffee cup in the system tray. The dot on it is a health light (**green** when Bluetooth is on, **red** when it is off) and the cup is gold while passing, grey when not. Its menu has the status, how many visitors are waiting, **Open Deckpass**, **Pause passing**, **Turn Bluetooth on for me** and **Quit until next start**. **Turn Bluetooth on for me** is off unless you tick it; ticked, the helper switches Bluetooth back on whenever it finds it off, in Game Mode too. If your PC only lets an administrator do that, ticking the box brings up the system password prompt once; nothing permanent is changed, and it never prompts on its own. Untick and tick again to be asked again. Opening the cafe ends a pause.
+
+When someone passes, a system notification says **Deckpass received 1 visitor!** and counts up through the day. It names nobody. Game Mode does not show these. Steam's Game Mode has no tray; the helper still runs there.
+
 ## Limits
 
 - Setup lists installed Steam games only.
