@@ -6,7 +6,11 @@ Has: Cafe Deckadia, which you can rename in Setup or by selecting its sign (movi
 
 ## What your card says about your machine
 
-A device family (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and the name of your system, such as SteamOS. Nothing else about your hardware is shared. Setup shows exactly what will be sent, with a separate switch for the device and for the system. Parental controls can hide both behind the PIN, and child mode does so automatically. This build is for x86 computers, so it does not run on the ARM-based AYN Thor.
+A device family (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and the name of your system, such as SteamOS. Nothing else about your hardware is shared. Setup shows exactly what will be sent, with a separate switch for the device and for the system. Parental controls can hide both behind the PIN, and child mode does so automatically.
+
+## Handhelds
+
+The game fits itself to the screen, and button names follow the device (Steam Deck, or Xbox style on a ROG Ally, Legion Go or AYN Thor; the PAD button changes them). `build_appimage.sh WORK OUT aarch64` builds for ARM Linux, such as ROCKNIX on an AYN Thor. It uses the Thor's top screen only and does not run on Android. If it will not start there, run it with `--appimage-extract-and-run`.
 
 ## Trying it alone
 

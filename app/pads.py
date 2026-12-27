@@ -21,10 +21,15 @@ def on_steam_deck(dmi="/sys/class/dmi/id/product_name"):
         return False
 
 
+# how a built-in screen is wired: laptops and x86 handhelds use eDP, ARM handhelds DSI
+BUILT_IN = ("eDP", "DSI", "LVDS")
+
+
 def docked(pattern="/sys/class/drm/card*-*/status"):
     """A screen other than the built-in one is connected."""
     for status in glob.glob(pattern):
-        if "eDP" not in status:
+        connector = Path(status).parent.name.split("-", 1)[-1]
+        if not connector.startswith(BUILT_IN + ("Writeback",)):
             try:
                 if Path(status).read_text().strip() == "connected":
                     return True
@@ -44,16 +49,19 @@ def kind_from_name(name):
     return "xbox"
 
 
-def choose(setting, is_deck, is_docked, pad_names, last_used):
+def choose(setting, is_deck, is_docked, pad_names, last_used, handheld=False):
     """The controller type whose button names are shown.
 
-    On a Steam Deck that is not docked it is always the Deck. Otherwise it is
-    the controller used last (an external one when docked on a Deck).
+    On a Steam Deck that is not docked it is always the Deck. Other handhelds
+    (handheld=True) not docked have Xbox-style names. Otherwise it is the
+    controller used last (an external one when docked).
     """
     if setting != "auto":
         return setting
     if is_deck and not is_docked:
         return "deck"
+    if handheld and not is_docked:
+        return "xbox"
     if last_used == "keyboard":
         return "keyboard"
     if last_used:

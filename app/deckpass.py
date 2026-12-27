@@ -22,7 +22,7 @@ import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
 from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
 from guests import Guests, ordinal, seating  # noqa: E402
-from hardware import DEVICES  # noqa: E402
+import hardware  # noqa: E402
 from library import Library  # noqa: E402
 from me import Me  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
@@ -33,6 +33,7 @@ from store import data_dir, read_json, single_instance  # noqa: E402
 
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
 SCENE = 120          # frames the doorman takes to see someone off
+SMOOTH_LIMIT = 0.02  # seconds; a device slower than this at smoothing gets plain scaling
 REPEAT_WAIT, REPEAT_EVERY = 0.45, 0.13
 STICK_ON, STICK_OFF = 0.6, 0.35      # how far to push, and how far to let go
 SAME_PRESS = 0.15                    # one press reported twice arrives within this many seconds
@@ -51,7 +52,7 @@ def demo_visitor(n):
             "status": rng.choice(["CHILL NIGHT", "SNACK BREAK", "ONE MORE RUN"]), "picture": b"",
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
             "most": games if sharing else [],
-            "device": rng.choice(DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"])}
+            "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"])}
 
 
 def rain_sound():
@@ -70,11 +71,19 @@ class App:
         self.demo = demo
         # the demo keeps its own cafe, so it never touches the real one
         self.folder = folder / "demo" if demo else folder
-        pygame.mixer.pre_init(44100, -16, 2, 1024)
+        try:
+            pygame.mixer.pre_init(44100, -16, 2, 1024)
+            mixer = True
+        except NotImplementedError as e:          # a system missing a sound library
+            print("no sound:", e, file=sys.stderr)
+            mixer = False
         pygame.init()
         controller.init()
-        flags = pygame.RESIZABLE if windowed else pygame.FULLSCREEN
-        self.window = pygame.display.set_mode((1280, 800), flags)
+        # full screen at the display's own size, whatever handheld or monitor that is
+        self.window = pygame.display.set_mode(*(((1280, 800), pygame.RESIZABLE) if windowed
+                                                else ((0, 0), pygame.FULLSCREEN)))
+        self.sharp = None                  # a work surface for in-between screen sizes
+        self.smooth_cost, self.smooth = 0.0, True
         pygame.display.set_caption("Deckpass")
         self.canvas = pygame.Surface((W, H))
         self.cafe = Cafe(self.folder / "cafe.json")
@@ -82,6 +91,7 @@ class App:
         self.me = Me(self.folder)
         self.guests = Guests(self.folder)
         self.is_deck = pads.on_steam_deck()
+        self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
         self.pads = {}
         self.last_used = None
@@ -97,7 +107,7 @@ class App:
         self.held_way, self.repeat = None, 0.0
         self.stick_way, self.heard = None, {}
         self.helper_state, self.checked = "", 0.0
-        self.sound_ok = pygame.mixer.get_init() is not None
+        self.sound_ok = mixer and pygame.mixer.get_init() is not None
         self.rain = None
         self.player = Player(self.data, Library(self.folder), self.sound_ok)
         if self.sound_ok:
@@ -376,7 +386,8 @@ class App:
 
     def pad_kind(self):
         names = [p.name for p in self.pads.values()]
-        return pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, self.last_used)
+        return pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, self.last_used,
+                           self.handheld)
 
     def press(self, button):
         """button: a b x y l r start back ls rs (positions, not labels)."""
@@ -551,8 +562,29 @@ class App:
         scale = max(0.01, min(ww / W, wh / H))
         size = (max(1, int(W * scale)), max(1, int(H * scale)))
         self.window.fill((0, 0, 0))
-        self.window.blit(pygame.transform.scale(s, size), ((ww - size[0]) // 2, (wh - size[1]) // 2))
+        self.window.blit(self.scaled(s, size), ((ww - size[0]) // 2, (wh - size[1]) // 2))
         pygame.display.flip()
+
+    def scaled(self, s, size):
+        """The canvas at this size, with every pixel the same width.
+
+        On a 1080p screen the picture is 2.7 times larger: plain enlarging would make
+        some letter strokes 2 pixels wide and others 3. So enlarge by the next whole
+        number and shrink that smoothly.
+        """
+        whole, rest = divmod(size[0], W)
+        if not rest or size[0] < W or not self.smooth:
+            return pygame.transform.scale(s, size)
+        big = (W * (whole + 1), H * (whole + 1))
+        if not self.sharp or self.sharp.get_size() != big:
+            self.sharp = pygame.Surface(big, 0, s)
+        started = time.perf_counter()
+        pygame.transform.scale(s, big, self.sharp)
+        out = pygame.transform.smoothscale(self.sharp, size)
+        # a running average, so one hiccup changes nothing
+        self.smooth_cost += 0.05 * (time.perf_counter() - started - self.smooth_cost)
+        self.smooth = self.smooth_cost < SMOOTH_LIMIT     # the cafe must stay calm, not choppy
+        return out
 
     def close(self):
         if isinstance(self.screen, ArrangeScreen):
