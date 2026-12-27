@@ -67,6 +67,7 @@ class Guests:
         if old and (old.get("name") != data["name"] or old.get("picture_mark") != mark):
             guest["revealed"] = guest["approved"] = False       # changed: look again
         guest.update({k: data[k] for k in ("name", "status", "last", "fav", "most")})
+        guest["device"], guest["os"] = data.get("device", ""), data.get("os", "")
         guest["has_picture"], guest["picture_mark"] = bool(data["picture"]), mark
         path = self.picture_path(gid)
         if data["picture"]:

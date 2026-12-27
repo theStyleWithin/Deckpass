@@ -18,7 +18,7 @@ TRIES, WAIT = 5, 30     # wrong PINs before a pause, and its length in seconds
 
 
 def blank():
-    return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "picture": "pet",
+    return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
             "passing": "always", "hours": [15, 19], "blocked": []}

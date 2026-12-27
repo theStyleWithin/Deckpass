@@ -22,6 +22,7 @@ import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
 from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
 from guests import Guests, ordinal, seating  # noqa: E402
+from hardware import DEVICES  # noqa: E402
 from library import Library  # noqa: E402
 from me import Me  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
@@ -49,7 +50,8 @@ def demo_visitor(n):
     return {"id": f"{n:016x}", "name": DEMO_NAMES[n % len(DEMO_NAMES)],
             "status": rng.choice(["CHILL NIGHT", "SNACK BREAK", "ONE MORE RUN"]), "picture": b"",
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
-            "most": games if sharing else []}
+            "most": games if sharing else [],
+            "device": rng.choice(DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"])}
 
 
 def rain_sound():

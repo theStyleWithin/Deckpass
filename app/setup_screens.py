@@ -3,6 +3,7 @@ import pygame
 
 import art
 import games
+import hardware
 from ui import View
 import me as profile
 from art import (BTN, CREAM, DARK, GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L,
@@ -24,6 +25,7 @@ class Screens(View):
         self.pictures = profile.find_pictures() if pictures is None else pictures
         self.games = games.installed() if game_list is None else game_list
         self.buttons, self.focus = [], 0
+        self.machine = hardware.line(hardware.device(), hardware.system())
         self.note = ""
         self.typing = None          # field being typed: name, status or pin
         self.entry, self.shift, self.symbols = "", True, False
@@ -115,6 +117,8 @@ class Screens(View):
                 self.with_pin(lambda: self.open_keyboard("pin"))
             else:
                 self.open_keyboard(arg)
+        elif name == "device":
+            d["device"] = not d["device"] and not d["child"]
         elif name == "picture":
             self.next_picture()
         elif name == "share":
@@ -174,6 +178,7 @@ class Screens(View):
         d["child"] = not d["child"]
         if d["child"]:
             d.update({name: True for name in profile.STRICT})
+            d["device"] = False
 
     def next_picture(self):
         choices = BUILT_IN + self.pictures
@@ -261,6 +266,7 @@ class Screens(View):
         rect(s, 84, 78, 102, 102, WOOD_L, INK)
         s.blit(pygame.transform.scale(my_picture, (96, 96)), (87, 81))
         self.button(84, 190, 102, "PICTURE", WOOD, "picture")
+        text(s, 84, 316, "YOUR CARD ALSO SAYS WHAT YOU PLAY ON:", ROSE)
         for n, (label, field) in enumerate((("NAME", "name"), ("STATUS", "status"),
                                              ("CAFE NAME", "cafe"))):
             y = 80 + n * 56
@@ -272,7 +278,11 @@ class Screens(View):
                 text(s, 214, y + 23, "".join(c if c in art.FONT else "?" for c in self.d[field]))
         for n, line in enumerate(("ONLY A SMALL COPY OF YOUR PICTURE", "IS KEPT, WITHOUT LOCATION DATA.",
                                   "PICTURES COME FROM YOUR PICTURES", "AND DOWNLOADS FOLDERS.")):
-            text(s, 84, 252 + n * 18, line, WOOD)
+            text(s, 84, 246 + n * 16, line, WOOD)
+        on = self.d["device"] and not self.d["child"]
+        hidden = "HIDDEN IN CHILD MODE" if self.d["child"] else "DEVICE IS HIDDEN"
+        label = f"SHOWING {self.machine}" if on else hidden
+        self.button(84, 334, 384, label[:46], TEAL if on else BTN, "device")
         self.button(478, 334, 82, "NEXT", TEAL, "go", "games")
 
     def draw_games(self, _):

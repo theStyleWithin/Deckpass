@@ -1,8 +1,12 @@
 # The Deckpass app
 
-Has: Cafe Deckadia, which you can rename in Setup or by selecting its sign (moving furniture on a grid or freely, mirror, undo, saved layouts, catalogues, paint, virtual coins, counter upgrades, staff), a gate where newcomers wait to be greeted, a doorman who turns blocked people away, passing over Bluetooth with a background helper, profile cards, a guest book with regulars, first-time setup with a built-in keyboard, parental controls with a block list, lofi tracks plus a player for your own music, and controller, touch, mouse and keyboard input.
+Has: Cafe Deckadia, which you can rename in Setup or by selecting its sign (moving furniture on a grid or freely, mirror, undo, saved layouts, catalogues, paint, virtual coins, counter upgrades, staff), a gate where newcomers wait to be greeted, a doorman who turns blocked people away, passing over Bluetooth with a background helper, profile cards that can say what you play on, a guest book with regulars, first-time setup with a built-in keyboard, parental controls with a block list, lofi tracks plus a player for your own music, and controller, touch, mouse and keyboard input.
 
 **Passing has only been tested against a pretend Bluetooth**, never between two real devices. Nothing has been run on a Steam Deck.
+
+## What your card says about your machine
+
+A device family (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and the name of your system, such as SteamOS. Nothing else about your hardware is shared. Setup shows exactly what will be sent and hides it with one press; child mode always hides it. This build is for x86 computers, so it does not run on the ARM-based AYN Thor.
 
 ## Trying it alone
 

@@ -19,6 +19,7 @@ from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
 import games
+import hardware
 from me import Me
 from store import data_dir, read_json, single_instance, write_json
 from tray import Tray
@@ -131,7 +132,8 @@ class Helper:
         except OSError:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
-        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most)
+        shown = (hardware.device(), hardware.system()) if d["device"] and not d["child"] else ("", "")
+        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown)
         self.built = time.monotonic()
 
     def header(self):

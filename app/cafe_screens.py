@@ -505,6 +505,9 @@ class CardScreen(View):
             text(s, 266, 70, "FIRST VISIT", ROSE)
         if visible and g["status"] and not app.me.rule("hide_status"):
             text(s, 266, 90, shown(f"'{g['status']}'", 25), TEAL)
+        if visible:
+            machine = ", ".join(x for x in (g.get("device"), g.get("os")) if x)
+            text(s, 266, 106, shown(machine, 25), WOOD)
         rect(s, 186, 122, 268, 2, GOLD)
         has_games = g["last"] or g["fav"] or g["most"]
         if waiting:
