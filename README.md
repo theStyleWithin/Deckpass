@@ -30,6 +30,19 @@ Deckpass lets your child's device swap a small "profile card" with other players
 
 **Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked.
 
+### A profile for each child
+
+One device can hold a profile for each person, each with its own cafe, visitors and card.
+
+1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too.
+2. Open **`FAMILY`** on the cafe screen and select **`ADD A CHILD`**. Child mode is on for that profile.
+3. To let another parent or guardian help, select **`ADD A PARENT`**. They get their own PIN.
+4. When the game opens it asks **who's playing**. A child can open their own profile, but needs a parent's PIN to get into anyone else's.
+
+**Play time:** `FAMILY`, then `PLAY TIME`, shows how long your child had Deckpass open. It does not count other games. Your child is told that a grown-up can see it.
+
+**Which card gets swapped:** the profile opened last. After your child plays, open your own profile to pass as yourself again.
+
 ### What child mode does
 
 - Other players' pictures and names stay hidden.
@@ -61,6 +74,10 @@ In desktop mode, delete the file `~/.local/share/deckpass/profile.json` and set 
 
 - The PIN stops young children. An older child who knows desktop mode can delete the game's data and undo your settings.
 - No safety system catches everything. Check in now and then, and talk with your child about not sharing personal things.
+
+## Your business is yours
+
+Play time is recorded **on your device only**, for parents to check on their child, and is kept for 30 days. **The developer has no dashboard and cannot see how anyone plays the game.** Nor do I want to know: it's none of my business. Nothing is sent to me. A game report is only shared if you attach it to an issue yourself.
 
 ## See it before you download it
 
