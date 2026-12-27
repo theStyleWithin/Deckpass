@@ -30,7 +30,7 @@ rm -rf "$py"/{include,share,conda-meta,man} "$py"/lib/{tcl*,tk*,itcl*,pkgconfig}
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 mkdir -p AppDir/app/music
-cp "$repo"/app/{deckpass,art,pads,state,games,me,setup_screens}.py AppDir/app/
+cp "$repo"/app/{deckpass,art,pads,state,games,me,setup_screens,library,player,player_screen}.py AppDir/app/
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
 cp "$repo/LICENSE.md" AppDir/
 

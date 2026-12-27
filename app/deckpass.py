@@ -16,15 +16,15 @@ from pygame._sdl2 import controller  # noqa: E402
 
 import art  # noqa: E402
 import pads  # noqa: E402
+from library import Library  # noqa: E402
 from me import Me  # noqa: E402
+from player import MUSIC, Player  # noqa: E402
+from player_screen import PlayerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD,  # noqa: E402
                  WOOD_L, W, H, center, rect, text)
 from state import GRID, ITEMS, Cafe  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
-MUSIC = [p for p in (HERE / "music", HERE.parent / "assets" / "music") if p.is_dir()]
-TRACKS = ["rainy-window", "morning-pour", "last-table"]
 CATALOGUE = ["oak", "square", "bench", "marble", "plant"]
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
 TEST_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET"]
@@ -66,12 +66,11 @@ class App:
         self.last_used = None
         for i in range(controller.get_count()):
             self.open_pad(i)
-        self.mode = "cafe"          # cafe, arrange, card, music
+        self.mode = "cafe"          # cafe, arrange, card
         self.sel = 0                # selected piece in arrange mode
         self.held = None            # (piece, partner, start position) while moving
         self.drag = None            # (dx, dy) while dragged by pointer
         self.item = 0               # catalogue position
-        self.row = 0                # music menu position
         self.visitors = []
         self.next_test = 0
         self.pick = 0               # selected visitor in the cafe
@@ -83,10 +82,11 @@ class App:
         self.repeat = 0.0
         self.sound_ok = pygame.mixer.get_init() is not None
         self.rain = None
+        self.player = Player(self.data, Library(Path(save_path).parent), self.sound_ok)
         if self.sound_ok:
             self.rain = rain_sound()
             self.rain.play(loops=-1)
-            self.play_track()
+            self.player.lofi()
             self.volume()
         self.me = Me(Path(save_path).parent)
         self.screens = None
@@ -112,17 +112,6 @@ class App:
         return art.picture(kind if kind != "own" else "pet")
 
     # ---- sound -----------------------------------------------------------
-    def play_track(self):
-        if not self.sound_ok or not MUSIC:
-            return
-        path = MUSIC[0] / (TRACKS[self.data["track"] % len(TRACKS)] + ".mp3")
-        try:
-            pygame.mixer.music.load(path)
-            pygame.mixer.music.play(loops=-1)
-        except pygame.error as e:
-            self.say("COULD NOT PLAY THAT TRACK")
-            print("music:", e, file=sys.stderr)
-
     def volume(self):
         if self.sound_ok:
             pygame.mixer.music.set_volume(self.data["music"] / 8)
@@ -159,6 +148,10 @@ class App:
 
     def waiting_for_parent(self):
         return self.me.rule("approve") and not self.visitors[self.pick % len(self.visitors)]["approved"]
+
+    def close_player(self):
+        self.screens = None
+        self.cafe.save()
 
     def set_mode(self, mode):
         self.drop(cancel=True)
@@ -222,7 +215,8 @@ class App:
         elif name == "cafe":
             self.set_mode("cafe")
         elif name == "music":
-            self.set_mode("music")
+            self.set_mode("cafe")
+            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
         elif name == "test":
             self.add_test_visitor()
         elif name == "card":
@@ -264,18 +258,10 @@ class App:
             self.drop()
             d[name] = not d[name]
             cafe.save()
-        elif name == "track":
-            d["track"] = arg
-            self.play_track()
-            cafe.save()
-        elif name in ("music_vol", "rain_vol"):
-            key = name.split("_")[0]
-            d[key] = max(0, min(8, d[key] + arg))
-            self.volume()
-            cafe.save()
         elif name == "padtype":
             kinds = list(pads.TITLES)
             d["pad"] = kinds[(kinds.index(d["pad"]) + 1) % len(kinds)] if d["pad"] in kinds else "auto"
+            self.say("BUTTONS: " + pads.TITLES[d["pad"]])
             cafe.save()
 
     # ---- input -----------------------------------------------------------
@@ -294,12 +280,6 @@ class App:
             self.pick = (self.pick + (dx or dy)) % max(1, len(self.seated()))
         elif self.mode == "card" and self.visitors and dx:
             self.pick = (self.pick + dx) % len(self.visitors)
-        elif self.mode == "music":
-            if dy:
-                self.row = (self.row + dy) % (len(TRACKS) + 3)
-            elif dx and self.row in (len(TRACKS), len(TRACKS) + 1):
-                self.action("music_vol" if self.row == len(TRACKS) else "rain_vol", dx)
-
     def press(self, button):
         """button: a b x y l r start back ls rs (positions, not labels)."""
         if self.data["pad"] == "nintendo" or (self.data["pad"] == "auto" and self.pad_kind() == "nintendo"):
@@ -331,14 +311,6 @@ class App:
                 self.action("cafe")
             elif button in ("l", "r"):
                 self.direction(1 if button == "r" else -1, 0)
-        elif self.mode == "music":
-            if button == "a":
-                if self.row < len(TRACKS):
-                    self.action("track", self.row)
-                elif self.row == len(TRACKS) + 2:
-                    self.action("padtype")
-            elif button in ("b", "y", "start"):
-                self.action("cafe")
 
     def to_canvas(self, pos):
         ww, wh = self.window.get_size()
@@ -450,6 +422,7 @@ class App:
 
     def update(self, dt):
         self.tick += 1
+        self.player.update()
         self.stick(dt)
         if self.screens:
             return
@@ -501,6 +474,7 @@ class App:
         self.button(564, 370, 72, 24, "QUIT", BTN, "quit")
         self.button(4, 30, 72, 24, "SETUP", BTN, "me")
         self.button(4, 60, 72, 24, "PARENT", BTN, "parents")
+        self.button(4, 90, 72, 24, "PAD", BTN, "padtype")
         for n, line in enumerate(("TEST", "GUESTS", "ONLY")):
             center(s, 40, 358 + n * 12, line, WOOD_L)
         for n, (label, what) in enumerate(((a, "CARD"), (y, "MUSIC"), (x, "GUEST"))):
@@ -597,49 +571,19 @@ class App:
         self.button(278, 330, 84, 24, "BLOCK", ROSE, "block")
         self.button(370, 330, 84, 24, "CLOSE", WOOD, "cafe")
 
-    def draw_music(self):
-        s = self.canvas
-        rect(s, 100, 40, 440, 330, CREAM, INK)
-        pygame.draw.rect(s, GOLD, (103, 43, 434, 324), 1)
-        text(s, 118, 54, "CAFE MUSIC")
-        for n, name in enumerate(TRACKS):
-            y = 82 + n * 34
-            playing = n == self.data["track"]
-            self.button(118, y, 404, 28, name.replace("-", " ").upper() + ("  - PLAYING" if playing else ""),
-                        GOLD if playing else WHITE, "track", n, INK)
-        for n, (label, key) in enumerate((("MUSIC", "music"), ("RAIN", "rain"))):
-            y = 196 + n * 34
-            text(s, 122, y + 7, label)
-            self.button(196, y, 28, 24, "-", WOOD, f"{key}_vol", -1)
-            for i in range(8):
-                rect(s, 236 + i * 24, y + 3, 18, 18, TEAL if i < self.data[key] else WHITE, INK)
-            self.button(436, y, 28, 24, "+", WOOD, f"{key}_vol", 1)
-        kind = pads.TITLES[self.data["pad"]]
-        if self.data["pad"] == "auto":
-            kind += ": " + pads.TITLES[self.pad_kind()]
-        self.button(118, 266, 404, 26, "BUTTONS - " + kind, BTN, "padtype")
-        self.button(278, 334, 84, 24, "CLOSE", WOOD, "cafe")
-        focus = [(118, 82 + n * 34, 404, 28) for n in range(len(TRACKS))]
-        focus += [(118, 196, 404, 24), (118, 230, 404, 24), (118, 266, 404, 26)]
-        pygame.draw.rect(s, TEAL, pygame.Rect(focus[self.row]).inflate(6, 6), 3)
-
     def draw(self):
         self.buttons = []
-        if self.screens:
-            self.screens.draw(self.canvas, self.my_picture())
-        else:
+        player = isinstance(self.screens, PlayerScreen)
+        if not self.screens or player:
             self.draw_cafe()
             self.draw_side()
         if self.screens:
-            pass
+            self.screens.draw(self.canvas, None if player else self.my_picture())
         elif self.mode == "arrange":
             self.draw_arrange()
         elif self.mode == "card" and self.visitors:
             self.buttons = []
             self.draw_card()
-        elif self.mode == "music":
-            self.buttons = []
-            self.draw_music()
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             rect(self.canvas, 320 - w // 2, 372, w, 20, INK, GOLD)

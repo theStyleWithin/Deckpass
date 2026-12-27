@@ -18,7 +18,8 @@ def default_state():
               for y in (128, 222, 316) for x in (142, 240, 400, 498)]
     pieces += [{"kind": "plant", "x": x, "y": 78} for x in (98, 196, 444, 542)]
     return {"version": 1, "coins": 50, "pieces": pieces, "stored": {},
-            "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto"}
+            "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
+            "shuffle": False, "repeat": "all"}
 
 
 class Cafe:
