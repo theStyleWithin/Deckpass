@@ -2,6 +2,12 @@
 
 A small throwaway program to find out whether passing works, before the app is built. **No test has been run yet.**
 
+## Requirements
+
+- Works without root
+- First-time setup is easy enough for anyone: no terminal and no technical steps
+- Passing always works in Game Mode and while a game is being played
+
 ## What you need
 
 - A Steam Deck
@@ -24,6 +30,7 @@ Run them in order. Stop and rethink if 1 or 2 fails.
 |---|---|---|---|
 | 1 | Do two devices find each other? | Both on, side by side, Desktop Mode | Both log the other within 1 minute, without root |
 | 2 | Does a card with a picture arrive? | Same | Both receive it intact |
+| 2b | Are blocked people left out? | Block one device from the other | No card passes in either direction |
 | 3 | Does it work in Game Mode? | Switch to Game Mode, no game open | Same as 2 |
 | 4 | Does it work while playing? | Run a game | Same as 2, with no noticeable slowdown |
 | 5 | Does it disturb other Bluetooth gear? | Play with a Bluetooth controller or headphones | No new dropouts or lag |
@@ -34,7 +41,7 @@ Run them in order. Stop and rethink if 1 or 2 fails.
 
 ## If something fails
 
-- **Cannot work without root:** an installer that asks for the Deck's password once
+- **Cannot work without root:** this misses a requirement; stop and look for another way before deciding anything
 - **Fails in Game Mode or while playing:** try another way of running the helper, such as a Decky Loader plugin
 - **Picture too slow:** send the card first and a smaller picture after, or finish it on the next meeting
 - **Disturbs controllers or headphones:** scan less often, or pause passing while they are connected

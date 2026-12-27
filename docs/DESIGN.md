@@ -17,6 +17,8 @@ Deckpass is its own app, with original art and sounds. It has no mascot. It does
 - A sleeping Deck is not expected to pass anyone. **(untested)**
 - No Wi-Fi passing, and no internet connection is required. The app only goes online if that benefits the app.
 - It is not a tool for setting up online games or parties.
+- It works without root, and setup is easy enough for anyone. **(untested)**
+- A blocked person is not passed: no card goes either way. **(proposed)** A blurred person's card still arrives and is shown blurred. **(proposed)**
 - Every pass is one to one. Nobody's card is carried on to a third person.
 - The same person counts once a day at most.
 - You can turn visibility off, which stops passing.
