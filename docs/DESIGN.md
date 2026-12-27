@@ -75,9 +75,13 @@ A warm, cozy room in **pixel art**, with rain on the window and lofi music, play
 
 The cafe is big and built for people who love customizing. Arranging it should be a main part of the app.
 
+Furniture can be placed on a grid or freely.
+
+The cafe is much bigger than one screen. **(proposed)** Several rooms, such as a main hall, library, booths, game corner, rain patio and music stage, with zoom, panning and an overview.
+
 Tools **(proposed)**:
 
-- Snap to grid, alignment guides and a mirror mode, so layouts can be exact and symmetrical
+- Alignment guides and a mirror mode, so layouts can be exact and symmetrical
 - Separate catalogues for tables, chairs, floors, walls, lights, plants, decor and music
 - Recoloring, copying a table set, undo, and saved layouts
 
