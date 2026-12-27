@@ -60,7 +60,7 @@ No mascot, and no Mii's. Want them? Fork it and make your own.
 
 ## Good to know
 
-- **AYN Thor:** this build is for x86 computers, so it does not run on the Thor yet.
+- **Other handhelds:** the game is built to fit ROG Ally and Legion Go screens and controls. For the AYN Thor there is an experimental ARM build for Linux (such as ROCKNIX), not Android. None of these three has been tried on the real device.
 - **Trying it alone:** start it with `--demo` to get pretend visitors. The demo keeps its own save, so your real cafe isn't touched.
 - **Background service:** passing is on by default, so finishing setup adds a small service under your user. Before deleting the app, turn passing off under **Parent**.
 - **Not there yet:** cafe upkeep costs, and non-Steam games in setup.
