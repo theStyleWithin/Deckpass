@@ -473,6 +473,10 @@ class Screens(View):
         center(s, 320, 349, "DESKTOP MODE CAN STILL DELETE THE APP'S DATA.", WOOD)
         center(s, 320, 364, "BACK: LEAVE WITHOUT SAVING")
 
+    def from_parents(self, y=308):
+        if self.d["role"] == "child":
+            center(self.s, 320, y, "PARENTS' BLOCKS APPLY HERE TOO.", TEAL)
+
     def draw_blocks(self, _):
         s, names = self.s, self.d["blocked"]
         text(s, 84, 42, "BLOCK LIST")
@@ -483,6 +487,7 @@ class Screens(View):
             y = 78 + n * 34
             text(s, 84, y + 7, "".join(c if c in art.FONT else "?" for c in name["name"]))
             self.button(450, y, 110, "UNBLOCK", WOOD, "unblock", name["id"])
+        self.from_parents()
         if len(names) > PER_PAGE:
             self.button(268, 334, 104, "MORE", WOOD, "more")
         self.button(84, 334, 82, "BACK", WOOD, "blocks", "parents")
@@ -497,6 +502,7 @@ class Screens(View):
             y = 78 + n * 34
             text(s, 84, y + 7, art.fit(game, 44))
             self.button(450, y, 110, "UNBLOCK", WOOD, "unban", game)
+        self.from_parents(290)
         text(s, 84, 308, "REPORTS ARE SAVED IN THE GAME'S DATA FOLDER.", WOOD)
         if len(names) > PER_PAGE:
             self.button(268, 334, 104, "MORE", WOOD, "more")

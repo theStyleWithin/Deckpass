@@ -60,6 +60,15 @@ def children(root):
     return [(pid, me) for pid, me in members(root) if me.data["role"] == "child"]
 
 
+def inherit(root, me):
+    """What any parent has blocked is blocked for every child too."""
+    if me.data["role"] != "child":
+        return
+    parents = [other for _, other in members(root) if other.data["role"] == "parent"]
+    me.parent_blocks = {b["id"] for p in parents for b in p.data["blocked"]}
+    me.parent_games = [g for p in parents for g in p.data["blocked_games"]]
+
+
 def open_me(root, pid):
     """A profile. A child's PIN is any parent's PIN."""
     me = Me(folder_of(root, pid), tries=root)
@@ -67,6 +76,7 @@ def open_me(root, pid):
         me.guardians = parent_pins(root)
         if me.guardians:
             me.data["pin"] = me.guardians[0]
+        inherit(root, me)
     return me
 
 

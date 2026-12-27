@@ -127,6 +127,9 @@ class App:
         self.data = self.cafe.data
         self.me = family.open_me(self.root, pid)
         self.guests = Guests(self.folder)
+        gone = [gid for gid in self.me.parent_blocks if gid in self.guests.all]
+        for gid in gone:            # a parent blocked them since this cafe was last open
+            self.guests.forget(gid)
         try:        # the same key the passing helper signs with, so both agree on your ingredient
             self.card_id = card.id_for(card.public_bytes(card.load_key(self.folder / "key")))
         except (OSError, ValueError):
@@ -138,6 +141,8 @@ class App:
         self.message, self.message_until, self.news = "", 0, []
         self.helper_state, self.checked = "", 0.0
         self.chosen = True          # someone is really playing, not just at the picker
+        if gone:
+            self.save_guests()
         self.visit = None           # [start, last seen] of a child's play time
         self.player = Player(self.data, Library(self.folder), self.sound_ok)
         if self.sound_ok:
@@ -517,7 +522,7 @@ class App:
     def collect(self):
         """Seat anyone the passing helper has brought in."""
         try:
-            met, turned = self.guests.collect({b["id"] for b in self.me.data["blocked"]})
+            met, turned = self.guests.collect(self.me.blocked_ids())
         except OSError:
             return
         self.turn_away(turned)
@@ -541,7 +546,7 @@ class App:
         if n >= len(self.cafe.seats()):
             n = random.randrange(len(self.cafe.seats()))      # someone comes back
         data = demo_visitor(n)
-        if any(b["id"] == data["id"] for b in self.me.data["blocked"]):
+        if data["id"] in self.me.blocked_ids():
             return self.turn_away()
         old = self.guest(data["id"])
         if old:

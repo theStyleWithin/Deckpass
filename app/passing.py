@@ -120,10 +120,12 @@ class Helper:
         self.key = card.load_key(self.folder / "key")
         self.id = card.id_for(card.public_bytes(self.key))
         self.card, self.built = b"", 0.0
-        self.me = Me(self.folder)
+        self.reload()
 
     def reload(self):
         self.me = Me(self.folder)
+        if self.family:
+            family.inherit(self.root, self.me)
 
     def wanted(self):
         d = self.me.data
@@ -132,7 +134,7 @@ class Helper:
         return d["done"] and self.me.passing_allowed(time.localtime().tm_hour)
 
     def blocked(self):
-        return {b["id"] for b in self.me.data["blocked"] if isinstance(b, dict)}
+        return self.me.blocked_ids()
 
     def build_card(self):
         d = self.me.data

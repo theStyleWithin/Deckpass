@@ -34,6 +34,7 @@ class Me:
     def __init__(self, folder, tries=None):
         self.folder = Path(folder)
         self.guardians = []             # parents' PINs, which open a child's settings
+        self.parent_blocks, self.parent_games = set(), []   # apply to a child, never saved as theirs
         self.tries = Path(tries or folder) / "pin-tries.json"
         self.path = self.folder / "profile.json"
         self.data = blank()
@@ -77,7 +78,11 @@ class Me:
 
     def game_blocked(self, name):
         key = game_key(name)
-        return any(game_key(g) == key for g in self.data["blocked_games"])
+        return any(game_key(g) == key for g in self.data["blocked_games"] + self.parent_games)
+
+    def blocked_ids(self):
+        """Everyone turned away here: your own list, and a child's parents' lists."""
+        return {b["id"] for b in self.data["blocked"]} | self.parent_blocks
 
     def block_game(self, name):
         if not self.game_blocked(name):
