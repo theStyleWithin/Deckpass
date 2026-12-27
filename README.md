@@ -84,36 +84,36 @@ Play time is recorded **on your device only**, for parents to check on their chi
 Screenshots from the current development build, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
 **The cafe**
-![The cafe](docs/screenshots/cafe.png)
+![The cafe](docs/screens/cafe.png)
 
 **The gate, where newcomers wait to be greeted**
-![Visitors waiting at the gate](docs/screenshots/gate.png)
+![Visitors waiting at the gate](docs/screens/gate.png)
 
 **Say hello: their picture starts blurred**
-![Greeting a visitor](docs/screenshots/greet.png)
+![Greeting a visitor](docs/screens/greet.png)
 
 **The doorman turns blocked people away**
-![The doorman](docs/screenshots/doorman.png)
+![The doorman](docs/screens/doorman.png)
 
 **A visitor's profile card**
-![Profile card](docs/screenshots/card.png)
+![Profile card](docs/screens/card.png)
 
 **The guest book**
-![Guest book](docs/screenshots/guest-book.png)
+![Guest book](docs/screens/guest-book.png)
 
 **Arrange and decorate it your way**
-![Arrange mode](docs/screenshots/arrange.png)
+![Arrange mode](docs/screens/arrange.png)
 
 **Your own music or cafe lofi**
-![Music player](docs/screenshots/music.png)
+![Music player](docs/screens/music.png)
 
 **First-time setup**
-![Picture, name, status, cafe name, device and OS](docs/screenshots/setup-you.png)
-![The built-in keyboard](docs/screenshots/keyboard.png)
-![Choosing which games to show](docs/screenshots/setup-games.png)
+![Picture, name, status, cafe name, device and OS](docs/screens/setup-you.png)
+![The built-in keyboard](docs/screens/keyboard.png)
+![Choosing which games to show](docs/screens/setup-games.png)
 
 **Parental controls**
-![Parental controls](docs/screenshots/parents.png)
+![Parental controls](docs/screens/parents.png)
 
 ## What's in it
 
