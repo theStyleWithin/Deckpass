@@ -102,6 +102,16 @@ Several lofi tracks play in the cafe, and you can choose between them.
 
 **(proposed)** Shuffle or repeat one track; separate volume for music and rain; new tracks bought with cafe coins, with a few free from the start. All tracks are original or licensed for this use, and come with the app, so no internet is needed.
 
+#### Your own music
+
+A built-in music player, for anyone who would rather not hear lofi.
+
+- Plays your own MP3 files
+- Keeps a library of your songs
+- **Never copies your files into its own folder.** It only remembers where they are.
+
+**(proposed)** Add single songs or whole folders, including from the SD card; playlists, shuffle and repeat; also OGG, FLAC and WAV. The app never changes or deletes your files. A moved or missing song is marked, with a way to point to it again. Your library is never shared with people you pass.
+
 ### Customization
 
 The cafe is big and built for people who love customizing. Arranging it should be a main part of the app.
