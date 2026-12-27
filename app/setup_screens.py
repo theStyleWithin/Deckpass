@@ -155,8 +155,11 @@ class Screens(View):
         elif name == "unblock":
             d["blocked"] = [b for b in d["blocked"] if b["id"] != arg]
             self.page = 0
+        elif name == "unban":
+            d["blocked_games"] = [g for g in d["blocked_games"] if g != arg]
+            self.page = 0
         elif name == "more":
-            self.page = (self.page + 1) % max(1, (len(d["blocked"]) + PER_PAGE - 1) // PER_PAGE)
+            self.page = (self.page + 1) % max(1, (len(d["blocked_games" if self.step == "banned" else "blocked"]) + PER_PAGE - 1) // PER_PAGE)
         elif name == "save":
             if not d["pin"]:
                 self.note = "SET A PIN FIRST"
@@ -214,7 +217,7 @@ class Screens(View):
              }.get(button, lambda: None)()
         elif self.step == "games" and button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
-        elif button == "b" and self.step == "blocks":
+        elif button == "b" and self.step in ("blocks", "banned"):
             self.act("blocks", "parents")
         elif button == "b" and self.step == "parents":
             self.close()                    # leave without saving
@@ -367,7 +370,8 @@ class Screens(View):
                 center(s, x + 70, 275, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
                 self.button(x + 116, 270, 24, "+", WOOD, "hour", (end, 1), h=20)
         center(s, 320, 293, "A SLEEPING DECK CAN'T PASS.", WOOD)
-        self.button(62, 306, 190, f"BLOCK LIST: {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
+        self.button(62, 306, 94, f"PEOPLE {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
+        self.button(160, 306, 94, f"GAMES {len(d['blocked_games'])}", GOLD, "blocks", "banned", h=22, ink=INK)
         self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
         self.button(422, 306, 152, "SAVE + LOCK", TEAL, "save", h=22)
         center(s, 320, 336, "A PIN STOPS YOUNG CHILDREN. SOMEONE WHO KNOWS", WOOD)
@@ -384,6 +388,21 @@ class Screens(View):
             y = 78 + n * 34
             text(s, 84, y + 7, "".join(c if c in art.FONT else "?" for c in name["name"]))
             self.button(450, y, 110, "UNBLOCK", WOOD, "unblock", name["id"])
+        if len(names) > PER_PAGE:
+            self.button(268, 334, 104, "MORE", WOOD, "more")
+        self.button(84, 334, 82, "BACK", WOOD, "blocks", "parents")
+
+    def draw_banned(self, _):
+        s, names = self.s, self.d["blocked_games"]
+        text(s, 84, 42, "BLOCKED GAMES")
+        rect(s, 80, 62, 480, 2, GOLD)
+        if not names:
+            center(s, 320, 170, "NO GAMES ARE BLOCKED.", WOOD)
+        for n, game in enumerate(names[self.page * PER_PAGE:][:PER_PAGE]):
+            y = 78 + n * 34
+            text(s, 84, y + 7, "".join(c if c in art.FONT else "?" for c in game)[:44])
+            self.button(450, y, 110, "UNBLOCK", WOOD, "unban", game)
+        text(s, 84, 308, "REPORTS ARE SAVED IN THE GAME'S DATA FOLDER.", WOOD)
         if len(names) > PER_PAGE:
             self.button(268, 334, 104, "MORE", WOOD, "more")
         self.button(84, 334, 82, "BACK", WOOD, "blocks", "parents")

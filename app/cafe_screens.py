@@ -5,10 +5,12 @@ import pygame
 
 import art
 import recipes
+import report
 import pads
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
 from state import CATEGORIES, COUNTER, GRID, ITEMS, SLOTS, STYLES
+from me import game_key
 from ui import View
 
 
@@ -425,6 +427,8 @@ class CardScreen(View):
         super().__init__()
         self.app, self.id, self.back = app, guest_id, back
         self.fresh = True           # outline the main button when first drawn
+        self.over, self.game = None, ""     # "pick" or "report", over the card
+        self.shown_games = []
 
     def guest(self):
         return self.app.guest(self.id)
@@ -441,7 +445,23 @@ class CardScreen(View):
 
     def act(self, name, arg=None):
         app, g = self.app, self.guest()
-        if name == "close":
+        if name == "games":
+            self.over, self.focus = "pick", 0
+        elif name == "cancel":
+            self.over, self.focus = None, 0
+        elif name == "ban":
+            def blocked():
+                self.game, self.over, self.focus = arg, "report", 1      # "no thanks" first
+            self.over = None
+            app.block_game(arg, blocked)
+        elif name == "report":
+            try:
+                report.save(app.folder, report.lines(app.me, self.game))
+                app.say("REPORT SAVED")
+            except OSError:
+                app.say("COULD NOT SAVE")
+            self.over, self.focus = None, 0
+        elif name == "close":
             app.screen = self.back
         elif name == "reveal":
             if not app.me.rule("blurred") and not self.waiting():
@@ -468,6 +488,9 @@ class CardScreen(View):
     def press(self, button):
         if button == "a":
             View.press(self, button)
+        elif self.over:
+            if button in ("b", "start"):
+                self.act("cancel")
         elif button in ("b", "start"):
             self.act("close")
         elif button == "x":
@@ -510,7 +533,13 @@ class CardScreen(View):
             machine = ", ".join(x for x in (g.get("device"), g.get("os")) if x)
             text(s, 266, 106, shown(machine, 25), WOOD)
         rect(s, 186, 122, 268, 2, GOLD)
-        has_games = g["last"] or g["fav"] or g["most"]
+        # games a parent has blocked are left out, with nothing to show they were there
+        allowed = [[x for x in names if not app.me.game_blocked(x)]
+                   for names in ([g["last"]] if g["last"] else [], g["fav"], g["most"])]
+        has_games = any(allowed)
+        # one entry a game, however it is spelled
+        found = [x for names in allowed for x in names]
+        self.shown_games = list({game_key(x): x for x in reversed(found)}.values())[::-1]     # first spelling
         bring = g.get("bring") if g.get("waiting") else ""
         if bring:       # what they bring you, beside their name
             art.jar(s, 423, 44, bring)
@@ -526,9 +555,8 @@ class CardScreen(View):
             center(s, 320, 205, "BLUR IS LOCKED ON" if locked else "REVEAL TO SEE MORE", WOOD)
         else:
             y = 132
-            for title, entries, numbered in (("LAST PLAYED", [g["last"]] if g["last"] else [], False),
-                                             ("FAVORITES", g["fav"], False),
-                                             ("PLAYED MOST LATELY", g["most"], True)):
+            for title, entries, numbered in zip(("LAST PLAYED", "FAVORITES", "PLAYED MOST LATELY"),
+                                                allowed, (False, False, True)):
                 if entries:
                     text(s, 188, y, title, ROSE)
                     y += 15
@@ -555,12 +583,48 @@ class CardScreen(View):
             self.button(186, 340, 84, "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
         self.button(278, 340, 84, "BLOCK", ROSE, "block")
         self.button(370, 340, 84, "LATER" if at_gate else "CLOSE", WOOD, "close")
+        if visible and has_games and not waiting:
+            self.button(362, 128, 92, "BLOCK GAME", ROSE, "games", h=18)
         if self.fresh:
             self.fresh = False
             for n, (_, name, _) in enumerate(self.buttons):
                 if name in ("welcome", "approve"):
                     self.focus = n
+        if self.over:
+            self.buttons = []           # only the box on top can be pressed
+            getattr(self, "draw_" + self.over)(s)
         self.outline()
+
+    def box(self, s, x, y, w, h):
+        shade = pygame.Surface((W, H), pygame.SRCALPHA)
+        shade.fill((20, 12, 20, 160))
+        s.blit(shade, (0, 0))
+        rect(s, x, y, w, h, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (x + 3, y + 3, w - 6, h - 6), 1)
+
+    def draw_pick(self, s):
+        self.box(s, 160, 30, 320, 340)
+        text(s, 178, 46, "BLOCK WHICH GAME?")
+        rect(s, 176, 66, 288, 2, GOLD)
+        for n, game in enumerate(self.shown_games[:7]):
+            self.button(176, 76 + n * 32, 288, shown(game, 35), WHITE, "ban", game, h=26, ink=INK)
+        if self.app.me.data["pin"]:
+            center(s, 320, 308, "THE PARENT PIN IS ASKED NEXT.", WOOD)
+        center(s, 320, 324, "IT WILL BE HIDDEN ON EVERY CARD.", WOOD)
+        self.button(270, 342, 100, "CANCEL", WOOD, "cancel")
+
+    def draw_report(self, s):
+        self.box(s, 120, 34, 400, 332)
+        text(s, 138, 50, f"{shown(self.game, 30)} IS BLOCKED.", ROSE)
+        text(s, 138, 70, "SAVE A REPORT THAT IT GOT THROUGH?")
+        rect(s, 136, 90, 368, 130, WHITE, INK)
+        for n, line in enumerate(report.lines(self.app.me, self.game)):
+            text(s, 148, 100 + n * 19, shown(line, 43))
+        for n, line in enumerate(("THIS IS THE WHOLE REPORT. NOTHING ABOUT", "YOU, YOUR CHILD OR THE VISITOR.",
+                                  "NOTHING IS SENT. YOU CAN ATTACH THE FILE", "IN ISSUES ON GITHUB.")):
+            text(s, 138, 232 + n * 17, line, WOOD)
+        self.button(200, 326, 120, "SAVE REPORT", TEAL, "report")
+        self.button(336, 326, 100, "NO THANKS", WOOD, "cancel")
 
 
 class BookScreen(View):

@@ -15,13 +15,19 @@ KINDS = ("png", "jpg", "jpeg", "bmp")
 # settings child mode forces on
 STRICT = ("blurred", "hide_status", "hide_names", "lock_sharing", "approve", "hide_machine")
 TRIES, WAIT = 5, 30     # wrong PINs before a pause, and its length in seconds
+BLOCKED_GAMES = 500
+
+
+def game_key(name):
+    """A game's name without capitals, spaces or punctuation, so small differences still match."""
+    return "".join(c for c in name.casefold() if c.isalnum()) or name.casefold().strip()
 
 
 def blank():
     return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "os": True, "hide_machine": False, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
-            "passing": "always", "hours": [15, 19], "blocked": []}
+            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": []}
 
 
 class Me:
@@ -49,6 +55,7 @@ class Me:
             self.data["hours"] = [15, 19]
         self.data["blocked"] = [b for b in self.data["blocked"] if isinstance(b, dict)
                                 and isinstance(b.get("id"), str) and isinstance(b.get("name"), str)]
+        self.data["blocked_games"] = [g for g in self.data["blocked_games"] if isinstance(g, str)][-BLOCKED_GAMES:]
         self.data["cafe"] = "".join(c for c in self.data["cafe"] if c.isprintable())[:CAFE_MAX]
         self.wrong, self.wait_until = 0, 0.0
 
@@ -58,6 +65,14 @@ class Me:
     def says(self, part):
         """May your card say this? part is "device" or "os"; a parent's lock wins."""
         return self.data[part] and not self.rule("hide_machine")
+
+    def game_blocked(self, name):
+        key = game_key(name)
+        return any(game_key(g) == key for g in self.data["blocked_games"])
+
+    def block_game(self, name):
+        if not self.game_blocked(name):
+            self.data["blocked_games"] = (self.data["blocked_games"] + [name])[-BLOCKED_GAMES:]
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)

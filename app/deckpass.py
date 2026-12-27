@@ -349,6 +349,22 @@ class App:
                                unlock=lambda: (done(), self.close_setup()))
         pygame.key.start_text_input()
 
+    def block_game(self, name, then):
+        """A parent hides a game from every card, from now on."""
+        def done():
+            self.me.block_game(name)
+            try:
+                self.me.save()
+            except OSError:
+                return self.say("COULD NOT SAVE")
+            then()
+
+        if not self.me.data["pin"]:
+            return done()
+        self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.close_setup,
+                               unlock=lambda: (done(), self.close_setup()))
+        pygame.key.start_text_input()
+
     def block(self, guest_id):
         g = self.guest(guest_id)
         if not g:
