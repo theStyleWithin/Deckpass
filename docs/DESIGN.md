@@ -77,7 +77,7 @@ The cafe is big and built for people who love customizing. Arranging it should b
 
 Furniture can be placed on a grid or freely.
 
-The cafe is much bigger than one screen. **(proposed)** Several rooms, such as a main hall, library, booths, game corner, rain patio and music stage, with zoom, panning and an overview.
+The cafe is **one big room**, not split into sections, and much bigger than one screen. Zoom and pan to get around it. **(proposed)**
 
 Tools **(proposed)**:
 
