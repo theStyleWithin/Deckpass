@@ -3,6 +3,7 @@ import pygame
 
 import art
 import games
+from ui import View
 import me as profile
 from art import (BTN, CREAM, DARK, GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L,
                  center, rect, text)
@@ -13,7 +14,7 @@ SYMBOLS = ["1234567890", "!?'.,:-_+/"]
 PER_PAGE = 6
 
 
-class Screens:
+class Screens(View):
     """One focusable screen at a time: D-pad moves, confirm presses, touch taps."""
 
     def __init__(self, me, pictures=None, game_list=None, on_done=None,
@@ -143,8 +144,8 @@ class Screens:
             d["hours"][end] = (d["hours"][end] + step) % 24
         elif name == "blocks":
             self.step, self.focus, self.page = arg, 0, 0
-        elif name == "unblock" and arg in d["blocked"]:
-            d["blocked"].remove(arg)
+        elif name == "unblock":
+            d["blocked"] = [b for b in d["blocked"] if b["id"] != arg]
             self.page = 0
         elif name == "more":
             self.page = (self.page + 1) % max(1, (len(d["blocked"]) + PER_PAGE - 1) // PER_PAGE)
@@ -191,17 +192,7 @@ class Screens:
     # ---- input ------------------------------------------------------------
     def move(self, dx, dy):
         self.external = False
-        if not self.buttons:
-            return
-        here = self.buttons[self.focus % len(self.buttons)][0]
-        best = None
-        for i, (box, _, _) in enumerate(self.buttons):
-            ahead = (box.centerx - here.centerx) * dx + (box.centery - here.centery) * dy
-            aside = abs((box.centerx - here.centerx) * dy) + abs((box.centery - here.centery) * dx)
-            if ahead > 0 and (best is None or ahead + 3 * aside < best[0]):
-                best = (ahead + 3 * aside, i)
-        if best:
-            self.focus = best[1]
+        super().move(dx, dy)
 
     def press(self, button):
         was_external, self.external = self.external, False
@@ -229,10 +220,7 @@ class Screens:
 
     def tap(self, pos):
         self.external = False
-        for i, (box, name, arg) in enumerate(self.buttons):
-            if box.collidepoint(pos):
-                self.focus = i
-                return self.act(name, arg)
+        super().tap(pos)
 
     def outside_text(self, chars):
         """Steam's keyboard or a plugged-in one: ours steps aside."""
@@ -241,11 +229,6 @@ class Screens:
             self.type(chars)
 
     # ---- drawing ----------------------------------------------------------
-    def button(self, x, y, w, label, color, name, arg=None, h=24, ink=WHITE):
-        rect(self.s, x, y, w, h, color, INK)
-        center(self.s, x + w // 2, y + (h - 10) // 2, label, ink)
-        self.buttons.append((pygame.Rect(x, y, w, h), name, arg))
-
     def panel(self, x, y, w, h):
         rect(self.s, x, y, w, h, CREAM, INK)
         pygame.draw.rect(self.s, GOLD, (x + 3, y + 3, w - 6, h - 6), 1)
@@ -262,9 +245,8 @@ class Screens:
             getattr(self, "draw_" + self.step)(my_picture)
         if self.note:
             center(canvas, 320, 384, self.note, CREAM)
-        if self.buttons and not self.external:
-            box = self.buttons[self.focus % len(self.buttons)][0]
-            pygame.draw.rect(canvas, TEAL, box.inflate(6, 6), 3)
+        if not self.external:
+            self.outline()
 
     def title(self, number, words):
         rect(self.s, 80, 38, 18, 18, ROSE, INK)
@@ -329,7 +311,7 @@ class Screens:
         on = self.d["passing"] != "off"
         text(s, 84, 87, "PASSING")
         self.button(482, 80, 78, "ON" if on else "OFF", TEAL if on else BTN, "passing")
-        for n, line in enumerate(("PASSING IS NOT BUILT YET. YOUR CHOICE", "IS SAVED FOR WHEN IT IS.", "",
+        for n, line in enumerate(("IT KEEPS PASSING WHILE YOU PLAY.", "A SLEEPING DECK CAN'T PASS.", "",
                                   "STRANGERS START BLURRED.")):
             text(s, 84, 124 + n * 18, line, WOOD)
         self.button(84, 334, 82, "BACK", WOOD, "go", "child")
@@ -365,7 +347,7 @@ class Screens:
                 self.button(x, 266, 24, "-", WOOD, "hour", (end, -1), h=20)
                 center(s, x + 70, 271, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
                 self.button(x + 116, 266, 24, "+", WOOD, "hour", (end, 1), h=20)
-        center(s, 320, 292, "PASSING IS NOT BUILT YET.", WOOD)
+        center(s, 320, 292, "A SLEEPING DECK CAN'T PASS.", WOOD)
         self.button(62, 306, 190, f"BLOCK LIST: {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
         self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
         self.button(422, 306, 152, "SAVE + LOCK", TEAL, "save", h=22)
@@ -381,8 +363,8 @@ class Screens:
             center(s, 320, 170, "NOBODY IS BLOCKED.", WOOD)
         for n, name in enumerate(names[self.page * PER_PAGE:][:PER_PAGE]):
             y = 78 + n * 34
-            text(s, 84, y + 7, name)
-            self.button(450, y, 110, "UNBLOCK", WOOD, "unblock", name)
+            text(s, 84, y + 7, "".join(c if c in art.FONT else "?" for c in name["name"]))
+            self.button(450, y, 110, "UNBLOCK", WOOD, "unblock", name["id"])
         if len(names) > PER_PAGE:
             self.button(268, 334, 104, "MORE", WOOD, "more")
         self.button(84, 334, 82, "BACK", WOOD, "blocks", "parents")
@@ -401,7 +383,7 @@ class Screens:
             center(s, 320, 180, "TYPING FROM YOUR KEYBOARD.", CREAM)
             center(s, 320, 204, "ENTER: DONE   ESC: CANCEL", CREAM)
             center(s, 320, 228, "OR TAP HERE FOR OURS.", GOLD)
-            self.buttons.append((pygame.Rect(150, 170, 340, 80), "noop", None))
+            self.spot((150, 170, 340, 80), "noop")
             return
         self.panel(30, 138, 580, 232)
         pin = self.typing == "pin"

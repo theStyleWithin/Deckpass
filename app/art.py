@@ -23,7 +23,7 @@ FONT.update({" ": "0" * 15, ".": "000000000000010", ",": "000000000010100",
              "/": "001001010100100", "_": "000000000000111"})
 
 
-FONT.update({"a": "000011101101011", "b": "100110101101110", "c": "000011100100011", "d": "001011101101011", "e": "000010111100011", "f": "001010111010010", "g": "011101011001110", "h": "100110101101101", "i": "010000010010010", "j": "001000001101010", "k": "100101110110101", "l": "110010010010111", "m": "000101111111101", "n": "000110101101101", "o": "000010101101010", "p": "000110101110100", "q": "000011101011001", "r": "000101110100100", "s": "000011110011110", "t": "010111010010011", "u": "000101101101011", "v": "000101101101010", "w": "000101111111010", "x": "000101010010101", "y": "101101011001110", "z": "000111010100111",
+FONT.update({"a": "000011101101011", "b": "100110101101110", "c": "000011100100011", "d": "001011101101011", "e": "000010111100011", "f": "001010111010010", "g": "000011101011110", "h": "100110101101101", "i": "010000010010010", "j": "001000001101010", "k": "100101110110101", "l": "110010010010111", "m": "000101111111101", "n": "000110101101101", "o": "000010101101010", "p": "000110101110100", "q": "000011101011001", "r": "000101110100100", "s": "000011110011110", "t": "010111010010011", "u": "000101101101011", "v": "000101101101010", "w": "000101111111010", "x": "000101010010101", "y": "000101101011110", "z": "000111010100111",
              "*": "000101010101000", "(": "001010010010001", ")": "100010010010100",
              "&": "010101010101011", "[": "011010010010011", "]": "110010010010110"})
 
@@ -78,19 +78,37 @@ def picture(kind, blur=False):
             ellipse(p, WHITE, (a - 1, b - 1, 5, 5))
         p.fill(GOLD, (8, 6, 3, 3))
     if blur:
-        p = pygame.transform.smoothscale(pygame.transform.smoothscale(p, (3, 3)), (18, 18))
+        p = soften(p, 18)
     return p
 
 
-def room(s, tick):
+def soften(image, side):
+    """Blurred past recognizing, at the size asked for."""
+    flat = pygame.Surface(image.get_size(), 0, 32)
+    flat.blit(image, (0, 0))
+    tiny = pygame.transform.smoothscale(flat, (3, 3))
+    return pygame.transform.smoothscale(tiny, (side, side))
+
+
+WALLS = {"brick": (WALL, WALL_D), "navy": ((58, 64, 100), (46, 52, 84)), "sage": ((98, 116, 92), (82, 100, 78))}
+FLOORS = {"oak": ((138, 88, 58), (128, 80, 53)), "walnut": ((100, 66, 50), (90, 58, 45)),
+          "checker": ((196, 172, 140), (94, 74, 72))}
+CHAIRS = {"rose": ROSE, "teal": TEAL, "gold": GOLD}
+LIGHTS = {"amber": GOLD, "blue": (130, 180, 236), "pink": (240, 150, 180)}
+PAINT = [None, (86, 120, 150), (110, 140, 96), (168, 92, 100)]   # table tints
+
+
+def room(s, tick, styles, counter=0):
     """Floor, back wall, windows with rain, sign, counter and aisle."""
+    wall, wall_d = WALLS[styles["walls"]]
+    tiles = FLOORS[styles["floors"]]
     s.fill(DARK)
     for j, y in enumerate(range(0, H, 16)):
         for i, x in enumerate(range(80, 560, 16)):
-            s.fill((138, 88, 58) if (i + j) % 2 else (128, 80, 53), (x, y, 16, 16))
-    rect(s, 80, 0, 480, 70, WALL)
+            s.fill(tiles[(i + j) % 2], (x, y, 16, 16))
+    rect(s, 80, 0, 480, 70, wall)
     for x in range(96, 560, 32):
-        s.fill(WALL_D, (x, 0, 1, 66))
+        s.fill(wall_d, (x, 0, 1, 66))
     rect(s, 80, 66, 480, 5, WOOD_D)
     rng = random.Random(3)
     for x in (104, 454):
@@ -102,46 +120,81 @@ def room(s, tick):
         rect(s, x + 40, 12, 2, 42, INK); rect(s, x - 2, 56, 86, 3, WOOD_L)
     rect(s, 240, 4, 160, 21, INK); center(s, 320, 9, "CAFE DECKADIA", GOLD)
     for x in (262, 362):
-        rect(s, x, 37, 16, 15, (170, 170, 176), INK)
-    rect(s, 294, 39, 52, 13, (176, 208, 212), INK)
-    for x in (300, 316, 332):
+        rect(s, x, 37, 16, 15, (222, 196, 120) if counter > 1 else (170, 170, 176), INK)
+    case = 52 if counter == 0 else 76
+    rect(s, 320 - case // 2, 39, case, 13, (176, 208, 212), INK)
+    for x in range(326 - case // 2, 320 + case // 2 - 10, 16):
         ellipse(s, (196, 132, 66), (x, 43, 10, 8), INK)
     rect(s, 206, 52, 228, 6, WOOD_L, INK); rect(s, 210, 58, 220, 22, WOOD_D, INK)
     for x in range(218, 420, 26):
-        rect(s, x, 62, 18, 14, WOOD, INK)
+        rect(s, x, 62, 18, 14, GOLD if counter > 1 else WOOD, INK)
     for x in (99, 196, 444, 541):
         rect(s, x, 0, 1, 8, INK)
-        pygame.draw.polygon(s, GOLD, [(x - 3, 8), (x + 3, 8), (x + 7, 14), (x - 7, 14)])
+        pygame.draw.polygon(s, LIGHTS[styles["lights"]], [(x - 3, 8), (x + 3, 8), (x + 7, 14), (x - 7, 14)])
     rect(s, 292, 86, 56, H - 86, (120, 66, 78), INK)
     pygame.draw.rect(s, GOLD, (296, 90, 48, H - 92), 1)
     rect(s, 78, 0, 2, H, WOOD_L); rect(s, 560, 0, 2, H, WOOD_L)
 
 
-def chair(s, x, y):
-    rect(s, x, y, 16, 18, WOOD_D, INK); rect(s, x + 2, y + 2, 12, 8, ROSE, INK)
+def barista(s, dx=0, dy=0):
+    """A plain computer-run member of staff behind the counter."""
+    rect(s, 232 + dx, 36 + dy, 14, 16, TEAL, INK); rect(s, 235 + dx, 40 + dy, 8, 12, CREAM)
+    ellipse(s, (206, 156, 118), (233 + dx, 25 + dy, 12, 12), INK); rect(s, 233 + dx, 25 + dy, 12, 4, INK)
+
+
+def chair(s, x, y, color=ROSE):
+    rect(s, x, y, 16, 18, WOOD_D, INK); rect(s, x + 2, y + 2, 12, 8, color, INK)
     rect(s, x + 1, y + 18, 2, 5, INK); rect(s, x + 13, y + 18, 2, 5, INK)
 
 
-def table(s, kind, cx, y):
+def table(s, kind, cx, y, chairs="rose", paint=0):
     for side in (-1, 1):
-        chair(s, cx + side * 38 - 8, y + 6)
+        chair(s, cx + side * 38 - 8, y + 6, CHAIRS[chairs])
+    tint = PAINT[paint]
     if kind == "square":
-        rect(s, cx - 25, y + 13, 50, 14, WOOD_L, INK)
+        rect(s, cx - 25, y + 13, 50, 14, tint or WOOD_L, INK)
     elif kind == "bench":
-        rect(s, cx - 29, y + 15, 58, 12, WOOD, INK)
+        rect(s, cx - 29, y + 15, 58, 12, tint or WOOD, INK)
     elif kind == "marble":
-        ellipse(s, (222, 222, 226), (cx - 27, y + 12, 54, 17), INK)
+        ellipse(s, tint or (222, 222, 226), (cx - 27, y + 12, 54, 17), INK)
         pygame.draw.line(s, (160, 160, 170), (cx - 12, y + 17), (cx + 8, y + 24))
     else:
-        ellipse(s, WOOD_L, (cx - 27, y + 12, 54, 17), INK)
+        ellipse(s, tint or WOOD_L, (cx - 27, y + 12, 54, 17), INK)
     rect(s, cx - 2, y + 28, 5, 12, WOOD_D, INK); rect(s, cx - 9, y + 39, 19, 3, INK)
     rect(s, cx - 3, y + 8, 6, 6, WHITE, INK)
 
 
-def plant(s, x, y):
-    rect(s, x - 6, y + 18, 14, 12, ROSE, INK)
-    for px, py in ((2, 6), (9, 3), (0, 12), (11, 11), (6, 0), (6, 10)):
-        ellipse(s, GREEN, (x - 9 + px, y + py, 9, 10), INK)
+def decor(s, kind, x, y, paint=0, light="amber"):
+    """Everything that is not a table. (x, y) is the middle of its top edge."""
+    tint = PAINT[paint]
+    if kind in ("plant", "flowers"):
+        rect(s, x - 6, y + 18, 14, 12, tint or ROSE, INK)
+        for px, py in ((2, 6), (9, 3), (0, 12), (11, 11), (6, 0), (6, 10)):
+            ellipse(s, GREEN, (x - 9 + px, y + py, 9, 10), INK)
+        if kind == "flowers":
+            for px, py in ((-5, 6), (3, 3), (-1, 13), (5, 14)):
+                rect(s, x + px, y + py, 3, 3, GOLD if px > 0 else WHITE)
+    elif kind == "palm":
+        rect(s, x - 7, y + 30, 14, 10, tint or WOOD_L, INK); rect(s, x - 1, y + 14, 3, 16, WOOD_D)
+        for dx, dy in ((-11, 8), (11, 8), (-8, 2), (8, 2), (0, 0)):
+            pygame.draw.line(s, GREEN, (x, y + 15), (x + dx, y + dy), 4)
+    elif kind == "jukebox":
+        rect(s, x - 13, y, 26, 40, tint or ROSE, INK); rect(s, x - 9, y + 4, 18, 12, LIGHTS[light], INK)
+        for n in range(3):
+            rect(s, x - 9, y + 20 + n * 6, 18, 3, INK)
+    elif kind == "shelf":
+        rect(s, x - 24, y, 48, 36, tint or WOOD_D, INK)
+        rng = random.Random(x * 7 + y)
+        for row in (3, 20):
+            for bx in range(x - 21, x + 20, 5):
+                h = rng.randint(8, 13)
+                rect(s, bx, y + row + 13 - h, 4, h, rng.choice([ROSE, TEAL, GOLD, GREEN, CREAM]))
+    elif kind == "lamp":
+        rect(s, x - 1, y + 10, 2, 28, INK); rect(s, x - 6, y + 37, 12, 3, INK)
+        pygame.draw.polygon(s, tint or LIGHTS[light], [(x - 4, y), (x + 4, y), (x + 8, y + 11), (x - 8, y + 11)])
+    elif kind == "rug":
+        rect(s, x - 40, y, 80, 48, tint or (86, 100, 104), INK)
+        pygame.draw.rect(s, CREAM, (x - 36, y + 4, 72, 40), 1)
 
 
 def handheld(s, x, y, glow=TEAL):
@@ -152,17 +205,19 @@ def handheld(s, x, y, glow=TEAL):
 
 def icon(s, kind, cx, y):
     """A small catalogue picture of an item."""
-    if kind == "plant":
-        rect(s, cx - 6, y + 18, 13, 11, ROSE, INK)
-        for px, py in ((-8, 8), (0, 8), (-4, 2), (-4, 10)):
-            ellipse(s, GREEN, (cx + px, y + py, 9, 10), INK)
-        return
-    if kind == "square":
-        rect(s, cx - 18, y + 8, 36, 13, WOOD_L, INK)
-    elif kind == "bench":
-        rect(s, cx - 28, y + 10, 56, 11, WOOD, INK)
-    elif kind == "marble":
-        ellipse(s, (222, 222, 226), (cx - 21, y + 7, 42, 16), INK)
+    if kind in ("plant", "flowers"):
+        decor(s, kind, cx, y)
+    elif kind in ("palm", "jukebox", "lamp", "shelf", "rug"):
+        big = pygame.Surface((90, 52), pygame.SRCALPHA)
+        decor(big, kind, 45, 2)
+        s.blit(pygame.transform.scale(big, (60, 35)), (cx - 30, y))
     else:
-        ellipse(s, WOOD_L, (cx - 21, y + 7, 42, 16), INK)
-    rect(s, cx - 2, y + 22, 5, 8, WOOD_D, INK)
+        if kind == "square":
+            rect(s, cx - 18, y + 8, 36, 13, WOOD_L, INK)
+        elif kind == "bench":
+            rect(s, cx - 28, y + 10, 56, 11, WOOD, INK)
+        elif kind == "marble":
+            ellipse(s, (222, 222, 226), (cx - 21, y + 7, 42, 16), INK)
+        else:
+            ellipse(s, WOOD_L, (cx - 21, y + 7, 42, 16), INK)
+        rect(s, cx - 2, y + 22, 5, 8, WOOD_D, INK)

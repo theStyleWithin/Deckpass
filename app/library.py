@@ -91,8 +91,11 @@ class Library:
         self.songs, self.playlists = [], []     # {"path", "seconds"}, {"name", "paths"}
         try:
             saved = json.loads(self.path.read_text())
-            self.songs, self.playlists = list(saved["songs"]), list(saved["playlists"])
-        except (OSError, ValueError, KeyError, TypeError):
+            self.songs = [s for s in saved["songs"] if isinstance(s, dict)
+                          and isinstance(s.get("path"), str) and isinstance(s.get("seconds"), (int, float))]
+            self.playlists = [p for p in saved["playlists"] if isinstance(p, dict)
+                              and isinstance(p.get("name"), str) and isinstance(p.get("paths"), list)]
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
             pass
 
     def save(self):

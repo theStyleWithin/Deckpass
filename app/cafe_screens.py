@@ -1,0 +1,596 @@
+"""The cafe itself, arranging it, a visitor's card, the guest book and saved layouts."""
+import time
+
+import pygame
+
+import art
+import pads
+from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
+                 center, rect, text)
+from state import CATEGORIES, COUNTER, GRID, ITEMS, SLOTS, STYLES
+from ui import View
+
+
+def shown(value, limit=40):
+    return "".join(c if c in art.FONT else "?" for c in value)[:limit]
+
+
+def draw_room(app, s):
+    """The cafe with its furniture and whoever is seated. Returns {seat: guest}."""
+    cafe, data = app.cafe, app.cafe.data
+    art.room(s, app.tick, data["styles"], data["counter"])
+    if data["staff"] == "npc":
+        art.barista(s)
+    else:
+        for n, g in enumerate(app.staff()[:3]):
+            x = 214 + n * 24 + (150 if n else 0)
+            rect(s, x - 2, 28, 22, 22, CREAM, INK)
+            s.blit(app.picture(g), (x, 30))
+    seats = cafe.seats()
+    sitting = app.sitting(len(seats))
+    occupants = {seats[n]: g for n, g in sitting.items()}
+    order = sorted(range(len(cafe.pieces)),
+                   key=lambda n: (cafe.pieces[n]["kind"] != "rug", cafe.pieces[n]["y"]))
+    for i in order:
+        p = cafe.pieces[i]
+        if ITEMS[p["kind"]][6] != "tables":
+            art.decor(s, p["kind"], p["x"], p["y"], p["paint"], data["styles"]["lights"])
+            continue
+        art.table(s, p["kind"], p["x"], p["y"], data["styles"]["chairs"], p["paint"])
+        for side in (-1, 1):
+            g = occupants.get((i, side))
+            if g:
+                x = p["x"] + side * 38 - 9
+                rect(s, x - 2, p["y"] - 18, 22, 22, GOLD if g["count"] > 1 else CREAM, INK)
+                s.blit(app.picture(g), (x, p["y"] - 16))
+                pygame.draw.polygon(s, CREAM, [(x + 7, p["y"] + 4), (x + 11, p["y"] + 4), (x + 9, p["y"] + 7)])
+                art.handheld(s, p["x"] + (-22 if side < 0 else 2), p["y"] + 15, TEAL if side < 0 else GOLD)
+    return sitting
+
+
+def coins(app, s, x, y):
+    pygame.draw.ellipse(s, GOLD, (x, y, 10, 10))
+    text(s, x + 14, y, str(app.cafe.data["coins"]), GOLD)
+
+
+class CafeScreen(View):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+
+    def act(self, name, arg=None):
+        self.app.action(name, arg)
+
+    def press(self, button):
+        if button == "a":
+            super().press(button)
+        elif button == "start":
+            self.act("arrange")
+        elif button == "y":
+            self.act("music")
+        elif button == "x":
+            self.act("book")
+
+    def draw(self, s):
+        app = self.app
+        self.s = s
+        was = self.focused()[1:] if self.buttons else None
+        self.buttons = []
+        sitting = draw_room(app, s)
+        seats = app.cafe.seats()
+        for n in sorted(sitting):
+            i, side = seats[n]
+            p = app.cafe.pieces[i]
+            self.spot((p["x"] + side * 38 - 12, p["y"] - 19, 24, 48), "card", sitting[n]["id"])
+        coins(app, s, 8, 8)
+        for n, (label, name) in enumerate((("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))):
+            self.button(4, 28 + n * 30, 70, label, BTN, name)
+        if app.demo:
+            self.button(4, 124, 70, "+ DEMO", BTN, "demo")
+        for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
+            self.button(565, 8 + n * 30, 72, label, BTN, name)
+        self.button(565, 370, 72, "QUIT", BTN, "quit")
+        a, _, x, y, _, _ = pads.LABELS[app.pad_kind()]
+        for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "ARRANGE"))):
+            center(s, 601, 112 + n * 30, label, GOLD, 2 if len(label) < 9 else 1)
+            center(s, 601, 124 + n * 30, what, CREAM)
+        for n, line in enumerate(("PASSING", app.passing_state())):
+            center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM, 2 if len(line) < 10 else 1)
+        if not sitting:
+            center(s, 320, 376, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
+        if was:                                      # keep the outline on the same thing
+            for i, b in enumerate(self.buttons):
+                if b[1:] == was:
+                    self.focus = i
+        self.outline(WHITE)
+
+
+class ArrangeScreen(View):
+    def __init__(self, app):
+        super().__init__()
+        self.app, self.cafe = app, app.cafe
+        self.category = 0
+        self.held = None            # (piece, partner, start position)
+        self.grip = None            # pointer offset while dragging
+        self.want = None            # ("piece", i) to outline after the next draw
+        self.tool = None            # "store" or "paint": the next piece chosen gets it
+        self.bought = False         # the held piece has just been bought
+
+    # ---- holding ------------------------------------------------------------
+    def grab(self, i, bought=False):
+        self.bought = bought
+        if not bought:                      # a purchase can already be undone
+            self.cafe.remember()
+        partner = self.cafe.partner(i) if self.cafe.data["mirror"] else None
+        p = self.cafe.pieces[i]
+        self.held = (i, partner, (p["x"], p["y"]))
+
+    def drop(self, cancel=False):
+        if not self.held:
+            return
+        i, _, start = self.held
+        moved = (self.cafe.pieces[i]["x"], self.cafe.pieces[i]["y"]) != start
+        self.held, self.grip = None, None
+        if cancel and (moved or self.bought):
+            self.cafe.undo()                # also hands back a purchase
+        elif not moved and not self.bought:
+            self.cafe.forget_step()
+        self.want = ("piece", min(i, len(self.cafe.pieces) - 1))
+        self.app.save()
+
+    def apply(self, tool, i):
+        """Store or paint piece i."""
+        self.cafe.put_away(i) if tool == "store" else self.cafe.paint(i)
+        if self.cafe.pieces:
+            self.want = ("piece", min(i, len(self.cafe.pieces) - 1))
+        self.app.save()
+
+    # ---- actions ------------------------------------------------------------
+    def act(self, name, arg=None):
+        app, cafe = self.app, self.cafe
+        if name not in ("piece", "store", "paint"):
+            self.tool = None
+        if name == "piece":
+            if self.tool:
+                return self.apply(self.tool, arg)
+            if self.held:
+                self.drop()
+            else:
+                self.grab(arg)
+        elif name == "category":
+            self.drop()
+            if CATEGORIES[arg] == "music":
+                return app.action("music")
+            self.category = arg
+        elif name == "item":
+            self.drop()
+            first = cafe.add(arg)
+            if first is None:
+                return app.say("NOT ENOUGH COINS")
+            self.grab(first, bought=True)
+            self.want = ("piece", first)
+        elif name == "style":
+            self.drop()
+            if not cafe.style(*arg):
+                app.say("NOT ENOUGH COINS")
+        elif name == "counter":
+            self.drop()
+            if cafe.upgrade():
+                app.say("COUNTER UPGRADED")
+            else:
+                app.say("FULLY UPGRADED" if cafe.data["counter"] >= len(COUNTER) else "NOT ENOUGH COINS")
+        elif name == "staff":
+            cafe.data["staff"] = "guests" if cafe.data["staff"] == "npc" else "npc"
+            if cafe.data["staff"] == "guests":
+                app.say("HIRE VISITORS FROM THEIR CARDS")
+        elif name in ("grid", "mirror"):
+            self.drop()
+            cafe.data[name] = not cafe.data[name]
+        elif name == "undo":
+            self.held = self.grip = None
+            if not cafe.undo():
+                app.say("NOTHING TO UNDO")
+        elif name in ("store", "paint"):
+            if self.held:
+                i = self.held[0]
+                self.drop()
+                return self.apply(name, i)
+            self.tool = None if self.tool == name else name
+            if self.tool:
+                app.say(f"NOW PICK A PIECE TO {name.upper()}")
+        elif name == "layouts":
+            self.drop()
+            return app.action("layouts")
+        elif name == "done":
+            self.drop()
+            return app.action("cafe")
+        app.save()
+
+    def press(self, button):
+        if button == "a":
+            if self.held:
+                self.drop()
+            else:
+                View.press(self, button)
+        elif button == "b":
+            if self.held:
+                self.drop(cancel=True)
+            elif self.tool:
+                self.tool = None
+            else:
+                self.act("done")
+        elif button == "start":
+            self.act("done")
+        elif button in ("x", "y"):          # straight onto what is outlined
+            here = self.focused()
+            tool = "store" if button == "x" else "paint"
+            if not self.held and here and here[1] == "piece":
+                self.apply(tool, here[2])
+            else:
+                self.act(tool)
+        elif button in ("l", "r"):
+            step = 1 if button == "r" else -1
+            self.category = (self.category + step) % (len(CATEGORIES) - 1)
+        elif button in ("back", "ls", "rs"):
+            self.act({"back": "grid", "ls": "undo", "rs": "mirror"}[button])
+
+    def move(self, dx, dy):
+        if self.held:
+            i, partner, _ = self.held
+            step = GRID if self.cafe.data["grid"] else 2
+            p = self.cafe.pieces[i]
+            self.cafe.move(i, p["x"] + dx * step, p["y"] + dy * step, partner)
+        else:
+            View.move(self, dx, dy)
+
+    # ---- pointer ------------------------------------------------------------
+    def tap(self, pos):
+        i = self.at(pos)
+        if i is None:
+            return
+        _, name, arg = self.buttons[i]
+        self.focus = i
+        if name == "piece" and not self.tool:
+            self.drop()
+            self.grab(arg)
+            p = self.cafe.pieces[arg]
+            self.grip = (pos[0] - p["x"], pos[1] - p["y"])
+        else:
+            self.act(name, arg)
+
+    def hover(self, pos):
+        if self.grip and self.held:
+            i, partner, _ = self.held
+            self.cafe.move(i, pos[0] - self.grip[0], pos[1] - self.grip[1], partner)
+        elif not self.held:
+            View.hover(self, pos)
+
+    def release(self):
+        if self.grip:
+            self.drop()
+
+    # ---- drawing ------------------------------------------------------------
+    def draw(self, s):
+        app, cafe, data = self.app, self.cafe, self.cafe.data
+        self.s = s
+        was = self.focused()[1:] if self.buttons else None
+        self.buttons = []
+        draw_room(app, s)
+        # rugs first, so whatever stands on one is picked before it
+        for i, p in sorted(enumerate(cafe.pieces), key=lambda e: e[1]["kind"] != "rug"):
+            half, height = ITEMS[p["kind"]][2:4]
+            self.spot((p["x"] - half, p["y"], half * 2, height), "piece", i)
+        rect(s, 0, 0, 78, H, DARK)
+        rect(s, 562, 0, 78, H, DARK)
+        coins(app, s, 8, 6)
+        for n, name in enumerate(CATEGORIES):
+            picked = n == self.category
+            self.button(4, 22 + n * 34, 70, name.upper(), GOLD if picked else BTN, "category", n,
+                        h=30, ink=INK if picked else CREAM)
+        a, _, x, y, l, r = pads.LABELS[app.pad_kind()]
+        for n, line in enumerate((f"{a} PICK", f"{x} STORE", f"{y} PAINT", f"{l}/{r} TABS")):
+            center(s, 39, 300 + n * 14, line, WOOD_L, 2 if len(line) < 10 else 1)
+        self.draw_panel(CATEGORIES[self.category])
+        rect(s, 80, 368, 480, 32, DARK); rect(s, 80, 368, 480, 2, GOLD)
+        bar = [("GRID" if data["grid"] else "FREE", TEAL, "grid"),
+               ("MIRROR", TEAL if data["mirror"] else BTN, "mirror"), ("UNDO", BTN, "undo"),
+               ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
+               ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("LAYOUTS", BTN, "layouts"),
+               ("DONE", WOOD, "done")]
+        left = 86
+        for label, color, name in bar:
+            width = art.width(label) + 16
+            self.button(left, 374, width, label, color, name, h=22)
+            left += width + 5
+        self.settle(was)
+        self.draw_selection()
+
+    def settle(self, was):
+        """Keep the outline where it was, or where an action asked for it."""
+        want, self.want = self.want, None
+        target = want or was
+        for i, (_, name, arg) in enumerate(self.buttons):
+            if target and (name, arg) == tuple(target):
+                self.focus = i
+
+    def draw_selection(self):
+        s, cafe = self.s, self.cafe
+        if self.held:
+            chosen = [self.held[0], self.held[1]]
+        else:
+            here = self.focused()
+            if not here or here[1] != "piece":
+                return self.outline(WHITE)
+            chosen = [here[2], cafe.partner(here[2]) if cafe.data["mirror"] else None]
+        for n, i in enumerate(chosen):
+            if i is None:
+                continue
+            p = cafe.pieces[i]
+            half, height = ITEMS[p["kind"]][2:4]
+            pygame.draw.rect(s, GUIDE if self.held else WHITE,
+                             (p["x"] - half - 3, p["y"] - 3, half * 2 + 6, height + 6), 2 if n == 0 else 1)
+        if self.held:
+            p = cafe.pieces[self.held[0]]
+            for gx in range(82, 558, 8):
+                s.fill(GUIDE, (gx, p["y"] - 3, 4, 1))
+
+    def draw_panel(self, category):
+        s, data = self.s, self.cafe.data
+        entries = []                # (title, note, note color, name, arg, picture)
+        if category in STYLES:
+            for key, title, price in STYLES[category]:
+                owned = not price or f"{category}:{key}" in data["owned"]
+                using = data["styles"][category] == key
+                swatch = {"chairs": lambda: art.CHAIRS[key], "floors": lambda: art.FLOORS[key][0],
+                          "walls": lambda: art.WALLS[key][0], "lights": lambda: art.LIGHTS[key]}[category]()
+                entries.append((title, "IN USE" if using else "OWNED" if owned else str(price),
+                                GUIDE if owned else GOLD, "style", (category, key), swatch))
+        else:
+            for kind, item in ITEMS.items():
+                if item[6] == category:
+                    have = data["stored"].get(kind, 0)
+                    entries.append((item[0], f"X{have}" if have else str(item[1]),
+                                    GUIDE if have else GOLD, "item", kind, kind))
+            if category == "decor":
+                level = data["counter"]
+                full = level >= len(COUNTER)
+                entries.append(("COUNTER", "MAX" if full else str(COUNTER[level][1]),
+                                GUIDE if full else GOLD, "counter", None, None))
+                entries.append(("STAFF", "NPC" if data["staff"] == "npc" else "GUESTS",
+                                GUIDE, "staff", None, None))
+        for n, (title, note, color, name, arg, picture) in enumerate(entries):
+            y = 6 + n * 64
+            rect(s, 566, y, 70, 60, BTN, GUIDE if note == "IN USE" else WOOD_L)
+            if isinstance(picture, tuple):
+                rect(s, 583, y + 6, 36, 26, picture, INK)
+            elif picture:
+                clip = s.get_clip()
+                s.set_clip((567, y + 1, 68, 36))
+                art.icon(s, picture, 601, y + 1)
+                s.set_clip(clip)
+            elif name == "counter":
+                center(s, 601, y + 14, "LV " + str(data["counter"] + 1), CREAM)
+            else:
+                face = pygame.Surface((24, 30), pygame.SRCALPHA)
+                art.barista(face, -227, -23)
+                s.blit(face, (589, y + 5))
+            center(s, 601, y + 38, title, CREAM, 2 if len(title) < 9 else 1)
+            center(s, 601, y + 49, note, color)
+            self.spot((566, y, 70, 60), name, arg)
+
+
+class CardScreen(View):
+    def __init__(self, app, guest_id, back):
+        super().__init__()
+        self.app, self.id, self.back = app, guest_id, back
+
+    def guest(self):
+        return self.app.guest(self.id)
+
+    def turn(self, step):
+        ids = [g["id"] for g in self.app.everyone()]
+        if self.id in ids:
+            self.id = ids[(ids.index(self.id) + step) % len(ids)]
+
+    def waiting(self):
+        return self.app.me.rule("approve") and not self.guest()["approved"]
+
+    def act(self, name, arg=None):
+        app, g = self.app, self.guest()
+        if name == "close":
+            app.screen = self.back
+        elif name == "reveal":
+            if not app.me.rule("blurred") and not self.waiting():
+                g["revealed"] = not g["revealed"]
+                app.save_guests()
+        elif name == "approve":
+            app.approve(self.id)
+        elif name == "block":
+            app.block(self.id)
+            app.screen = self.back
+        elif name == "hire":
+            g["staff"] = not g["staff"]
+            app.save_guests()
+        elif name == "turn":
+            self.turn(arg)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+        elif button == "x":
+            self.act("block")
+        elif button in ("l", "r"):
+            self.turn(1 if button == "r" else -1)
+
+    def draw(self, s):
+        app = self.app
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        g = self.guest()
+        if g is None:
+            app.screen = self.back
+            return
+        locked, waiting = app.me.rule("blurred"), self.waiting()
+        visible = g["revealed"] and not locked and not waiting
+        shade = pygame.Surface((W, H), pygame.SRCALPHA)
+        shade.fill((20, 12, 20, 175))
+        s.blit(shade, (0, 0))
+        rect(s, 170, 24, 300, 352, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (173, 27, 294, 346), 1)
+        rect(s, 187, 43, 70, 70, WOOD_L, INK)
+        s.blit(app.picture(g, visible, 64), (190, 46))
+        if app.me.rule("hide_names"):
+            name = f"VISITOR {[x['id'] for x in app.everyone()].index(g['id']) + 1}"
+        else:
+            name = shown(g["name"], 16) if visible else "HIDDEN"
+        text(s, 266, 50, name, k=2)
+        if g.get("demo"):
+            text(s, 266, 70, "DEMO GUEST", ROSE)
+        elif g["count"] > 1:
+            text(s, 266, 70, f"REGULAR X{g['count']}", ROSE)
+        else:
+            text(s, 266, 70, "FIRST VISIT", ROSE)
+        if visible and g["status"] and not app.me.rule("hide_status"):
+            text(s, 266, 90, shown(f"'{g['status']}'", 24), TEAL, 2 if len(g["status"]) < 23 else 1)
+        rect(s, 186, 122, 268, 2, GOLD)
+        has_games = g["last"] or g["fav"] or g["most"]
+        if waiting:
+            center(s, 320, 200, "A PARENT NEEDS TO OKAY", WOOD)
+            center(s, 320, 218, "THIS CARD FIRST.", WOOD)
+        elif not has_games:
+            center(s, 320, 190, "PLAYING SOMETHING.")
+            center(s, 320, 214, "IT'S NONE OF YOUR", ROSE)
+            center(s, 320, 230, "BUSINESS, MOVE ALONG.", ROSE)
+        elif not visible:
+            center(s, 320, 205, "BLUR IS LOCKED ON" if locked else "REVEAL TO SEE MORE", WOOD)
+        else:
+            y = 132
+            for title, entries, numbered in (("LAST PLAYED", [g["last"]] if g["last"] else [], False),
+                                             ("FAVORITES", g["fav"], False),
+                                             ("PLAYED MOST LATELY", g["most"], True)):
+                if entries:
+                    text(s, 188, y, title, ROSE)
+                    y += 15
+                    for n, game in enumerate(entries):
+                        text(s, 188, y, shown(f"{n + 1}. {game}" if numbered else game, 33))
+                        y += 14
+                    y += 6
+        if len(app.everyone()) > 1:
+            self.button(188, 300, 60, "PREV", WOOD, "turn", -1)
+            self.button(392, 300, 60, "NEXT", WOOD, "turn", 1)
+        if app.cafe.data["staff"] == "guests" and visible:
+            self.button(270, 300, 100, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
+        if waiting:
+            self.button(186, 340, 84, "OK IT", GOLD, "approve", ink=INK)
+        elif not locked:
+            self.button(186, 340, 84, "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
+        self.button(278, 340, 84, "BLOCK", ROSE, "block")
+        self.button(370, 340, 84, "CLOSE", WOOD, "close")
+        self.outline()
+
+
+class BookScreen(View):
+    ROWS = 7
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back, self.page = app, back, 0
+
+    def pages(self):
+        return max(1, (len(self.app.everyone()) + self.ROWS - 1) // self.ROWS)
+
+    def act(self, name, arg=None):
+        if name == "close":
+            self.app.screen = self.back
+        elif name == "page":
+            self.page = (self.page + arg) % self.pages()
+        elif name == "card":
+            self.app.screen = CardScreen(self.app, arg, self)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "x", "start"):
+            self.act("close")
+        elif button in ("l", "r"):
+            self.act("page", 1 if button == "r" else -1)
+
+    def draw(self, s):
+        app = self.app
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        rect(s, 100, 24, 440, 352, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (103, 27, 434, 346), 1)
+        people = app.everyone()
+        text(s, 118, 38, "GUEST BOOK")
+        text(s, 522 - art.width(f"{len(people)} MET"), 38, f"{len(people)} MET", WOOD)
+        if not people:
+            center(s, 320, 180, "NOBODY YET.", WOOD)
+            center(s, 320, 200, "PASS SOMEONE TO SIGN THE FIRST PAGE.", WOOD)
+        self.page = min(self.page, self.pages() - 1)
+        for n, g in enumerate(people[self.page * self.ROWS:][:self.ROWS]):
+            y = 56 + n * 38
+            rect(s, 114, y, 412, 34, WHITE, INK)
+            visible = g["revealed"] and not app.me.rule("blurred") and \
+                not (app.me.rule("approve") and not g["approved"])
+            rect(s, 118, y + 4, 26, 26, WOOD_L, INK)
+            s.blit(app.picture(g, visible, 24), (119, y + 5))
+            number = self.page * self.ROWS + n + 1
+            name = f"VISITOR {number}" if app.me.rule("hide_names") else \
+                shown(g["name"], 16) if visible else "HIDDEN"
+            text(s, 154, y + 5, name)
+            when = "DEMO" if g.get("demo") else time.strftime("%d/%m/%y", time.localtime(g["last_seen"]))
+            text(s, 154, y + 20, when, WOOD)
+            times = "1 VISIT" if g["count"] == 1 else f"{g['count']} VISITS"
+            text(s, 516 - art.width(times), y + 12, times, ROSE)
+            self.spot((114, y, 412, 34), "card", g["id"])
+        if self.pages() > 1:
+            self.button(114, 340, 40, "-", WOOD, "page", -1)
+            center(s, 200, 347, f"{self.page + 1}/{self.pages()}")
+            self.button(246, 340, 40, "+", WOOD, "page", 1)
+        self.button(442, 340, 84, "CLOSE", WOOD, "close")
+        self.outline()
+
+
+class LayoutScreen(View):
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+
+    def act(self, name, arg=None):
+        cafe = self.app.cafe
+        if name == "close":
+            self.app.screen = self.back
+            return
+        if name == "keep":
+            cafe.save_layout(arg)
+            self.app.say(f"LAYOUT {arg + 1} SAVED")
+        elif name == "load" and cafe.load_layout(arg):
+            self.app.say(f"LAYOUT {arg + 1} LOADED. UNDO PUTS IT BACK")
+            self.app.screen = self.back
+        self.app.save()
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        rect(s, 150, 80, 340, 230, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (153, 83, 334, 224), 1)
+        text(s, 170, 96, "SAVED LAYOUTS")
+        for n in range(SLOTS):
+            y = 122 + n * 42
+            layout = self.app.cafe.data["layouts"][n]
+            text(s, 170, y + 4, f"SLOT {n + 1}")
+            text(s, 170, y + 18, "EMPTY" if layout is None else f"{len(layout)} PIECES", WOOD)
+            self.button(290, y, 84, "SAVE", TEAL, "keep", n, h=28)
+            if layout is not None:
+                self.button(386, y, 84, "LOAD", WOOD, "load", n, h=28)
+        self.button(278, 266, 84, "CLOSE", ROSE, "close")
+        self.outline()

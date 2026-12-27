@@ -1,0 +1,25 @@
+"""Where things are saved, and saving them without leaving half a file behind."""
+import json
+import os
+from pathlib import Path
+
+
+def data_dir():
+    base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
+    return Path(base) / "deckpass"
+
+
+def read_json(path, default):
+    try:
+        value = json.loads(Path(path).read_text())
+        return value if isinstance(value, type(default)) else default
+    except (OSError, ValueError, RecursionError):
+        return default
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(value))
+    os.replace(tmp, path)

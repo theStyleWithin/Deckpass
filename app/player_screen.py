@@ -5,7 +5,7 @@ import pygame
 
 import art
 import library as songs
-from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, center, rect, text
+from art import GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, center, rect, text
 from player import REPEATS, TRACKS
 from setup_screens import Screens
 
@@ -187,7 +187,7 @@ class PlayerScreen(Screens):
         text(s, 68, y + 3, shown(title, 46), WOOD if bad else INK)
         text(s, 68, y + 17, shown(sub, 50), ROSE if bad else WOOD)
         text(s, 572 - art.width(right), y + 10, right, ROSE if bad else INK)
-        self.buttons.append((pygame.Rect(58, y, 524, 30), name, arg))
+        self.spot((58, y, 524, 30), name, arg)
 
     def draw(self, canvas, _picture=None):
         self.s, self.buttons, self.bar = canvas, [], None
@@ -204,9 +204,7 @@ class PlayerScreen(Screens):
         self.draw_controls()
         if self.note:
             center(canvas, 320, 382, self.note, ROSE)
-        if self.buttons:
-            box = self.buttons[self.focus % len(self.buttons)][0]
-            pygame.draw.rect(canvas, TEAL, box.inflate(4, 4), 2)
+        self.outline()
 
     def draw_lofi(self):
         for n, name in enumerate(TRACKS):

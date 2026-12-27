@@ -20,7 +20,7 @@ CONDA_OVERRIDE_GLIBC=2.28 ./mm/bin/micromamba create -y -q -r "$work/root" -p "$
 py="$work/AppDir/python"
 "$py/bin/python3" -m pip install -q --only-binary=:all: --root-user-action=ignore \
   --platform manylinux_2_28_x86_64 --platform manylinux2014_x86_64 \
-  --target "$py/lib/python3.12/site-packages" --upgrade pygame-ce==2.5.5
+  --target "$py/lib/python3.12/site-packages" --upgrade pygame-ce==2.5.5 dbus-fast==5.2.0 cryptography==46.0.3
 
 # drop what the app never uses
 rm -rf "$py"/{include,share,conda-meta,man} "$py"/lib/{tcl*,tk*,itcl*,pkgconfig} \
@@ -30,7 +30,7 @@ rm -rf "$py"/{include,share,conda-meta,man} "$py"/lib/{tcl*,tk*,itcl*,pkgconfig}
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 mkdir -p AppDir/app/music
-cp "$repo"/app/{deckpass,art,pads,state,games,me,setup_screens,library,player,player_screen}.py AppDir/app/
+cp "$repo"/app/*.py AppDir/app/
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
 cp "$repo/LICENSE.md" AppDir/
 

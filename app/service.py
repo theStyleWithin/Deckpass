@@ -1,0 +1,65 @@
+"""Keeps the passing helper running in the background, as your user, without root."""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+NAME = "deckpass-passing.service"
+_child = None
+
+
+def command():
+    image = os.environ.get("APPIMAGE")
+    if image:
+        return [image, "--passing"]
+    return [sys.executable, str(Path(__file__).resolve().parent / "passing.py")]
+
+
+def unit_text(cmd, version):
+    quoted = " ".join('"%s"' % c.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") for c in cmd)
+    return ("[Unit]\nDescription=Deckpass passing\n\n[Service]\n"
+            f"Environment=DECKPASS_VERSION={version}\nExecStart={quoted}\n"
+            "Restart=on-failure\nRestartSec=10\nNice=10\n\n[Install]\nWantedBy=default.target\n")
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, timeout=20).returncode == 0
+
+
+def sync(enabled):
+    """Make the helper run (or not). Falls back to running only while the app is open."""
+    global _child
+    if os.environ.get("DECKPASS_NO_SERVICE"):
+        return "test"
+    try:
+        unit = Path.home() / ".config/systemd/user" / NAME
+        if shutil.which("systemctl") and systemctl("show-environment"):
+            if not enabled:
+                if unit.exists():
+                    systemctl("disable", "--now", NAME)
+                return "off"
+            cmd = command()
+            text = unit_text(cmd, int(os.path.getmtime(cmd[0] if len(cmd) == 2 and cmd[1] == "--passing" else cmd[1])))
+            changed = not unit.exists() or unit.read_text() != text
+            if changed:
+                unit.parent.mkdir(parents=True, exist_ok=True)
+                unit.write_text(text)
+                systemctl("daemon-reload")
+            systemctl("enable", NAME)
+            if systemctl("restart" if changed else "start", NAME):
+                return "background"
+        if enabled and (_child is None or _child.poll() is not None):
+            _child = subprocess.Popen(command())
+        elif not enabled:
+            stop_child()
+        return "while open" if enabled else "off"
+    except (OSError, subprocess.SubprocessError):
+        return "unavailable"
+
+
+def stop_child():
+    global _child
+    if _child and _child.poll() is None:
+        _child.terminate()
+    _child = None

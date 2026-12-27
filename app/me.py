@@ -6,7 +6,7 @@ import secrets
 import time
 from pathlib import Path
 
-import pygame
+from store import write_json
 
 PICTURE = 96            # pixels; the only copy of your picture that is kept
 NAME_MAX, STATUS_MAX = 16, 24
@@ -31,18 +31,29 @@ class Me:
         try:
             saved = json.loads(self.path.read_text())
             if saved.get("version") == 1:
-                self.data.update(saved)
-        except (OSError, ValueError, AttributeError, TypeError):
+                # only fields of the right kind, so a damaged file cannot break the app
+                for key, fallback in blank().items():
+                    value = saved.get(key, fallback)
+                    if type(value) is type(fallback) or (key == "pin" and isinstance(value, list)
+                                                        and len(value) == 2) or (key == "passing" and isinstance(value, bool)):
+                        self.data[key] = value
+        except (OSError, ValueError, AttributeError, TypeError, RecursionError):
             pass
         if isinstance(self.data["passing"], bool):       # older saves
             self.data["passing"] = "always" if self.data["passing"] else "off"
+        if self.data["passing"] not in ("always", "hours", "off"):
+            self.data["passing"] = "off"
+        hours = self.data["hours"]
+        if len(hours) != 2 or not all(isinstance(h, int) and 0 <= h < 24 for h in hours):
+            self.data["hours"] = [15, 19]
+        self.data["blocked"] = [b for b in self.data["blocked"] if isinstance(b, dict)
+                                and isinstance(b.get("id"), str) and isinstance(b.get("name"), str)]
         self.wrong, self.wait_until = 0, 0.0
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data))
-        os.replace(tmp, self.path)
+        write_json(self.path, self.data)
+        (self.folder / "card.dirty").touch()
 
     def rule(self, name):
         """Is this safety setting in force?"""
@@ -86,6 +97,7 @@ class Me:
 
     def use_picture(self, source):
         """Make a small square copy. Re-saving the pixels drops location data."""
+        import pygame
         image = pygame.image.load(str(source))
         side = min(image.get_size())
         square = image.subsurface(((image.get_width() - side) // 2,

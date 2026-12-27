@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Deckpass: Cafe Deckadia. First playable cafe; passing is not built yet."""
+"""Deckpass: pass people, and they visit your Cafe Deckadia."""
 import argparse
 import array
+import io
 import os
 import random
 import sys
 import time
+import traceback
 from pathlib import Path
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -16,27 +18,35 @@ from pygame._sdl2 import controller  # noqa: E402
 
 import art  # noqa: E402
 import pads  # noqa: E402
+import service  # noqa: E402
+from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
+from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
+from guests import Guests, ordinal, seating  # noqa: E402
 from library import Library  # noqa: E402
 from me import Me  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
-from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD,  # noqa: E402
-                 WOOD_L, W, H, center, rect, text)
-from state import GRID, ITEMS, Cafe  # noqa: E402
+from state import Cafe  # noqa: E402
+from store import data_dir, read_json  # noqa: E402
 
-CATALOGUE = ["oak", "square", "bench", "marble", "plant"]
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
-TEST_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET"]
-TEST_GAMES = ["STARFALL FARM", "MOSSLIGHT", "HEXRUNNER", "ORBITAL", "PIXEL DRIFT"]
+REPEAT_WAIT, REPEAT_EVERY = 0.35, 0.11
+DEMO_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET",
+              "LOW BATTERY", "SIDE QUEST", "HALF HEART", "SAVE POINT", "COZY CRAB", "LATE TRAIN"]
+DEMO_GAMES = ["STARFALL FARM", "MOSSLIGHT", "HEXRUNNER", "ORBITAL", "PIXEL DRIFT"]
+ART = ["hills", "pet", "sunset", "flower"]
 
 
-def test_visitor(n):
+def demo_visitor(n):
+    """A pretend person, for trying the game out. Only ever used with --demo."""
     rng = random.Random(n)
-    return {"name": TEST_NAMES[n % len(TEST_NAMES)], "pic": rng.choice(["hills", "pet", "sunset", "flower"]),
-            "status": rng.choice(["CHILL NIGHT", "SNACK BREAK", "ONE MORE RUN"]),
-            "games": rng.sample(TEST_GAMES, 3) if rng.random() < .75 else [],
-            "revealed": False}
+    sharing = rng.random() < .75
+    games = rng.sample(DEMO_GAMES, 3)
+    return {"id": f"{n:016x}", "name": DEMO_NAMES[n % len(DEMO_NAMES)],
+            "status": rng.choice(["CHILL NIGHT", "SNACK BREAK", "ONE MORE RUN"]), "picture": b"",
+            "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
+            "most": games if sharing else []}
 
 
 def rain_sound():
@@ -50,7 +60,11 @@ def rain_sound():
 
 
 class App:
-    def __init__(self, save_path, windowed=False):
+    def __init__(self, folder, windowed=False, demo=False):
+        folder = Path(folder)
+        self.demo = demo
+        # the demo keeps its own cafe, so it never touches the real one
+        self.folder = folder / "demo" if demo else folder
         pygame.mixer.pre_init(44100, -16, 2, 1024)
         pygame.init()
         controller.init()
@@ -58,68 +72,251 @@ class App:
         self.window = pygame.display.set_mode((1280, 800), flags)
         pygame.display.set_caption("Deckpass")
         self.canvas = pygame.Surface((W, H))
-        self.cafe = Cafe(save_path)
+        self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
+        self.me = Me(self.folder)
+        self.guests = Guests(self.folder)
         self.is_deck = pads.on_steam_deck()
         self.is_docked = pads.docked()
         self.pads = {}
         self.last_used = None
         for i in range(controller.get_count()):
             self.open_pad(i)
-        self.mode = "cafe"          # cafe, arrange, card
-        self.sel = 0                # selected piece in arrange mode
-        self.held = None            # (piece, partner, start position) while moving
-        self.drag = None            # (dx, dy) while dragged by pointer
-        self.item = 0               # catalogue position
-        self.visitors = []
-        self.next_test = 0
-        self.pick = 0               # selected visitor in the cafe
+        self.pictures = {}          # decoded guest pictures
         self.sales = 0.0
-        self.message, self.message_until = "", 0
-        self.buttons = []           # (rect, action) drawn this frame
+        self.message, self.message_until, self.news = "", 0, []
         self.tick = 0
         self.running = True
-        self.repeat = 0.0
+        self.held_way, self.repeat = None, 0.0
+        self.helper_state, self.checked = "", 0.0
         self.sound_ok = pygame.mixer.get_init() is not None
         self.rain = None
-        self.player = Player(self.data, Library(Path(save_path).parent), self.sound_ok)
+        self.player = Player(self.data, Library(self.folder), self.sound_ok)
         if self.sound_ok:
             self.rain = rain_sound()
             self.rain.play(loops=-1)
             self.player.lofi()
             self.volume()
-        self.me = Me(Path(save_path).parent)
-        self.screens = None
+        self.screens = None         # setup or music, drawn over everything
+        self.home = CafeScreen(self)
+        self.screen = self.home
+        pygame.key.stop_text_input()
         if not self.me.data["done"]:
             self.open_setup()
+        else:
+            self.publish()
+        self.collect()
 
+    # ---- screens -----------------------------------------------------------
     def open_setup(self, start="who"):
-        self.set_mode("cafe")
+        self.screen = self.home
         self.screens = Screens(self.me, on_done=self.close_setup, start=start)
         pygame.key.start_text_input()
 
     def close_setup(self):
         self.screens = None
-        self.me.data.update(Me(self.me.folder).data)    # drop unsaved changes
+        pygame.key.stop_text_input()
+        self.me.data.clear()
+        self.me.data.update(Me(self.folder).data)       # drop unsaved changes
+        if self.me.data["done"]:
+            self.publish()
 
+    def close_player(self):
+        self.screens = None
+        self.save()
+
+    def action(self, name, arg=None):
+        """Buttons on the cafe screen, and moves between screens."""
+        if name == "quit":
+            self.running = False
+        elif name == "me":
+            self.open_setup()
+        elif name == "parents":
+            self.open_setup("parents")
+        elif name == "arrange":
+            self.screen = ArrangeScreen(self)
+        elif name == "cafe":
+            self.screen = self.home
+        elif name == "music":
+            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
+        elif name == "book":
+            self.screen = BookScreen(self, self.screen)
+        elif name == "card" and self.guest(arg):
+            self.screen = CardScreen(self, arg, self.screen)
+        elif name == "layouts":
+            self.screen = LayoutScreen(self, self.screen)
+        elif name == "demo" and self.demo:
+            self.add_demo_visitor()
+        elif name == "padtype":
+            kinds = list(pads.TITLES)
+            d = self.data
+            d["pad"] = kinds[(kinds.index(d["pad"]) + 1) % len(kinds)] if d["pad"] in kinds else "auto"
+            self.say("BUTTONS: " + pads.TITLES[d["pad"]])
+            self.save()
+
+    # ---- you, as others see you --------------------------------------------
     def my_picture(self):
-        if self.me.data["picture"] == "own":
-            try:
-                return pygame.image.load(str(self.me.folder / "picture.png"))
-            except (pygame.error, OSError):
-                pass
         kind = self.me.data["picture"]
-        return art.picture(kind if kind != "own" else "pet")
+        if kind == "own":
+            try:
+                return pygame.image.load(str(self.folder / "picture.png"))
+            except (pygame.error, OSError):
+                kind = "pet"
+        return art.picture(kind if kind in ART else "pet")
 
-    # ---- sound -----------------------------------------------------------
+    def publish(self):
+        """Make the small picture for your card and start or stop passing."""
+        try:
+            image = self.my_picture()
+            small = pygame.Surface((96, 96))
+            small.blit(pygame.transform.scale(image, (96, 96)), (0, 0))
+            for side in (96, 64, 48):
+                out = pygame.transform.smoothscale(small, (side, side))
+                buffer = io.BytesIO()
+                pygame.image.save(out, buffer, "card.jpg")
+                if len(buffer.getvalue()) <= 9000:
+                    break
+            self.folder.mkdir(parents=True, exist_ok=True)
+            (self.folder / "card.jpg").write_bytes(buffer.getvalue())
+            (self.folder / "card.dirty").touch()
+        except (pygame.error, OSError) as e:
+            print("card picture:", e, file=sys.stderr)
+        if not self.demo:
+            service.sync(self.me.data["done"] and self.me.data["passing"] != "off")
+        self.checked = 0
+
+    def passing_state(self):
+        if self.demo:
+            return "DEMO"
+        if self.me.data["passing"] == "off":
+            return "OFF"
+        if time.monotonic() - self.checked > 2:
+            self.checked = time.monotonic()
+            status = read_json(self.folder / "status.json", {})
+            fresh = isinstance(status.get("at"), (int, float)) and time.time() - status["at"] < 90
+            self.helper_state = {"ON": "ON", "OFF": "PAUSED", "NO BLUETOOTH": "NO BT"}.get(
+                status.get("state"), "STARTING") if fresh else "STARTING"
+        return self.helper_state
+
+    # ---- visitors -----------------------------------------------------------
+    def everyone(self):
+        return self.guests.ordered()
+
+    def guest(self, guest_id):
+        return self.guests.all.get(guest_id)
+
+    def staff(self):
+        if self.data["staff"] != "guests":
+            return []
+        return [g for g in self.everyone() if g.get("staff")][:3]
+
+    def sitting(self, seats):
+        working = {g["id"] for g in self.staff()}
+        return seating([g for g in self.everyone() if g["id"] not in working], seats)
+
+    def save_guests(self):
+        try:
+            self.guests.save()
+        except OSError:
+            self.say("COULD NOT SAVE")
+
+    def visible(self, g):
+        return bool(g["revealed"] and not self.me.rule("blurred")
+                    and not (self.me.rule("approve") and not g["approved"]))
+
+    def picture(self, g, visible=None, side=18):
+        """A guest's picture, blurred unless you have revealed it."""
+        visible = self.visible(g) if visible is None else visible
+        key = (g["id"], g.get("picture_mark"), visible, side)
+        if key not in self.pictures:
+            image = None
+            if g.get("has_picture"):
+                try:
+                    image = pygame.image.load(str(self.guests.picture_path(g["id"])))
+                except (pygame.error, OSError):
+                    pass
+            if image is None:
+                image = art.picture(ART[int(g["id"][-2:], 16) % len(ART)])
+            flat = pygame.Surface(image.get_size(), 0, 32)
+            flat.blit(image, (0, 0))
+            if len(self.pictures) > 400:
+                self.pictures.clear()
+            self.pictures[key] = pygame.transform.scale(flat, (side, side)) if visible else art.soften(flat, side)
+        return self.pictures[key]
+
+    def approve(self, guest_id):
+        def done():
+            self.guest(guest_id)["approved"] = True
+            self.save_guests()
+
+        if not self.me.data["pin"]:
+            return done()
+        self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.close_setup,
+                               unlock=lambda: (done(), self.close_setup()))
+        pygame.key.start_text_input()
+
+    def block(self, guest_id):
+        g = self.guest(guest_id)
+        if not g:
+            return
+        if not any(b["id"] == guest_id for b in self.me.data["blocked"]):
+            self.me.data["blocked"].append({"id": guest_id, "name": g["name"]})
+            self.me.save()
+        self.guests.forget(guest_id)
+        self.save_guests()
+        self.say("BLOCKED. UNBLOCK IN PARENT CONTROLS")
+
+    def collect(self):
+        """Seat anyone the passing helper has brought in."""
+        try:
+            met = self.guests.collect({b["id"] for b in self.me.data["blocked"]})
+        except OSError:
+            return
+        for g, counted in met:
+            self.announce(g, counted)
+
+    def announce(self, g, counted):
+        if not counted:
+            return
+        name = g["name"] if self.visible(g) and not self.me.rule("hide_names") else None
+        if g["count"] > 1:
+            who = "".join(c if c in art.FONT else "?" for c in name) if name else "A REGULAR"
+            self.news.append(f"{who} IS BACK! {ordinal(g['count'])} VISIT")
+        else:
+            self.news.append("A NEW VISITOR CAME IN")
+        del self.news[:-4]
+
+    def add_demo_visitor(self):
+        n = len(self.guests.all)
+        if n >= len(self.cafe.seats()):
+            n = random.randrange(max(1, n))      # someone comes back
+        data = demo_visitor(n)
+        if any(b["id"] == data["id"] for b in self.me.data["blocked"]):
+            return self.say("THAT DEMO GUEST IS BLOCKED")
+        old = self.guest(data["id"])
+        if old:
+            old["last_day"] = ""                 # count it as another day
+        g, counted = self.guests.meet(data)
+        g["demo"] = True
+        self.save_guests()
+        self.announce(g, counted)
+
+    # ---- sound and saving ---------------------------------------------------
     def volume(self):
         if self.sound_ok:
             pygame.mixer.music.set_volume(self.data["music"] / 8)
             self.rain.set_volume(self.data["rain"] / 8)
 
-    # ---- helpers ---------------------------------------------------------
     def say(self, message):
-        self.message, self.message_until = message, time.monotonic() + 2.5
+        self.message, self.message_until = message, time.monotonic() + 3
+
+    def save(self):
+        if not self.cafe.save():
+            self.say("COULD NOT SAVE")
+
+    # ---- input --------------------------------------------------------------
+    def target(self):
+        return self.screens or self.screen
 
     def open_pad(self, index):
         if controller.is_controller(index):
@@ -130,234 +327,33 @@ class App:
         names = [p.name for p in self.pads.values()]
         return pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, self.last_used)
 
-    def seated(self):
-        """(visitor, piece index, side) for everyone who has a chair."""
-        return [(v, i, s) for v, (i, s) in zip(self.visitors, self.cafe.seats())]
-
-    def add_test_visitor(self):
-        if len(self.visitors) >= len(self.cafe.seats()):
-            return self.say("EVERY SEAT IS TAKEN")
-        free = [n for n in range(self.next_test, self.next_test + len(TEST_NAMES))
-                if TEST_NAMES[n % len(TEST_NAMES)] not in self.me.data["blocked"]]
-        if not free:
-            return self.say("ALL TEST GUESTS ARE BLOCKED")
-        visitor = test_visitor(free[0])
-        visitor["number"], visitor["approved"] = free[0] + 1, False
-        self.visitors.append(visitor)
-        self.next_test = free[0] + 1
-
-    def waiting_for_parent(self):
-        return self.me.rule("approve") and not self.visitors[self.pick % len(self.visitors)]["approved"]
-
-    def close_player(self):
-        self.screens = None
-        self.cafe.save()
-
-    def set_mode(self, mode):
-        self.drop(cancel=True)
-        self.drag = None
-        self.mode = mode
-
-    # ---- arranging -------------------------------------------------------
-    def grab(self):
-        if not self.cafe.pieces:
-            return
-        self.cafe.remember()
-        partner = self.cafe.partner(self.sel) if self.data["mirror"] else None
-        p = self.cafe.pieces[self.sel]
-        self.held = (self.sel, partner, (p["x"], p["y"]))
-
-    def drop(self, cancel=False):
-        if not self.held:
-            return
-        i, partner, start = self.held
-        moved = (self.cafe.pieces[i]["x"], self.cafe.pieces[i]["y"]) != start
-        if cancel and moved:
-            self.cafe.undo()
-        elif not moved and self.cafe.history:
-            self.cafe.history.pop()
-        self.held = None
-        self.cafe.save()
-
-    def nearest(self, dx, dy):
-        """The next piece in a direction."""
-        here = self.cafe.pieces[self.sel]
-        best = None
-        for i, p in enumerate(self.cafe.pieces):
-            ahead = (p["x"] - here["x"]) * dx + (p["y"] - here["y"]) * dy
-            aside = abs((p["x"] - here["x"]) * dy) + abs((p["y"] - here["y"]) * dx)
-            if i != self.sel and ahead > 0:
-                score = ahead + 2 * aside
-                if best is None or score < best[0]:
-                    best = (score, i)
-        if best:
-            self.sel = best[1]
-
-    def action(self, name, arg=None):
-        """Everything a button, key or touch can do."""
-        d, cafe = self.data, self.cafe
-        if name == "quit":
-            self.running = False
-        elif name == "me":
-            self.open_setup()
-        elif name == "parents":
-            self.open_setup("parents")
-        elif name == "approve":
-            visitor = self.visitors[self.pick]
-            if not self.me.data["pin"]:
-                visitor["approved"] = True
-                return
-            self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.close_setup,
-                                   unlock=lambda: (visitor.update(approved=True), self.close_setup()))
-        elif name == "arrange":
-            self.set_mode("arrange")
-            self.sel = min(self.sel, max(0, len(cafe.pieces) - 1))
-        elif name == "cafe":
-            self.set_mode("cafe")
-        elif name == "music":
-            self.set_mode("cafe")
-            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
-        elif name == "test":
-            self.add_test_visitor()
-        elif name == "card":
-            if self.visitors:
-                self.pick = arg if arg is not None else self.pick % len(self.visitors)
-                self.set_mode("card")
-        elif name == "reveal" and not self.me.rule("blurred") and not self.waiting_for_parent():
-            v = self.visitors[self.pick]
-            v["revealed"] = not v["revealed"]
-        elif name == "block":
-            gone = self.visitors.pop(self.pick)["name"]
-            if gone not in self.me.data["blocked"]:
-                self.me.data["blocked"].append(gone)
-                self.me.save()
-            self.visitors = [v for v in self.visitors if v["name"] != gone]
-            self.set_mode("cafe")
-        elif name == "item":
-            self.item = arg
-        elif name == "add":
-            first = cafe.add(CATALOGUE[self.item])
-            if first is None:
-                self.say("NOT ENOUGH COINS")
-            else:
-                self.sel = first
-                self.grab()
-                cafe.history.pop()      # adding and placing undo together
-        elif name == "away" and cafe.pieces:
-            self.drop()
-            cafe.put_away(self.sel)
-            self.sel = max(0, min(self.sel, len(cafe.pieces) - 1))
-            cafe.save()
-        elif name == "undo":
-            self.held = None
-            if not cafe.undo():
-                self.say("NOTHING TO UNDO")
-            self.sel = max(0, min(self.sel, len(cafe.pieces) - 1))
-            cafe.save()
-        elif name in ("grid", "mirror"):
-            self.drop()
-            d[name] = not d[name]
-            cafe.save()
-        elif name == "padtype":
-            kinds = list(pads.TITLES)
-            d["pad"] = kinds[(kinds.index(d["pad"]) + 1) % len(kinds)] if d["pad"] in kinds else "auto"
-            self.say("BUTTONS: " + pads.TITLES[d["pad"]])
-            cafe.save()
-
-    # ---- input -----------------------------------------------------------
-    def direction(self, dx, dy):
-        if self.screens:
-            return self.screens.move(dx, dy)
-        if self.mode == "arrange" and self.cafe.pieces:
-            if self.held:
-                i, partner, _ = self.held
-                step = GRID if self.data["grid"] else 2
-                p = self.cafe.pieces[i]
-                self.cafe.move(i, p["x"] + dx * step, p["y"] + dy * step, partner)
-            else:
-                self.nearest(dx, dy)
-        elif self.mode == "cafe" and self.visitors:
-            self.pick = (self.pick + (dx or dy)) % max(1, len(self.seated()))
-        elif self.mode == "card" and self.visitors and dx:
-            self.pick = (self.pick + dx) % len(self.visitors)
     def press(self, button):
         """button: a b x y l r start back ls rs (positions, not labels)."""
-        if self.data["pad"] == "nintendo" or (self.data["pad"] == "auto" and self.pad_kind() == "nintendo"):
+        if self.pad_kind() == "nintendo":
             button = {"a": "b", "b": "a"}.get(button, button)   # confirm is on the right
-        if self.screens:
-            return self.screens.press(button)
-        if self.mode == "cafe":
-            {"a": lambda: self.action("card"), "start": lambda: self.action("arrange"),
-             "y": lambda: self.action("music"), "x": lambda: self.action("test")}.get(button, lambda: None)()
-        elif self.mode == "arrange":
-            if button == "a":
-                self.drop() if self.held else self.grab()
-            elif button == "b":
-                self.drop(cancel=True) if self.held else self.action("cafe")
-            elif button == "x":
-                self.action("away")
-            elif button == "y":
-                self.action("add")
-            elif button in ("l", "r"):
-                self.item = (self.item + (1 if button == "r" else -1)) % len(CATALOGUE)
-            elif button in ("start", "back", "ls", "rs"):
-                self.action({"start": "cafe", "back": "grid", "ls": "undo", "rs": "mirror"}[button])
-        elif self.mode == "card":
-            if button == "a":
-                self.action("approve" if self.waiting_for_parent() else "reveal")
-            elif button == "x":
-                self.action("block")
-            elif button in ("b", "start"):
-                self.action("cafe")
-            elif button in ("l", "r"):
-                self.direction(1 if button == "r" else -1, 0)
+        self.target().press(button)
+
+    def direction(self, dx, dy):
+        self.target().move(dx, dy)
 
     def to_canvas(self, pos):
         ww, wh = self.window.get_size()
-        scale = min(ww / W, wh / H)
+        scale = max(0.01, min(ww / W, wh / H))
         return ((pos[0] - (ww - W * scale) / 2) / scale, (pos[1] - (wh - H * scale) / 2) / scale)
 
-    def pointer_down(self, pos):
-        if self.screens:
-            return self.screens.tap(pos)
-        x, y = pos
-        for box, name, arg in reversed(self.buttons):
-            if box.collidepoint(pos):
-                return self.action(name, arg)
-        if self.mode == "cafe":
-            for n, (_, i, side) in enumerate(self.seated()):
-                p = self.cafe.pieces[i]
-                if pygame.Rect(p["x"] + side * 38 - 12, p["y"] - 20, 24, 50).collidepoint(pos) or \
-                        pygame.Rect(p["x"] + (-23 if side < 0 else 1), p["y"] + 13, 22, 13).collidepoint(pos):
-                    return self.action("card", n)
-        elif self.mode == "arrange":
-            for i in range(len(self.cafe.pieces) - 1, -1, -1):
-                p = self.cafe.pieces[i]
-                half = 46 if ITEMS[p["kind"]][2] else 10
-                if pygame.Rect(p["x"] - half, p["y"], half * 2, 42 if half > 10 else 30).collidepoint(pos):
-                    self.drop()
-                    self.sel = i
-                    self.grab()
-                    self.drag = (x - p["x"], y - p["y"])
-                    return
-
-    def pointer_move(self, pos):
-        if self.drag and self.held:
-            i, partner, _ = self.held
-            self.cafe.move(i, pos[0] - self.drag[0], pos[1] - self.drag[1], partner)
+    BUTTONS = {pygame.CONTROLLER_BUTTON_A: "a", pygame.CONTROLLER_BUTTON_B: "b",
+               pygame.CONTROLLER_BUTTON_X: "x", pygame.CONTROLLER_BUTTON_Y: "y",
+               pygame.CONTROLLER_BUTTON_LEFTSHOULDER: "l", pygame.CONTROLLER_BUTTON_RIGHTSHOULDER: "r",
+               pygame.CONTROLLER_BUTTON_START: "start", pygame.CONTROLLER_BUTTON_BACK: "back",
+               pygame.CONTROLLER_BUTTON_LEFTSTICK: "ls", pygame.CONTROLLER_BUTTON_RIGHTSTICK: "rs"}
+    DPAD = {pygame.CONTROLLER_BUTTON_DPAD_LEFT: (-1, 0), pygame.CONTROLLER_BUTTON_DPAD_RIGHT: (1, 0),
+            pygame.CONTROLLER_BUTTON_DPAD_UP: (0, -1), pygame.CONTROLLER_BUTTON_DPAD_DOWN: (0, 1)}
+    KEYS = {pygame.K_RETURN: "a", pygame.K_KP_ENTER: "a", pygame.K_ESCAPE: "b", pygame.K_x: "x",
+            pygame.K_y: "y", pygame.K_q: "l", pygame.K_e: "r", pygame.K_TAB: "start",
+            pygame.K_g: "back", pygame.K_z: "ls", pygame.K_m: "rs"}
+    ARROWS = {pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0), pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1)}
 
     def handle(self, event):
-        buttons = {pygame.CONTROLLER_BUTTON_A: "a", pygame.CONTROLLER_BUTTON_B: "b",
-                   pygame.CONTROLLER_BUTTON_X: "x", pygame.CONTROLLER_BUTTON_Y: "y",
-                   pygame.CONTROLLER_BUTTON_LEFTSHOULDER: "l", pygame.CONTROLLER_BUTTON_RIGHTSHOULDER: "r",
-                   pygame.CONTROLLER_BUTTON_START: "start", pygame.CONTROLLER_BUTTON_BACK: "back",
-                   pygame.CONTROLLER_BUTTON_LEFTSTICK: "ls", pygame.CONTROLLER_BUTTON_RIGHTSTICK: "rs"}
-        arrows = {pygame.CONTROLLER_BUTTON_DPAD_LEFT: (-1, 0), pygame.CONTROLLER_BUTTON_DPAD_RIGHT: (1, 0),
-                  pygame.CONTROLLER_BUTTON_DPAD_UP: (0, -1), pygame.CONTROLLER_BUTTON_DPAD_DOWN: (0, 1)}
-        keys = {pygame.K_RETURN: "a", pygame.K_ESCAPE: "b", pygame.K_x: "x", pygame.K_y: "y",
-                pygame.K_q: "l", pygame.K_e: "r", pygame.K_TAB: "start", pygame.K_g: "back",
-                pygame.K_z: "ls", pygame.K_m: "rs"}
-        key_arrows = {pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0), pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1)}
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.CONTROLLERDEVICEADDED:
@@ -370,253 +366,150 @@ class App:
         elif event.type == pygame.CONTROLLERBUTTONDOWN:
             pad = self.pads.get(event.instance_id)
             self.last_used = pad.name if pad else self.last_used
-            if event.button in arrows:
-                self.direction(*arrows[event.button])
-            elif event.button in buttons:
-                self.press(buttons[event.button])
+            if event.button in self.DPAD:
+                self.direction(*self.DPAD[event.button])
+            elif event.button in self.BUTTONS:
+                self.press(self.BUTTONS[event.button])
         elif event.type == pygame.TEXTINPUT:
-            if self.screens:
+            if self.screens and isinstance(self.screens, Screens) and self.screens.typing:
                 self.last_used = "keyboard"
                 self.screens.outside_text(event.text)
-        elif event.type == pygame.KEYDOWN and self.screens and self.screens.typing:
-            # letters arrive as TEXTINPUT; only editing keys are handled here
-            self.last_used = "keyboard"
-            if event.key == pygame.K_BACKSPACE:
-                self.screens.act("delete")
-            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                self.screens.act("typed")
-            elif event.key == pygame.K_ESCAPE:
-                self.screens.act("cancel")
-            elif event.key in key_arrows:
-                self.screens.move(*key_arrows[event.key])
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
-            if event.key in key_arrows:
-                self.direction(*key_arrows[event.key])
-            elif event.key in keys:
-                self.press(keys[event.key])
+            typing = getattr(self.screens, "typing", None)
+            if event.key in self.ARROWS:
+                self.direction(*self.ARROWS[event.key])
+            elif typing:
+                # letters arrive as TEXTINPUT; only editing keys are handled here
+                edit = {pygame.K_BACKSPACE: "delete", pygame.K_RETURN: "typed",
+                        pygame.K_KP_ENTER: "typed", pygame.K_ESCAPE: "cancel"}.get(event.key)
+                if edit:
+                    self.screens.act(edit)
+            elif event.key in self.KEYS:
+                self.press(self.KEYS[event.key])
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self.pointer_down(self.to_canvas(event.pos))
+            self.target().tap(self.to_canvas(event.pos))
         elif event.type == pygame.MOUSEMOTION:
-            self.pointer_move(self.to_canvas(event.pos))
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.drag:
-            self.drag = None
-            self.drop()
+            self.target().hover(self.to_canvas(event.pos))
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.target().release()
 
-    def stick(self, dt):
-        """Left stick moves like the D-pad, repeating while held."""
-        x = y = 0
+    def held_direction(self):
+        """The direction being held on a stick, D-pad or arrow keys, and whether it is a stick."""
         for pad in self.pads.values():
             ax = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX) / 32767
             ay = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTY) / 32767
             if max(abs(ax), abs(ay)) > 0.5:       # dead zone
-                x, y = ((1 if ax > 0 else -1), 0) if abs(ax) > abs(ay) else (0, (1 if ay > 0 else -1))
                 self.last_used = pad.name
-        if not (x or y):
-            self.repeat = 0
-            return
-        self.repeat -= dt
-        if self.repeat <= 0:
-            self.repeat = 0.14
-            self.direction(x, y)
+                way = (1 if ax > 0 else -1, 0) if abs(ax) > abs(ay) else (0, 1 if ay > 0 else -1)
+                return way, True
+            for button, way in self.DPAD.items():
+                if pad.get_button(button):
+                    return way, False
+        keys = pygame.key.get_pressed()
+        for key, way in self.ARROWS.items():
+            if keys[key]:
+                return way, False
+        return None, False
 
+    def repeat_held(self, dt):
+        way, stick = self.held_direction()
+        if way != self.held_way:
+            self.held_way, self.repeat = way, REPEAT_WAIT
+            if way and stick:                     # D-pad and keys already sent a press
+                self.direction(*way)
+        elif way:
+            self.repeat -= dt
+            if self.repeat <= 0:
+                self.repeat = REPEAT_EVERY
+                self.direction(*way)
+
+    # ---- running ------------------------------------------------------------
     def update(self, dt):
         self.tick += 1
         self.player.update()
-        self.stick(dt)
-        if self.screens:
-            return
+        self.repeat_held(dt)
+        if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
+            self.collect()
         if self.tick % 120 == 0:
             self.is_docked = pads.docked()
-        self.sales += dt * len(self.seated()) / SALE_EVERY
+        if self.screens:
+            return
+        if self.news and time.monotonic() >= self.message_until:
+            self.say(self.news.pop(0))
+        seated = min(len(self.guests.all), len(self.cafe.seats()))
+        self.sales += dt * seated / SALE_EVERY
         if self.sales >= 1:
             earned = int(self.sales)
             self.sales -= earned
-            self.data["coins"] += earned * 3
-            self.cafe.save()
-
-    # ---- drawing ---------------------------------------------------------
-    def button(self, x, y, w, h, label, color, name, arg=None, ink=WHITE, k=2):
-        rect(self.canvas, x, y, w, h, color, INK)
-        center(self.canvas, x + w // 2, y + (h - 5 * k) // 2, label, ink, k)
-        self.buttons.append((pygame.Rect(x, y, w, h), name, arg))
-
-    def draw_cafe(self):
-        s, cafe = self.canvas, self.cafe
-        art.room(s, self.tick)
-        occupants = {(i, side): v for v, i, side in self.seated()}
-        for i in sorted(range(len(cafe.pieces)), key=lambda n: cafe.pieces[n]["y"]):
-            p = cafe.pieces[i]
-            if not ITEMS[p["kind"]][2]:
-                art.plant(s, p["x"], p["y"])
-                continue
-            art.table(s, p["kind"], p["x"], p["y"])
-            for side in (-1, 1):
-                v = occupants.get((i, side))
-                if v:
-                    x = p["x"] + side * 38 - 9
-                    rect(s, x - 2, p["y"] - 18, 22, 22, CREAM, INK)
-                    s.blit(art.picture(v["pic"], not v["revealed"]), (x, p["y"] - 16))
-                    pygame.draw.polygon(s, CREAM, [(x + 7, p["y"] + 4), (x + 11, p["y"] + 4), (x + 9, p["y"] + 7)])
-                    art.handheld(s, p["x"] + (-22 if side < 0 else 2), p["y"] + 15, TEAL if side < 0 else GOLD)
-
-    def draw_side(self):
-        s = self.canvas
-        kind = self.pad_kind()
-        a, b, x, y, _, _ = pads.LABELS[kind]
-        pygame.draw.ellipse(s, GOLD, (8, 8, 10, 10))
-        text(s, 22, 8, str(self.data["coins"]), GOLD)
-        if self.mode != "cafe":
-            return
-        self.button(564, 8, 72, 24, "ARRANGE", BTN, "arrange")
-        self.button(564, 38, 72, 24, "MUSIC", BTN, "music")
-        self.button(4, 330, 72, 24, "+ GUEST", BTN, "test")
-        self.button(564, 370, 72, 24, "QUIT", BTN, "quit")
-        self.button(4, 30, 72, 24, "SETUP", BTN, "me")
-        self.button(4, 60, 72, 24, "PARENT", BTN, "parents")
-        self.button(4, 90, 72, 24, "PAD", BTN, "padtype")
-        for n, line in enumerate(("TEST", "GUESTS", "ONLY")):
-            center(s, 40, 358 + n * 12, line, WOOD_L)
-        for n, (label, what) in enumerate(((a, "CARD"), (y, "MUSIC"), (x, "GUEST"))):
-            center(s, 600, 90 + n * 30, label, GOLD)
-            center(s, 600, 102 + n * 30, what, CREAM)
-        center(s, 600, 182, "START", GOLD)
-        center(s, 600, 194, "MOVE", CREAM)
-        seated = self.seated()
-        if seated:
-            _, i, side = seated[self.pick % len(seated)]
-            p = self.cafe.pieces[i]
-            pygame.draw.rect(s, WHITE, (p["x"] + side * 38 - 13, p["y"] - 20, 26, 28), 2)
-
-    def draw_arrange(self):
-        s, cafe = self.canvas, self.cafe
-        labels = pads.LABELS[self.pad_kind()]
-        if cafe.pieces:
-            shown = [self.sel]
-            if self.data["mirror"]:
-                other = self.held[1] if self.held else cafe.partner(self.sel)
-                if other is not None:
-                    shown.append(other)
-            for i in shown:
-                p = cafe.pieces[i]
-                half = 49 if ITEMS[p["kind"]][2] else 12
-                pygame.draw.rect(s, GUIDE, (p["x"] - half, p["y"] - 2, half * 2, 46 if half > 12 else 34), 2)
-            if self.held:
-                p = cafe.pieces[self.sel]
-                for gx in range(82, 558, 8):
-                    s.fill(GUIDE, (gx, p["y"] - 2, 4, 1))
-        rect(s, 0, 24, 78, H - 24, DARK)
-        rect(s, 562, 0, 78, H, DARK)
-        for n, kind in enumerate(CATALOGUE):
-            title, price, _ = ITEMS[kind]
-            y = 4 + n * 62
-            have = self.data["stored"].get(kind, 0)
-            rect(s, 566, y, 70, 58, BTN, GUIDE if n == self.item else WOOD_L)
-            art.icon(s, kind, 601, y)
-            center(s, 601, y + 36, title, CREAM)
-            center(s, 601, y + 47, f"X{have}" if have else str(price), GUIDE if have else GOLD)
-            self.buttons.append((pygame.Rect(566, y, 70, 58), "item", n))
-        self.button(566, 318, 70, 24, "ADD", TEAL, "add")
-        self.button(566, 346, 70, 24, "STORE", ROSE, "away")
-        self.button(566, 374, 70, 22, "DONE", WOOD, "cafe")
-        self.button(4, 30, 70, 30, "GRID", TEAL if self.data["grid"] else BTN, "grid")
-        self.button(4, 66, 70, 30, "FREE", BTN if self.data["grid"] else TEAL, "grid")
-        self.button(4, 102, 70, 30, "MIRROR", TEAL if self.data["mirror"] else BTN, "mirror")
-        self.button(4, 138, 70, 30, "UNDO", BTN, "undo")
-        hints = [(labels[0], "MOVE"), (labels[2], "STORE"), (labels[3], "ADD"), (f"{labels[4]}/{labels[5]}", "ITEM")]
-        for n, (label, what) in enumerate(hints):
-            center(s, 39, 188 + n * 34, label, GOLD, 2 if len(label) < 10 else 1)
-            center(s, 39, 201 + n * 34, what, CREAM)
-
-    def draw_card(self):
-        s = self.canvas
-        shade = pygame.Surface((W, H), pygame.SRCALPHA)
-        shade.fill((20, 12, 20, 175))
-        s.blit(shade, (0, 0))
-        v = self.visitors[self.pick % len(self.visitors)]
-        locked, waiting = self.me.rule("blurred"), self.waiting_for_parent()
-        if locked or waiting:
-            v["revealed"] = False
-        rect(s, 170, 30, 300, 340, CREAM, INK)
-        pygame.draw.rect(s, GOLD, (173, 33, 294, 334), 1)
-        rect(s, 187, 49, 70, 70, WOOD_L, INK)
-        s.blit(pygame.transform.scale(art.picture(v["pic"], not v["revealed"]), (64, 64)), (190, 52))
-        name = f"VISITOR {v['number']}" if self.me.rule("hide_names") else v["name"] if v["revealed"] else "HIDDEN"
-        text(s, 266, 56, name)
-        text(s, 266, 76, "TEST GUEST", ROSE)
-        if v["revealed"] and not self.me.rule("hide_status"):
-            text(s, 266, 96, f"'{v['status']}'", TEAL)
-        rect(s, 186, 128, 268, 2, GOLD)
-        if waiting:
-            center(s, 320, 210, "A PARENT NEEDS TO OKAY", WOOD)
-            center(s, 320, 228, "THIS CARD FIRST.", WOOD)
-        elif v["games"] and v["revealed"]:
-            text(s, 188, 140, "LAST PLAYED", ROSE)
-            text(s, 188, 156, v["games"][0])
-            text(s, 188, 180, "FAVORITES", ROSE)
-            text(s, 188, 196, v["games"][1])
-            text(s, 188, 220, "PLAYED MOST LATELY", ROSE)
-            for n, game in enumerate(v["games"]):
-                text(s, 188, 236 + n * 16, f"{n + 1}. {game}")
-        elif v["games"]:
-            center(s, 320, 210, "BLUR IS LOCKED ON" if locked else "REVEAL TO SEE MORE", WOOD)
-        else:
-            center(s, 320, 200, "PLAYING SOMETHING.")
-            center(s, 320, 224, "IT'S NONE OF YOUR", ROSE)
-            center(s, 320, 240, "BUSINESS, MOVE ALONG.", ROSE)
-        if waiting:
-            self.button(186, 330, 84, 24, "OK IT", GOLD, "approve", ink=INK)
-        elif not locked:
-            self.button(186, 330, 84, 24, "BLUR" if v["revealed"] else "REVEAL", TEAL, "reveal")
-        self.button(278, 330, 84, 24, "BLOCK", ROSE, "block")
-        self.button(370, 330, 84, 24, "CLOSE", WOOD, "cafe")
+            self.data["coins"] += earned * self.cafe.sale_value()
+            self.save()
 
     def draw(self):
-        self.buttons = []
-        player = isinstance(self.screens, PlayerScreen)
-        if not self.screens or player:
-            self.draw_cafe()
-            self.draw_side()
-        if self.screens:
-            self.screens.draw(self.canvas, None if player else self.my_picture())
-        elif self.mode == "arrange":
-            self.draw_arrange()
-        elif self.mode == "card" and self.visitors:
-            self.buttons = []
-            self.draw_card()
+        s = self.canvas
+        if isinstance(self.screens, Screens):
+            self.screens.draw(s, self.my_picture())
+        elif self.screens:
+            self.home.draw(s)
+            self.screens.draw(s)
+        else:
+            self.screen.draw(s)
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
-            rect(self.canvas, 320 - w // 2, 372, w, 20, INK, GOLD)
-            center(self.canvas, 320, 377, self.message, CREAM)
+            rect(s, 320 - w // 2, 346, w, 20, INK, GOLD)
+            center(s, 320, 351, self.message, CREAM)
         ww, wh = self.window.get_size()
-        scale = min(ww / W, wh / H)
-        size = (int(W * scale), int(H * scale))
+        scale = max(0.01, min(ww / W, wh / H))
+        size = (max(1, int(W * scale)), max(1, int(H * scale)))
         self.window.fill((0, 0, 0))
-        self.window.blit(pygame.transform.scale(self.canvas, size), ((ww - size[0]) // 2, (wh - size[1]) // 2))
+        self.window.blit(pygame.transform.scale(s, size), ((ww - size[0]) // 2, (wh - size[1]) // 2))
         pygame.display.flip()
+
+    def close(self):
+        if isinstance(self.screen, ArrangeScreen):
+            self.screen.drop(cancel=True)
+        self.save()
+        self.save_guests()
 
     def run(self, frames=None):
         clock = pygame.time.Clock()
         n = 0
         while self.running and (frames is None or n < frames):
-            dt = clock.tick(30) / 1000
+            dt = min(0.25, clock.tick(30) / 1000)   # no windfall after the Deck sleeps
             for event in pygame.event.get():
                 self.handle(event)
             self.update(dt)
             self.draw()
             n += 1
-        self.drop(cancel=True)
-        self.cafe.save()
+        self.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description="Deckpass: Cafe Deckadia")
     parser.add_argument("--windowed", action="store_true")
+    parser.add_argument("--demo", action="store_true",
+                        help="try the game with pretend visitors, in a separate save")
+    parser.add_argument("--passing", action="store_true", help="run only the background passing helper")
     parser.add_argument("--smoke", action="store_true", help="draw a few frames and exit (for testing)")
     args = parser.parse_args()
-    base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-    app = App(base / "deckpass" / "cafe.json", windowed=args.windowed)
-    app.run(frames=10 if args.smoke else None)
+    if args.passing:
+        import passing
+        return passing.main()
+    if args.smoke:
+        os.environ["DECKPASS_NO_SERVICE"] = "1"
+        import passing  # noqa: F401  (checks that its parts are in the build)
+    try:
+        app = App(data_dir(), windowed=args.windowed, demo=args.demo)
+        app.run(frames=10 if args.smoke else None)
+    except Exception:
+        try:
+            data_dir().mkdir(parents=True, exist_ok=True)
+            (data_dir() / "error.log").write_text(traceback.format_exc())
+        except OSError:
+            pass
+        raise
+    finally:
+        service.stop_child()
     if args.smoke:
         print("smoke ok: sound", app.sound_ok, "music folder", bool(MUSIC))
     pygame.quit()
