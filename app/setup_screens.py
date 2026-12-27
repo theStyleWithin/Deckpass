@@ -51,7 +51,8 @@ class Screens(View):
         self.shift, self.symbols = not self.entry, False
 
     def limit(self):
-        return {"name": profile.NAME_MAX, "status": profile.STATUS_MAX, "pin": 4}[self.typing]
+        return {"name": profile.NAME_MAX, "status": profile.STATUS_MAX,
+                "cafe": profile.CAFE_MAX, "pin": 4}[self.typing]
 
     def type(self, chars):
         for c in chars:
@@ -260,14 +261,18 @@ class Screens(View):
         rect(s, 84, 78, 102, 102, WOOD_L, INK)
         s.blit(pygame.transform.scale(my_picture, (96, 96)), (87, 81))
         self.button(84, 190, 102, "PICTURE", WOOD, "picture")
-        for n, (label, field) in enumerate((("NAME", "name"), ("STATUS", "status"))):
+        for n, (label, field) in enumerate((("NAME", "name"), ("STATUS", "status"),
+                                             ("CAFE NAME", "cafe"))):
             y = 80 + n * 56
             text(s, 204, y, label, ROSE)
             self.button(204, y + 14, 356, "", WHITE, "field", field, h=28)
-            text(s, 214, y + 23, self.d[field])
+            if field == "cafe" and not self.d[field]:
+                text(s, 214, y + 23, profile.CAFE_NAME, WOOD_L)
+            else:
+                text(s, 214, y + 23, "".join(c if c in art.FONT else "?" for c in self.d[field]))
         for n, line in enumerate(("ONLY A SMALL COPY OF YOUR PICTURE", "IS KEPT, WITHOUT LOCATION DATA.",
                                   "PICTURES COME FROM YOUR PICTURES", "AND DOWNLOADS FOLDERS.")):
-            text(s, 84, 236 + n * 18, line, WOOD)
+            text(s, 84, 252 + n * 18, line, WOOD)
         self.button(478, 334, 82, "NEXT", TEAL, "go", "games")
 
     def draw_games(self, _):
@@ -372,7 +377,7 @@ class Screens(View):
     def draw_keyboard(self):
         s = self.s
         self.panel(72, 30, 496, 92)
-        title = {"name": "NAME", "status": "STATUS", "pin": "PARENT PIN"}[self.typing]
+        title = {"name": "NAME", "status": "STATUS", "cafe": "CAFE NAME", "pin": "PARENT PIN"}[self.typing]
         text(s, 90, 44, title, ROSE)
         center(s, 520, 44, f"{len(self.entry)}/{self.limit()}", WOOD)
         rect(s, 90, 62, 460, 44, WHITE, INK)

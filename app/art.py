@@ -98,7 +98,7 @@ LIGHTS = {"amber": GOLD, "blue": (130, 180, 236), "pink": (240, 150, 180)}
 PAINT = [None, (86, 120, 150), (110, 140, 96), (168, 92, 100)]   # table tints
 
 
-def room(s, tick, styles, counter=0):
+def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
     """Floor, back wall, windows with rain, sign, counter and aisle."""
     wall, wall_d = WALLS[styles["walls"]]
     tiles = FLOORS[styles["floors"]]
@@ -118,7 +118,10 @@ def room(s, tick, styles, counter=0):
             b = 12 + (rng.randint(0, 36) + tick // 2) % 36
             pygame.draw.line(s, (130, 160, 205), (a, b), (a - 1, b + 4))
         rect(s, x + 40, 12, 2, 42, INK); rect(s, x - 2, 56, 86, 3, WOOD_L)
-    rect(s, 240, 4, 160, 21, INK); center(s, 320, 9, "CAFE DECKADIA", GOLD)
+    # the sign shows capitals and grows for a longer name
+    name = "".join(c if c in FONT else "?" for c in name.upper())
+    sign = max(160, width(name) + 16)
+    rect(s, 320 - sign // 2, 4, sign, 21, INK); center(s, 320, 9, name, GOLD)
     for x in (262, 362):
         rect(s, x, 37, 16, 15, (222, 196, 120) if counter > 1 else (170, 170, 176), INK)
     case = 52 if counter == 0 else 76
@@ -195,6 +198,58 @@ def decor(s, kind, x, y, paint=0, light="amber"):
     elif kind == "rug":
         rect(s, x - 40, y, 80, 48, tint or (86, 100, 104), INK)
         pygame.draw.rect(s, CREAM, (x - 36, y + 4, 72, 40), 1)
+
+
+def person(s, x, y, face, body=TEAL, sad=False):
+    """A visitor standing: their picture (18x18) for a head, a small body under it."""
+    rect(s, x + 2, y + 21, 16, 13, body, INK)
+    rect(s, x + 4, y + 34, 4, 5, INK); rect(s, x + 12, y + 34, 4, 5, INK)
+    top = y + (4 if sad else 0)
+    rect(s, x - 1, top - 1, 22, 22, CREAM, INK)
+    s.blit(face, (x + 1, top + 1))
+
+
+def doorman(s, x, y, arm=False):
+    """The cafe's own doorman: cap, waistcoat, apron."""
+    skin = (206, 156, 118)
+    rect(s, x + 2, y + 18, 20, 22, (70, 52, 70), INK); rect(s, x + 8, y + 19, 8, 12, CREAM)
+    rect(s, x + 10, y + 21, 4, 3, ROSE); rect(s, x + 4, y + 30, 16, 10, TEAL, INK)
+    rect(s, x + 5, y + 40, 5, 7, INK); rect(s, x + 14, y + 40, 5, 7, INK)
+    ellipse(s, skin, (x + 4, y + 2, 16, 17), INK)
+    rect(s, x + 3, y, 18, 6, TEAL, INK); rect(s, x + 16, y + 5, 9, 2, INK)
+    for a in (8, 14):
+        rect(s, x + a, y + 9, 2, 2, INK)
+    rect(s, x + 8, y + 14, 8, 2, (90, 60, 50))
+    if arm:                                     # palm out: stop
+        rect(s, x + 21, y + 22, 10, 5, (70, 52, 70), INK); rect(s, x + 30, y + 16, 7, 11, skin, INK)
+
+
+def bubble(s, x, y, words, tail_x, color=INK):
+    w = width(words) + 16
+    rect(s, x, y, w, 22, WHITE, INK)
+    pygame.draw.polygon(s, WHITE, [(tail_x - 4, y + 21), (tail_x + 4, y + 21), (tail_x, y + 29)])
+    for side in (-4, 4):
+        pygame.draw.line(s, INK, (tail_x + side, y + 21), (tail_x, y + 29))
+    text(s, x + 8, y + 6, words, color)
+
+
+def tear(s, x, y):
+    blue = (120, 180, 240)
+    pygame.draw.polygon(s, blue, [(x + 2, y), (x + 4, y + 4), (x, y + 4)]); ellipse(s, blue, (x, y + 3, 5, 4))
+
+
+def gate(s):
+    """A low fence across the front of the cafe, the gate at the aisle, the pavement outside."""
+    for x0, x1 in ((80, 288), (352, 560)):
+        rect(s, x0, 366, x1 - x0, 4, WOOD_L, INK)
+        for x in range(x0 + 4, x1 - 4, 14):
+            rect(s, x, 361, 4, 14, WOOD, INK)
+    for x in (286, 348):
+        rect(s, x, 346, 7, 32, WOOD_D, INK); ellipse(s, GOLD, (x - 1, 340, 9, 9), INK)
+    rect(s, 293, 354, 55, 22, WOOD, INK)
+    for x in range(298, 345, 9):
+        rect(s, x, 357, 3, 16, WOOD_D)
+    rect(s, 80, 378, 480, 22, (38, 30, 40))
 
 
 def handheld(s, x, y, glow=TEAL):

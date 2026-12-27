@@ -6,12 +6,12 @@ from pathlib import Path
 
 # kind: (title, price, half width, height, y lowest, y highest, category)
 ITEMS = {
-    "oak": ("OAK", 40, 46, 42, 80, 322, "tables"), "square": ("SQUARE", 40, 46, 42, 80, 322, "tables"),
-    "bench": ("BENCH", 90, 46, 42, 80, 322, "tables"), "marble": ("MARBLE", 120, 46, 42, 80, 322, "tables"),
-    "plant": ("BUSH", 15, 9, 30, 72, 336, "plants"), "palm": ("PALM", 35, 12, 40, 62, 326, "plants"),
-    "flowers": ("FLOWERS", 25, 9, 30, 72, 336, "plants"),
-    "jukebox": ("JUKEBOX", 150, 13, 40, 62, 326, "decor"), "shelf": ("BOOKS", 80, 24, 36, 62, 330, "decor"),
-    "lamp": ("LAMP", 45, 8, 40, 62, 326, "decor"), "rug": ("RUG", 60, 40, 48, 76, 318, "decor"),
+    "oak": ("OAK", 40, 46, 42, 80, 314, "tables"), "square": ("SQUARE", 40, 46, 42, 80, 314, "tables"),
+    "bench": ("BENCH", 90, 46, 42, 80, 314, "tables"), "marble": ("MARBLE", 120, 46, 42, 80, 314, "tables"),
+    "plant": ("BUSH", 15, 9, 30, 72, 326, "plants"), "palm": ("PALM", 35, 12, 40, 62, 316, "plants"),
+    "flowers": ("FLOWERS", 25, 9, 30, 72, 326, "plants"),
+    "jukebox": ("JUKEBOX", 150, 13, 40, 62, 316, "decor"), "shelf": ("BOOKS", 80, 24, 36, 62, 320, "decor"),
+    "lamp": ("LAMP", 45, 8, 40, 62, 316, "decor"), "rug": ("RUG", 60, 40, 48, 76, 308, "decor"),
 }
 # looks bought once: {group: [(key, title, price)]}; the first is free
 STYLES = {
@@ -31,7 +31,7 @@ SLOTS = 3
 
 def default_state():
     pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0}
-              for y in (128, 222, 316) for x in (142, 240, 400, 498)]
+              for y in (128, 218, 308) for x in (142, 240, 400, 498)]
     pieces += [{"kind": "plant", "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
     return {"version": 2, "coins": 200, "pieces": pieces, "stored": {},
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",

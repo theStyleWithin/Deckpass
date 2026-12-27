@@ -31,6 +31,7 @@ from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance  # noqa: E402
 
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
+SCENE = 120          # frames the doorman takes to see someone off
 REPEAT_WAIT, REPEAT_EVERY = 0.35, 0.11
 DEMO_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET",
               "LOW BATTERY", "SIDE QUEST", "HALF HEART", "SAVE POINT", "COZY CRAB", "LATE TRAIN"]
@@ -84,6 +85,8 @@ class App:
             self.open_pad(i)
         self.pictures = {}          # decoded guest pictures
         self.sales = 0.0
+        self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
+        self.demo_next = len(self.guests.all)
         self.message, self.message_until, self.news = "", 0, []
         self.tick = 0
         self.running = True
@@ -145,6 +148,10 @@ class App:
             self.screen = BookScreen(self, self.screen)
         elif name == "card" and self.guest(arg):
             self.screen = CardScreen(self, arg, self.screen)
+        elif name == "greet":
+            self.greet()
+        elif name == "letall":
+            self.let_all_in()
         elif name == "layouts":
             self.screen = LayoutScreen(self, self.screen)
         elif name == "demo" and self.demo:
@@ -215,8 +222,40 @@ class App:
         return [g for g in self.everyone() if g.get("staff")][:3]
 
     def sitting(self, seats):
-        working = {g["id"] for g in self.staff()}
-        return seating([g for g in self.everyone() if g["id"] not in working], seats)
+        away = {g["id"] for g in self.staff() + self.guests.at_gate()}
+        return seating([g for g in self.everyone() if g["id"] not in away], seats)
+
+    # ---- the gate -------------------------------------------------------------
+    def needs_parent(self, g):
+        return self.me.rule("approve") and not g["approved"]
+
+    def greet(self):
+        waiting = self.guests.at_gate()
+        if waiting:
+            self.screen = CardScreen(self, waiting[0]["id"], self.home)
+
+    def welcome(self, guest_id):
+        """Let one in. Children's cafes wait for a parent first."""
+        g = self.guest(guest_id)
+        if not g or self.needs_parent(g):
+            return False
+        g["waiting"] = False
+        self.save_guests()
+        return True
+
+    def let_all_in(self):
+        held = 0
+        for g in self.guests.at_gate():
+            if self.needs_parent(g):
+                held += 1
+            else:
+                g["waiting"] = False
+        self.save_guests()
+        if held:
+            self.say(f"{held} WAITING FOR A PARENT")
+
+    def turn_away(self, count=1):
+        self.turned = min(3, self.turned + count)   # a few scenes, never a long parade
 
     def save_guests(self):
         try:
@@ -268,14 +307,16 @@ class App:
             self.me.save()
         self.guests.forget(guest_id)
         self.save_guests()
+        self.turn_away()
         self.say("BLOCKED. UNBLOCK IN PARENT CONTROLS")
 
     def collect(self):
         """Seat anyone the passing helper has brought in."""
         try:
-            met = self.guests.collect({b["id"] for b in self.me.data["blocked"]})
+            met, turned = self.guests.collect({b["id"] for b in self.me.data["blocked"]})
         except OSError:
             return
+        self.turn_away(turned)
         for g, counted in met:
             self.announce(g, counted)
 
@@ -287,16 +328,17 @@ class App:
             who = "".join(c if c in art.FONT else "?" for c in name) if name else "A REGULAR"
             self.news.append(f"{who} IS BACK! {ordinal(g['count'])} VISIT")
         else:
-            self.news.append("A NEW VISITOR CAME IN")
+            self.news.append("SOMEONE IS AT THE GATE")
         del self.news[:-4]
 
     def add_demo_visitor(self):
-        n = len(self.guests.all)
+        n = self.demo_next
+        self.demo_next += 1
         if n >= len(self.cafe.seats()):
-            n = random.randrange(max(1, n))      # someone comes back
+            n = random.randrange(len(self.cafe.seats()))      # someone comes back
         data = demo_visitor(n)
         if any(b["id"] == data["id"] for b in self.me.data["blocked"]):
-            return self.say("THAT DEMO GUEST IS BLOCKED")
+            return self.turn_away()
         old = self.guest(data["id"])
         if old:
             old["last_day"] = ""                 # count it as another day
@@ -441,7 +483,11 @@ class App:
             return
         if self.news and time.monotonic() >= self.message_until:
             self.say(self.news.pop(0))
-        seated = min(len(self.guests.all), len(self.cafe.seats()))
+        if self.scene:
+            self.scene -= 1
+        elif self.turned and self.screen is self.home:
+            self.turned, self.scene = self.turned - 1, SCENE
+        seated = min(len(self.guests.all) - len(self.guests.at_gate()), len(self.cafe.seats()))
         self.sales += dt * seated / SALE_EVERY
         if self.sales >= 1:
             earned = int(self.sales)
@@ -460,8 +506,10 @@ class App:
             self.screen.draw(s)
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
-            rect(s, 320 - w // 2, 346, w, 20, INK, GOLD)
-            center(s, 320, 351, self.message, CREAM)
+            # along the bottom, clear of cards; above the toolbar while arranging
+            y = 346 if isinstance(self.screen, ArrangeScreen) and not self.screens else 379
+            rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
+            center(s, 320, y + 5, self.message, CREAM)
         ww, wh = self.window.get_size()
         scale = max(0.01, min(ww / W, wh / H))
         size = (max(1, int(W * scale)), max(1, int(H * scale)))

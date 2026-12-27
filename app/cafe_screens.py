@@ -18,7 +18,7 @@ def shown(value, limit=40):
 def draw_room(app, s):
     """The cafe with its furniture and whoever is seated. Returns {seat: guest}."""
     cafe, data = app.cafe, app.cafe.data
-    art.room(s, app.tick, data["styles"], data["counter"])
+    art.room(s, app.tick, data["styles"], data["counter"], app.me.cafe_name())
     if data["staff"] == "npc":
         art.barista(s)
     else:
@@ -45,7 +45,29 @@ def draw_room(app, s):
                 s.blit(app.picture(g), (x, p["y"] - 16))
                 pygame.draw.polygon(s, CREAM, [(x + 7, p["y"] + 4), (x + 11, p["y"] + 4), (x + 9, p["y"] + 7)])
                 art.handheld(s, p["x"] + (-22 if side < 0 else 2), p["y"] + 15, TEAL if side < 0 else GOLD)
+    art.gate(s)
+    waiting = app.guests.at_gate()
+    for n, g in reversed(list(enumerate(waiting[:8]))):
+        art.person(s, 262 - n * 26, 359, app.picture(g), (TEAL, ROSE, art.GREEN, GOLD)[n % 4])
+    if app.scene:
+        see_off(app, s)
+    else:
+        art.doorman(s, 356, 330)
     return sitting
+
+
+def see_off(app, s):
+    """The doorman stops someone, who wanders off sad. No name, no picture."""
+    gone = 120 - app.scene
+    art.doorman(s, 300, 318, arm=True)
+    x = 356 + max(0, gone - 35) * 2
+    if x < 560:
+        art.person(s, x, 357, art.picture("pet", True), (110, 110, 130), sad=gone > 20)
+        if gone > 20:
+            art.tear(s, x - 7, 374); art.tear(s, x + 23, 368)
+    art.bubble(s, 214, 282, "YOU SHALL NOT PASS!", 312, ROSE)
+    if 35 < gone and x < 500:
+        art.bubble(s, x + 20, 326, "...AW.", x + 28, (90, 120, 170))
 
 
 def coins(app, s, x, y):
@@ -82,6 +104,19 @@ class CafeScreen(View):
             i, side = seats[n]
             p = app.cafe.pieces[i]
             self.spot((p["x"] + side * 38 - 12, p["y"] - 19, 24, 48), "card", sitting[n]["id"])
+        waiting = app.guests.at_gate()
+        if waiting:
+            here = min(10, len(waiting))
+            for n, g in enumerate(waiting[:8]):
+                self.spot((262 - n * 26, 358, 22, 40), "greet", n)
+            label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
+            rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
+            text(s, 556 - art.width(label) - 6, 384, label, GOLD)
+            if not app.scene:
+                art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
+            self.button(4, 258, 70, "GREET", TEAL, "greet", "all")
+            self.button(4, 288, 70, "LET ALL", WOOD, "letall")
+            center(s, 39, 316, "IN", CREAM)
         coins(app, s, 8, 8)
         for n, (label, name) in enumerate((("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))):
             self.button(4, 28 + n * 30, 70, label, BTN, name)
@@ -96,8 +131,9 @@ class CafeScreen(View):
             center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
             center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM, 2 if len(line) < 10 else 1)
-        if not sitting:
-            center(s, 320, 376, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
+        if not sitting and not waiting:
+            center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
+        self.spot((232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
         if was:                                      # keep the outline on the same thing
             for i, b in enumerate(self.buttons):
                 if b[1:] == was:
@@ -383,12 +419,15 @@ class CardScreen(View):
     def __init__(self, app, guest_id, back):
         super().__init__()
         self.app, self.id, self.back = app, guest_id, back
+        self.fresh = True           # outline the main button when first drawn
 
     def guest(self):
         return self.app.guest(self.id)
 
     def turn(self, step):
-        ids = [g["id"] for g in self.app.everyone()]
+        g = self.guest()
+        people = self.app.guests.at_gate() if g and g.get("waiting") else self.app.everyone()
+        ids = [p["id"] for p in people]
         if self.id in ids:
             self.id = ids[(ids.index(self.id) + step) % len(ids)]
 
@@ -407,7 +446,14 @@ class CardScreen(View):
             app.approve(self.id)
         elif name == "block":
             app.block(self.id)
-            app.screen = self.back
+            app.screen = app.home if g.get("waiting") else self.back    # watch them leave
+        elif name == "welcome":
+            if app.welcome(self.id):
+                waiting = app.guests.at_gate()
+                if waiting:
+                    self.id, self.fresh = waiting[0]["id"], True
+                else:
+                    app.screen = self.back
         elif name == "hire":
             g["staff"] = not g["staff"]
             app.save_guests()
@@ -449,7 +495,8 @@ class CardScreen(View):
         if g.get("demo"):
             text(s, 266, 70, "DEMO GUEST", ROSE)
         elif g["count"] > 1:
-            text(s, 266, 70, f"REGULAR X{g['count']}", ROSE)
+            back = "BACK AGAIN" if g.get("waiting") else "REGULAR"
+            text(s, 266, 70, f"{back} X{g['count']}", ROSE)
         else:
             text(s, 266, 70, "FIRST VISIT", ROSE)
         if visible and g["status"] and not app.me.rule("hide_status"):
@@ -477,17 +524,25 @@ class CardScreen(View):
                         text(s, 188, y, shown(f"{n + 1}. {game}" if numbered else game, 33))
                         y += 14
                     y += 6
-        if len(app.everyone()) > 1:
+        at_gate = bool(g.get("waiting"))
+        if len(app.guests.at_gate() if at_gate else app.everyone()) > 1:
             self.button(188, 300, 60, "PREV", WOOD, "turn", -1)
             self.button(392, 300, 60, "NEXT", WOOD, "turn", 1)
-        if app.cafe.data["staff"] == "guests" and visible:
+        if at_gate and not waiting:
+            self.button(260, 300, 120, "WELCOME IN", GOLD, "welcome", ink=INK)
+        elif app.cafe.data["staff"] == "guests" and visible and not at_gate:
             self.button(270, 300, 100, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
         if waiting:
             self.button(186, 340, 84, "OK IT", GOLD, "approve", ink=INK)
         elif not locked:
             self.button(186, 340, 84, "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
         self.button(278, 340, 84, "BLOCK", ROSE, "block")
-        self.button(370, 340, 84, "CLOSE", WOOD, "close")
+        self.button(370, 340, 84, "LATER" if at_gate else "CLOSE", WOOD, "close")
+        if self.fresh:
+            self.fresh = False
+            for n, (_, name, _) in enumerate(self.buttons):
+                if name in ("welcome", "approve"):
+                    self.focus = n
         self.outline()
 
 

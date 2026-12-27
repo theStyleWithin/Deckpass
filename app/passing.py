@@ -299,6 +299,18 @@ class Helper:
         if self.on_visitor:
             self.on_visitor(len(record))         # only today's people are kept
 
+    def turn_away(self, peer):
+        """Tell the cafe a blocked person came by, once a day, for the doorman."""
+        today = time.strftime("%Y-%m-%d")
+        record = {k: v for k, v in read_json(self.folder / "turned.json", {}).items() if v == today}
+        if peer in record:
+            return
+        record[peer] = today
+        write_json(self.folder / "turned.json", record)
+        inbox = self.folder / "inbox"
+        inbox.mkdir(parents=True, exist_ok=True)
+        (inbox / f"{peer}.{today}.turned").touch()
+
     async def meet(self, device):
         try:
             await self.call(device, "org.bluez.Device1", "Connect")
@@ -308,7 +320,12 @@ class Helper:
             head = json.loads(await self.read(chars[HEADER]))
             peer, size = str(head["id"]), int(head["size"])
             if (not peer.isalnum() or len(peer) != 16 or not 64 < size <= card.MAX_CARD
-                    or peer == self.id or peer in self.blocked() or self.seen_today(peer)):
+                    or peer == self.id):
+                return True
+            if peer in self.blocked():
+                self.turn_away(peer)        # their card is never read
+                return True
+            if self.seen_today(peer):
                 return True
             data = b""
             for i in range((size + card.PIECE - 1) // card.PIECE):

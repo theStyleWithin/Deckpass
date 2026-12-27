@@ -30,8 +30,14 @@ class Guests:
         return self.folder / "pictures" / f"{guest_id}.jpg"
 
     def collect(self, blocked):
-        """Take new cards from the inbox. Returns [(guest, is_new_encounter)]."""
-        met = []
+        """Take new cards from the inbox.
+
+        Returns ([(guest, is_new_encounter)], how many blocked people were turned away).
+        """
+        met, turned = [], 0
+        for path in (self.folder / "inbox").glob("*.turned"):
+            turned += path.name.split(".")[0] in blocked
+            path.unlink(missing_ok=True)
         for path in sorted((self.folder / "inbox").glob("*.card")):
             try:
                 seen = path.stat().st_mtime         # when you passed, not when you looked
@@ -42,11 +48,12 @@ class Guests:
                 data = None
             path.unlink(missing_ok=True)
             if not data or data["id"] in blocked:
+                turned += bool(data)
                 continue
             met.append(self.meet(data, seen))
         if met:
             self.save()
-        return met
+        return met, turned
 
     def meet(self, data, now=None):
         now = now or time.time()
@@ -69,6 +76,7 @@ class Guests:
             path.unlink(missing_ok=True)
         if counted:
             guest["count"] += 1
+            guest["waiting"], guest["since"] = True, now      # to be greeted at the gate
         guest["last_day"], guest["last_seen"] = day, now
         self.all[gid] = guest
         while len(self.all) > LIMIT:
@@ -80,6 +88,11 @@ class Guests:
     def forget(self, gid):
         self.all.pop(gid, None)
         self.picture_path(gid).unlink(missing_ok=True)
+
+    def at_gate(self):
+        """Who is waiting to be greeted, longest first."""
+        return sorted((g for g in self.all.values() if g.get("waiting") is True),
+                      key=lambda g: g.get("since") if isinstance(g.get("since"), (int, float)) else 0)
 
     def ordered(self):
         return sorted(self.all.values(), key=lambda g: -g["last_seen"])

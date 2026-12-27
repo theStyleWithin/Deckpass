@@ -10,6 +10,7 @@ from store import write_json
 
 PICTURE = 96            # pixels; the only copy of your picture that is kept
 NAME_MAX, STATUS_MAX = 16, 24
+CAFE_MAX, CAFE_NAME = 20, "Cafe Deckadia"
 KINDS = ("png", "jpg", "jpeg", "bmp")
 # settings child mode forces on
 STRICT = ("blurred", "hide_status", "hide_names", "lock_sharing", "approve")
@@ -17,7 +18,7 @@ TRIES, WAIT = 5, 30     # wrong PINs before a pause, and its length in seconds
 
 
 def blank():
-    return {"version": 1, "done": False, "name": "", "status": "", "picture": "pet",
+    return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
             "passing": "always", "hours": [15, 19], "blocked": []}
@@ -48,7 +49,11 @@ class Me:
             self.data["hours"] = [15, 19]
         self.data["blocked"] = [b for b in self.data["blocked"] if isinstance(b, dict)
                                 and isinstance(b.get("id"), str) and isinstance(b.get("name"), str)]
+        self.data["cafe"] = "".join(c for c in self.data["cafe"] if c.isprintable())[:CAFE_MAX]
         self.wrong, self.wait_until = 0, 0.0
+
+    def cafe_name(self):
+        return self.data["cafe"].strip() or CAFE_NAME
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)
