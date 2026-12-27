@@ -6,6 +6,50 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 
 **Status: early test version. There is no public download yet.** The game is playable and has had a first try on a Steam Deck, but the newest changes have not been checked there yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
 
+## Parents: read this first
+
+Deckpass lets your child's device swap a small "profile card" with other players' devices nearby, over Bluetooth. Here is how to make it safer. It takes about five minutes.
+
+### Do these 6 things before your child plays
+
+1. **Open the game and select `PARENT`** (left side of the screen).
+2. **Select `SET PIN`** and type 4 numbers. Pick numbers your child can't guess (not a birthday). Don't tell your child.
+3. **Turn `CHILD MODE` to `ON`.**
+4. **Select `SAVE + LOCK`.** If you skip this, nothing is saved.
+5. **Select `SETUP`** and check what your child's own card says:
+   - **Name:** use a nickname. Never their real name.
+   - **Picture:** use one of the built-in pictures. Never a photo of your child.
+   - **Status:** leave it empty, or keep it silly. No age, school or town.
+6. **On the next page, leave games on `HIDDEN`.** Only switch a game to `SHOWN` if you are happy for strangers to see it.
+
+### What child mode does
+
+- Other players' pictures and names stay hidden.
+- Their status messages and game names are not shown.
+- A new visitor waits at the gate until you say OK.
+- Your child's card does not say what device they play on.
+
+### When someone new is waiting
+
+1. Select `GREET`.
+2. Select `OK IT` and type your PIN to let them in, or `BLOCK` to keep them out.
+
+### If you see something you don't like
+
+- **A person:** open their card and select `BLOCK`.
+- **A game:** open a card and select `BLOCK GAME`, then pick the game. It disappears from every card. (You only see this button when cards are not blurred, so not in child mode.)
+- After blocking a game you can save a short report. Nothing is sent. If you want to tell me about it, attach the file in [Issues](https://github.com/theStyleWithin/Deckpass/issues). The file is in `~/.local/share/deckpass/reports/` (open it from desktop mode).
+- **Changed your mind?** Select `PARENT`, then `PEOPLE` or `GAMES`, then `UNBLOCK`, then `SAVE + LOCK`.
+
+### Stop swapping cards
+
+Select `PARENT`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Passing keeps working in the background while other games are played, so turn it off here if you don't want that.
+
+### What this can't do
+
+- The PIN stops young children. An older child who knows desktop mode can delete the game's data and undo your settings.
+- No safety system catches everything. Check in now and then, and talk with your child about not sharing personal things.
+
 ## See it before you download it
 
 Screenshots from the current development build, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
@@ -49,7 +93,7 @@ Screenshots from the current development build, running in demo mode with Steam 
 - **Show off your rig, lightly:** your card can say what you play on (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and your OS. No graphics card, processor or memory details. Each can be hidden, and parents can lock both.
 - **A gate for visitors:** newcomers wait outside until you greet them or let everyone in. A doorman of our own turns blocked people away, and they never learn about it.
 - **Private by default:** every game starts hidden. You choose what people can see.
-- **Safe for families:** strangers start blurred, with blocking and parental controls.
+- **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
 - **Music:** original lofi tracks, or your own music, played from where it already is.
