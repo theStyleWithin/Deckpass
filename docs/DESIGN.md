@@ -96,6 +96,12 @@ A warm, cozy room in **pixel art**, with rain on the window and lofi music, play
 - Staff: you may give visitors jobs, or have the app assign computer-controlled employees. **(proposed: computer staff by default)**
 - The handhelds are our own design, not a copy of a real device. **(proposed)**
 
+### Music
+
+Several lofi tracks play in the cafe, and you can choose between them.
+
+**(proposed)** Shuffle or repeat one track; separate volume for music and rain; new tracks bought with cafe coins, with a few free from the start. All tracks are original or licensed for this use, and come with the app, so no internet is needed.
+
 ### Customization
 
 The cafe is big and built for people who love customizing. Arranging it should be a main part of the app.
