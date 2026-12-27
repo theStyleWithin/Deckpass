@@ -139,7 +139,7 @@ class CafeScreen(View):
             center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
             center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM)
-        if not sitting and not waiting:
+        if not sitting and not waiting and time.monotonic() >= app.message_until:
             center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
         self.spot((232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
         if was:                                      # keep the outline on the same thing
@@ -533,10 +533,11 @@ class CardScreen(View):
         else:
             text(s, 266, 70, "FIRST VISIT", ROSE)
         if visible and g["status"] and not app.me.rule("hide_status"):
-            text(s, 266, 90, shown(f"'{g['status']}'", 25), TEAL)
+            status = g["status"]            # quotes only when they fit inside the card
+            text(s, 266, 90, art.fit(f"'{status}'" if len(status) <= 22 else status, 24), TEAL)
         if visible:
             machine = ", ".join(x for x in (g.get("device"), g.get("os")) if x)
-            text(s, 266, 106, shown(machine, 25), WOOD)
+            text(s, 266, 106, art.fit(machine, 24), WOOD)
         rect(s, 186, 122, 268, 2, GOLD)
         # games a parent has blocked are left out, with nothing to show they were there
         allowed = [[x for x in names if not app.me.game_blocked(x)]
@@ -566,7 +567,7 @@ class CardScreen(View):
                     text(s, 188, y, title, ROSE)
                     y += 15
                     for n, game in enumerate(entries):
-                        text(s, 188, y, shown(f"{n + 1}. {game}" if numbered else game, 33))
+                        text(s, 188, y, art.fit(f"{n + 1}. {game}" if numbered else game, 33))
                         y += 14
                     y += 6
         dishes = app.would_unlock(g) if bring and not waiting else []
@@ -612,7 +613,7 @@ class CardScreen(View):
         text(s, 178, 46, "BLOCK WHICH GAME?")
         rect(s, 176, 66, 288, 2, GOLD)
         for n, game in enumerate(self.shown_games[:7]):
-            self.button(176, 76 + n * 32, 288, shown(game, 35), WHITE, "ban", game, h=26, ink=INK)
+            self.button(176, 76 + n * 32, 288, art.fit(game, 35), WHITE, "ban", game, h=26, ink=INK)
         if self.app.me.data["pin"]:
             center(s, 320, 308, "THE PARENT PIN IS ASKED NEXT.", WOOD)
         center(s, 320, 324, "IT WILL BE HIDDEN ON EVERY CARD.", WOOD)
@@ -620,11 +621,11 @@ class CardScreen(View):
 
     def draw_report(self, s):
         self.box(s, 120, 34, 400, 332)
-        text(s, 138, 50, f"{shown(self.game, 30)} IS BLOCKED.", ROSE)
+        text(s, 138, 50, f"{art.fit(self.game, 30)} IS BLOCKED.", ROSE)
         text(s, 138, 70, "SAVE A REPORT THAT IT GOT THROUGH?")
         rect(s, 136, 90, 368, 130, WHITE, INK)
         for n, line in enumerate(report.lines(self.app.me, self.game)):
-            text(s, 148, 100 + n * 19, shown(line, 43))
+            text(s, 148, 100 + n * 19, art.fit(line, 43))
         for n, line in enumerate(("THIS IS THE WHOLE REPORT. NOTHING ABOUT", "YOU, YOUR CHILD OR THE VISITOR.",
                                   "NOTHING IS SENT. YOU CAN ATTACH THE FILE", "IN ISSUES ON GITHUB.")):
             text(s, 138, 232 + n * 17, line, WOOD)

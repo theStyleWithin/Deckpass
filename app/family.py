@@ -42,7 +42,10 @@ def active_folder(root):
 def set_active(root, pid):
     family = load(root)
     family["active"] = pid
-    write_json(Path(root) / "family.json", family)
+    try:
+        write_json(Path(root) / "family.json", family)
+    except OSError:             # a full disk must not stop anyone playing
+        pass
 
 
 def members(root):
@@ -107,9 +110,12 @@ def add(root):
     n = 2
     while f"p{n}" in family["profiles"] or folder_of(root, f"p{n}").exists():
         n += 1
-    folder_of(root, f"p{n}").mkdir(parents=True)
     family["profiles"].append(f"p{n}")
-    write_json(Path(root) / "family.json", family)
+    try:
+        folder_of(root, f"p{n}").mkdir(parents=True)
+        write_json(Path(root) / "family.json", family)
+    except OSError:
+        return None
     return f"p{n}"
 
 

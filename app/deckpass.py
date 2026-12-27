@@ -173,7 +173,9 @@ class App:
         if not self.chosen or self.me.data["role"] != "child" or not self.me.data["done"]:
             return
         now = time.time()
-        if not self.visit or now - self.visit[1] > 120:     # the device slept: a new visit
+        # a new visit after sleep, a changed clock or midnight, so each day keeps its own time
+        if (not self.visit or not 0 <= now - self.visit[1] <= 120
+                or playtime.date(now) != playtime.date(self.visit[0])):
             self.visit = [now, now]
             force = True
         if force or now - self.visit[1] >= 30:
@@ -228,6 +230,7 @@ class App:
 
     def add_profile(self, role):
         """A new child, parent or other adult, straight into their setup."""
+        before = family.load(self.root)["active"]     # whoever last played, not what is loaded
         pid = family.add(self.root)
         if not pid:
             return
@@ -235,6 +238,7 @@ class App:
             family.new_child(self.root, pid)
         self.enter(pid)
         self.adding = pid
+        family.set_active(self.root, before)        # passing stays on whoever last played
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
         self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon)
@@ -501,7 +505,10 @@ class App:
             return
         if not any(b["id"] == guest_id for b in self.me.data["blocked"]):
             self.me.data["blocked"].append({"id": guest_id, "name": g["name"]})
-            self.me.save()
+            try:
+                self.me.save()
+            except OSError:
+                return self.say("COULD NOT SAVE")
         self.guests.forget(guest_id)
         self.save_guests()
         self.turn_away()
@@ -728,17 +735,19 @@ class App:
 
     def draw(self):
         s = self.canvas
-        if isinstance(self.screens, Screens):
-            self.screens.draw(s, self.my_picture())
-        elif self.screens:
-            self.home.draw(s)
+        if isinstance(self.screens, PlayerScreen):
+            self.screen.draw(s)             # redrawn each frame, or the shade piles up to black
             self.screens.draw(s)
+        elif self.screens:
+            self.screens.draw(s, self.my_picture())
         else:
             self.screen.draw(s)
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             # along the bottom, clear of cards; above the toolbar while arranging
             y = 346 if isinstance(self.screen, ArrangeScreen) and not self.screens else 379
+            if self.screen is self.home and not self.screens and self.guests.at_gate():
+                y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
             center(s, 320, y + 5, self.message, CREAM)
         ww, wh = self.window.get_size()

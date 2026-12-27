@@ -219,7 +219,6 @@ def open_command():
 class Tray:
     def __init__(self, helper, on_quit):
         self.helper, self.on_quit = helper, on_quit
-        self.helper = helper
         self.folder = Path(helper.root)        # pause, status and the switch are device-wide
         self.shown = self.read()
         self.item, self.menu = Item(self), Menu(self)

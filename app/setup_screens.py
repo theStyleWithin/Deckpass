@@ -4,6 +4,7 @@ import pygame
 import art
 import games
 import hardware
+import pads
 from ui import View
 import me as profile
 from art import (BTN, CREAM, DARK, GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L,
@@ -101,6 +102,15 @@ class Screens(View):
         elif keep:
             self.d[field] = value
         self.typing, self.focus = None, 0
+
+    def store(self):
+        """Save the profile. False, with a note, if the disk will not take it."""
+        try:
+            self.me.save()
+        except OSError:
+            self.note = "COULD NOT SAVE"
+            return False
+        return True
 
     def close(self):
         if self.on_done:
@@ -207,8 +217,8 @@ class Screens(View):
                 self.note = "SET A PIN FIRST"
                 self.open_keyboard("pin")
                 return
-            self.me.save()
-            self.close()
+            if self.store():
+                self.close()
         elif name == "go":
             if arg == "games" and self.step == "who" and not d["name"]:
                 self.note = "TYPE A NAME FIRST"
@@ -221,9 +231,11 @@ class Screens(View):
         elif name == "abandon":
             self.cancel()
         elif name == "finish":
-            d["done"] = True
-            self.me.save()
-            self.close()
+            was, d["done"] = d["done"], True
+            if self.store():
+                self.close()
+            else:
+                d["done"] = was
 
     def child_on(self, then):
         """Child mode never runs without a PIN, or anyone could switch it off."""
@@ -288,8 +300,9 @@ class Screens(View):
                     "open": "games" if self.d["role"] == "child" else "child"}.get(self.step)
             if back:
                 self.step, self.focus = back, 0
-            elif self.d["done"]:
-                self.me.save()
+            elif self.d["done"] and not self.d["name"]:
+                self.note = "TYPE A NAME FIRST"
+            elif self.d["done"] and self.store():
                 self.close()
 
     def tap(self, pos):
@@ -365,8 +378,7 @@ class Screens(View):
             center(s, 320, 180, "NO STEAM GAMES FOUND.", WOOD)
         for n, (appid, name) in enumerate(self.games[self.page * PER_PAGE:][:PER_PAGE]):
             y = 112 + n * 32
-            shown = "".join(c if c in art.FONT else "?" for c in name)
-            text(s, 84, y + 7, shown[:38])
+            text(s, 84, y + 7, art.fit(name, 38))
             fav = appid in self.d["favorites"]
             self.button(404, y, 68, "FAV", GOLD if fav else BTN, "favorite", appid, ink=INK if fav else CREAM)
             on = appid in self.d["shared"]
@@ -414,7 +426,7 @@ class Screens(View):
         on = self.d["passing"] != "off"
         text(s, 84, 87, "PASSING")
         self.button(482, 80, 78, "ON" if on else "OFF", TEAL if on else BTN, "passing")
-        for n, line in enumerate(("IT KEEPS PASSING WHILE YOU PLAY.", "A SLEEPING DECK CAN'T PASS.", "",
+        for n, line in enumerate(("IT KEEPS PASSING WHILE YOU PLAY.", "A SLEEPING DEVICE CAN'T PASS.", "",
                                   "STRANGERS START BLURRED.")):
             text(s, 84, 124 + n * 18, line, WOOD)
         before = "games" if self.d["role"] == "child" else "child"
@@ -449,10 +461,10 @@ class Screens(View):
                         h=20, ink=WHITE if picked else INK)
         if d["passing"] == "hours":
             for end, x in ((0, 120), (1, 340)):
-                self.button(x, 270, 24, "-", WOOD, "hour", (end, -1), h=20)
-                center(s, x + 70, 275, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
-                self.button(x + 116, 270, 24, "+", WOOD, "hour", (end, 1), h=20)
-        center(s, 320, 293, "A SLEEPING DECK CAN'T PASS.", WOOD)
+                self.button(x, 269, 24, "-", WOOD, "hour", (end, -1), h=18)
+                center(s, x + 70, 273, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
+                self.button(x + 116, 269, 24, "+", WOOD, "hour", (end, 1), h=18)
+        center(s, 320, 293, "A SLEEPING DEVICE CAN'T PASS.", WOOD)
         self.button(62, 306, 94, f"PEOPLE {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
         self.button(160, 306, 94, f"GAMES {len(d['blocked_games'])}", GOLD, "blocks", "banned", h=22, ink=INK)
         self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
@@ -483,7 +495,7 @@ class Screens(View):
             center(s, 320, 170, "NO GAMES ARE BLOCKED.", WOOD)
         for n, game in enumerate(names[self.page * PER_PAGE:][:PER_PAGE]):
             y = 78 + n * 34
-            text(s, 84, y + 7, "".join(c if c in art.FONT else "?" for c in game)[:44])
+            text(s, 84, y + 7, art.fit(game, 44))
             self.button(450, y, 110, "UNBLOCK", WOOD, "unban", game)
         text(s, 84, 308, "REPORTS ARE SAVED IN THE GAME'S DATA FOLDER.", WOOD)
         if len(names) > PER_PAGE:
@@ -526,4 +538,5 @@ class Screens(View):
         self.button(433, y, 79, "DELETE", ROSE, "delete", h=30)
         self.button(518, y, 74, "DONE", TEAL, "typed", h=30)
         center(s, 320, 340, "TOUCH, D-PAD OR A REAL KEYBOARD")
-        center(s, 320, 354, "STEAM + X: STEAM'S KEYBOARD", WOOD)
+        if pads.on_steam_deck():
+            center(s, 320, 354, "STEAM + X: STEAM'S KEYBOARD", WOOD)

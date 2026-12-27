@@ -55,6 +55,12 @@ def width(text, k=2):
     return len(text) * 4 * k - k
 
 
+def fit(value, limit):
+    """Printable in this font, and shortened with .. rather than cut mid-word unmarked."""
+    value = "".join(c if c in FONT else "?" for c in value)
+    return value if len(value) <= limit else value[:limit - 2].rstrip() + ".."
+
+
 def text(s, x, y, string, color=INK, k=2):
     """k=2 is normal size and k=4 double; smaller than 2 can't be read, so don't use it."""
     for ch in string:

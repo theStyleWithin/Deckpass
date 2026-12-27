@@ -12,10 +12,6 @@ from setup_screens import Screens
 ROWS = 5
 
 
-def shown(name, limit):
-    return "".join(c if c in art.FONT else "?" for c in name)[:limit]
-
-
 def clock(value):
     return f"{int(value) // 60}:{int(value) % 60:02d}" if value else "-:--"
 
@@ -184,8 +180,8 @@ class PlayerScreen(Screens):
     def row(self, y, title, sub, right, name, arg, active=False, bad=False):
         s = self.s
         rect(s, 58, y, 524, 30, (250, 210, 130) if active else WHITE, INK)
-        text(s, 68, y + 3, shown(title, 46), WOOD if bad else INK)
-        text(s, 68, y + 17, shown(sub, 50), ROSE if bad else WOOD)
+        text(s, 68, y + 3, art.fit(title, 46), WOOD if bad else INK)
+        text(s, 68, y + 17, art.fit(sub, 50), ROSE if bad else WOOD)
         text(s, 572 - art.width(right), y + 10, right, ROSE if bad else INK)
         self.spot((58, y, 524, 30), name, arg)
 
@@ -202,8 +198,9 @@ class PlayerScreen(Screens):
         rect(canvas, 62, 40, 512, 2, GOLD)
         (self.draw_lofi if self.tab == "lofi" else self.draw_mine)()
         self.draw_controls()
-        if self.note:
-            center(canvas, 320, 382, self.note, ROSE)
+        # a note takes the hint's line, so the two never sit on top of each other
+        center(canvas, 320, 374, self.note or "X: REMOVE FROM LIBRARY. THE FILE STAYS.",
+               ROSE if self.note else WOOD_L)
         self.outline()
 
     def draw_lofi(self):
@@ -217,10 +214,10 @@ class PlayerScreen(Screens):
         rows = self.rows()
         self.page = min(self.page, self.pages() - 1)
         head = {"songs": "YOUR FILES STAY WHERE THEY ARE.", "lists": "PLAYLISTS",
-                "pick": "CHOOSE SONGS FOR THE PLAYLIST", "browse": str(self.folder)[-50:]}[self.view]
+                "pick": "CHOOSE SONGS FOR THE PLAYLIST", "browse": str(self.folder) if len(str(self.folder)) <= 52 else ".." + str(self.folder)[-50:]}[self.view]
         if self.view == "songs" and self.list_at is not None:
             head = lib.playlists[self.list_at]["name"]
-        text(s, 62, 48, shown(head, 52), TEAL)
+        text(s, 62, 48, art.fit(head, 52), TEAL)
         if not rows:
             empty = {"songs": "NO SONGS YET. USE ADD.", "lists": "NO PLAYLISTS YET.",
                      "pick": "ADD SONGS TO YOUR LIBRARY FIRST.", "browse": "NOTHING TO ADD HERE."}
@@ -282,7 +279,7 @@ class PlayerScreen(Screens):
         else:
             title = Path(player.current).stem
             length = next((x["seconds"] for x in self.library.songs if x["path"] == player.current), 0)
-        text(s, 62, 258, "NOW PLAYING: " + shown(title, 40))
+        text(s, 62, 258, "NOW PLAYING: " + art.fit(title, 40))
         at = min(player.position(), length) if length else 0
         text(s, 62, 275, clock(at) if length else "LOOP")
         rect(s, 110, 277, 414, 6, WHITE, INK)
@@ -303,4 +300,3 @@ class PlayerScreen(Screens):
                 rect(s, x + 72 + i * 17, 323, 13, 16, TEAL if i < d[key] else WHITE, INK)
             self.button(x + 212, 322, 20, "+", WOOD, "volume", (key, 1), h=18)
         self.button(278, 346, 84, "CLOSE", WOOD, "close_player", h=20)
-        center(s, 320, 372, "X: REMOVE FROM LIBRARY. THE FILE STAYS.", WOOD_L)

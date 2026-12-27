@@ -369,6 +369,7 @@ class Helper:
             if folder != self.folder:
                 await self.stop()
                 self.adopt(folder)
+                self.tried.clear()      # a new card: meet people nearby again
         self.reload()
         if not self.wanted():
             await self.stop()

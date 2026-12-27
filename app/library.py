@@ -99,10 +99,14 @@ class Library:
             pass
 
     def save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"songs": self.songs, "playlists": self.playlists}))
-        os.replace(tmp, self.path)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"songs": self.songs, "playlists": self.playlists}))
+            os.replace(tmp, self.path)
+            return True
+        except OSError:
+            return False
 
     def has(self, path):
         return any(s["path"] == str(path) for s in self.songs)

@@ -48,6 +48,9 @@ class PickerScreen(FamilyView):
     def __init__(self, app, trusted=False):
         super().__init__(app)
         self.trusted = trusted          # a parent has just typed their PIN
+        # read once: profiles cannot change while this screen is up
+        self.everyone = [(pid, me, family.locked(app.root, pid)) for pid, me in family.members(app.root)]
+        self.can_add = len(self.everyone) < family.LIMIT and bool(family.parent_pins(app.root))
 
     def act(self, name, arg=None):
         if name == "pick":
@@ -62,9 +65,9 @@ class PickerScreen(FamilyView):
         self.panel(s, 44, 20, 552, 360)
         center(s, 320, 40, "WHO'S PLAYING?")
         rect(s, 62, 60, 516, 2, GOLD)
-        everyone = family.members(app.root)
+        everyone = self.everyone
         rows = (len(everyone) + 2) // 3
-        for n, (pid, me) in enumerate(everyone):
+        for n, (pid, me, locked) in enumerate(everyone):
             in_row = min(3, len(everyone) - (n // 3) * 3)
             x = 320 - in_row * 80 + (n % 3) * 160
             y = (92 if rows == 1 else 68) + (n // 3) * 122
@@ -72,11 +75,11 @@ class PickerScreen(FamilyView):
             role = me.data["role"]
             center(s, x + 80, y + 80, plain(me.data["name"] or "NEW", 16))
             label = "CHILD" if role == "child" else "PARENT" if role == "parent" else "ADULT"
-            if family.locked(app.root, pid):
+            if locked:
                 label += " - PIN"
             center(s, x + 80, y + 96, label, ROSE if role == "child" else TEAL)
-            self.spot((x + 24, y, 112, 116), "pick", pid)
-        if len(everyone) < family.LIMIT and family.parent_pins(app.root):
+            self.spot((x + 8, y, 144, 116), "pick", pid)
+        if self.can_add:
             self.button(250, 326, 140, "ADD PROFILE", WOOD, "add")
         self.button(62, 350, 70, "QUIT", BTN, "quit", h=22)
         self.outline()
@@ -181,9 +184,13 @@ class TimeScreen(FamilyView):
         rect(s, 62, 208, 512, 2, GOLD)
         text(s, 62, 216, "TODAY", ROSE)
         real = [(start, end) for start, end in playtime.today(visits) if end - start >= 60]
+        if not real:
+            text(s, 62, 232, "NOT PLAYED YET.", WOOD)
         for n, (start, end) in enumerate(real[-3:]):
             span = " TO ".join(time.strftime("%H:%M", time.localtime(t)) for t in (start, end))
-            text(s, 62, 232 + n * 14, f"{span}   {int((end - start) // 60)} MIN")
+            minutes = int((end - start) // 60)
+            long = f"{minutes} MIN" if minutes < 60 else f"{minutes // 60} H {minutes % 60:02d} MIN"
+            text(s, 62, 232 + n * 14, f"{span}   {long}")
         waiting = len(Guests(folder).at_gate())
         text(s, 62, 278, f"NEW VISITORS AT THEIR GATE: {waiting}")
         text(s, 62, 306, "KEPT ON THIS DEVICE FOR 30 DAYS.", WOOD)

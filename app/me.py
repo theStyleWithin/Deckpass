@@ -60,6 +60,7 @@ class Me:
         self.data["blocked_games"] = [g for g in self.data["blocked_games"] if isinstance(g, str)][-BLOCKED_GAMES:]
         if self.data["role"] not in ("adult", "parent", "child"):
             self.data["role"] = "adult"
+        self._drop_empty_parent()
         self.data["cafe"] = "".join(c for c in self.data["cafe"] if c.isprintable())[:CAFE_MAX]
         # wrong guesses are kept on disk, so restarting the game does not buy more
         tries = read_json(self.tries, {})
@@ -82,7 +83,13 @@ class Me:
         if not self.game_blocked(name):
             self.data["blocked_games"] = (self.data["blocked_games"] + [name])[-BLOCKED_GAMES:]
 
+    def _drop_empty_parent(self):
+        """A parent is only a parent once there is a PIN to lock things with."""
+        if self.data["role"] == "parent" and not self.data["pin"]:
+            self.data["role"] = "adult"
+
     def save(self):
+        self._drop_empty_parent()
         self.folder.mkdir(parents=True, exist_ok=True)
         write_json(self.path, self.data)
         (self.folder / "card.dirty").touch()

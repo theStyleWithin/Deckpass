@@ -48,18 +48,22 @@ class Player:
     def skip(self, step=1, finished=False):
         if self.current is None:
             return self.lofi((self.data["track"] + step) % len(TRACKS))
-        if finished and self.data["repeat"] == "one":
-            return self.play(self.current)
+        if finished and self.data["repeat"] == "one" and self.play(self.current):
+            return
         rest = [p for p in self.queue if Path(p).is_file()]
-        if not rest:
-            return self.lofi()
-        here = rest.index(self.current) if self.current in rest else -1
-        if self.data["shuffle"]:
-            others = [p for p in rest if p != self.current] or rest
-            return self.play(random.choice(others))
-        if finished and self.data["repeat"] == "off" and here + 1 >= len(rest):
-            return self.lofi()
-        self.play(rest[(here + step) % len(rest)])
+        while rest:
+            here = rest.index(self.current) if self.current in rest else -1
+            if self.data["shuffle"]:
+                choice = random.choice([p for p in rest if p != self.current] or rest)
+            elif finished and self.data["repeat"] == "off" and here + 1 >= len(rest):
+                break
+            else:
+                choice = rest[(here + step) % len(rest)]
+            if self.play(choice):
+                return
+            rest.remove(choice)         # it will not play: move on, don't retry it forever
+            self.queue = [p for p in self.queue if p != choice]
+        self.lofi()
 
     def pause(self):
         self.paused = not self.paused
