@@ -4,7 +4,30 @@ StreetPass, revived for PC gamers on the Steam Deck.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: in early development. There is nothing to download yet.** Passing has not been tested on real hardware.
+**Status: in early development. There is no public download yet.** The cafe is being built; passing is not built yet, and nothing has been tested on a real Steam Deck.
+
+## See it before you download it
+
+Real screenshots from the current development build. The visitors are test guests and the game names are made up.
+
+**The cafe**
+![The cafe](docs/screenshots/cafe.png)
+
+**A visitor's profile card**
+![Profile card](docs/screenshots/card.png)
+
+**Arrange it your way**
+![Arrange mode](docs/screenshots/arrange.png)
+
+**Your own music or cafe lofi**
+![Music player](docs/screenshots/music.png)
+
+**First-time setup**
+![Picture, name and status](docs/screenshots/setup-you.png)
+![Choosing which games to show](docs/screenshots/setup-games.png)
+
+**Parental controls**
+![Parental controls](docs/screenshots/parents.png)
 
 ## What it's going to be
 
@@ -13,7 +36,7 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 - **Private by default:** every game starts hidden. You choose what people can see.
 - **Safe for families:** strangers start blurred, with block, blur and parental controls.
 - **Your cafe:** move furniture on a grid or freely, and earn virtual coins to decorate it. No microtransactions, ever.
-- **Music:** original lofi tracks, or your own MP3s, played from where they already are.
+- **Music:** original lofi tracks, or your own music, played from where it already is.
 - **Controllers:** full Steam Deck and controller support.
 
 No mascot, and no Mii's. Want them? Fork it and make your own.
