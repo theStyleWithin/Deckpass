@@ -127,10 +127,10 @@ class CafeScreen(View):
         self.button(565, 370, 72, "QUIT", BTN, "quit")
         a, _, x, y, _, _ = pads.LABELS[app.pad_kind()]
         for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "ARRANGE"))):
-            center(s, 601, 112 + n * 30, label, GOLD, 2 if len(label) < 9 else 1)
+            center(s, 601, 112 + n * 30, label, GOLD)
             center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
-            center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM, 2 if len(line) < 10 else 1)
+            center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM)
         if not sitting and not waiting:
             center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
         self.spot((232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
@@ -324,8 +324,12 @@ class ArrangeScreen(View):
             self.button(4, 22 + n * 34, 70, name.upper(), GOLD if picked else BTN, "category", n,
                         h=30, ink=INK if picked else CREAM)
         a, _, x, y, l, r = pads.LABELS[app.pad_kind()]
-        for n, line in enumerate((f"{a} PICK", f"{x} STORE", f"{y} PAINT", f"{l}/{r} TABS")):
-            center(s, 39, 300 + n * 14, line, WOOD_L, 2 if len(line) < 10 else 1)
+        lines = []
+        for button, what in ((a, "PICK"), (x, "STORE"), (y, "PAINT"), (f"{l}/{r}", "TABS")):
+            one = f"{button} {what}"
+            lines += [one] if len(one) <= 9 else [button, what]     # long button names get two lines
+        for n, line in enumerate(lines):
+            center(s, 39, 296 + n * 13, line, WOOD_L)
         self.draw_panel(CATEGORIES[self.category])
         rect(s, 80, 368, 480, 32, DARK); rect(s, 80, 368, 480, 2, GOLD)
         bar = [("GRID" if data["grid"] else "FREE", TEAL, "grid"),
@@ -410,7 +414,7 @@ class ArrangeScreen(View):
                 face = pygame.Surface((24, 30), pygame.SRCALPHA)
                 art.barista(face, -227, -23)
                 s.blit(face, (589, y + 5))
-            center(s, 601, y + 38, title, CREAM, 2 if len(title) < 9 else 1)
+            center(s, 601, y + 38, title, CREAM)
             center(s, 601, y + 49, note, color)
             self.spot((566, y, 70, 60), name, arg)
 
@@ -500,7 +504,7 @@ class CardScreen(View):
         else:
             text(s, 266, 70, "FIRST VISIT", ROSE)
         if visible and g["status"] and not app.me.rule("hide_status"):
-            text(s, 266, 90, shown(f"'{g['status']}'", 24), TEAL, 2 if len(g["status"]) < 23 else 1)
+            text(s, 266, 90, shown(f"'{g['status']}'", 25), TEAL)
         rect(s, 186, 122, 268, 2, GOLD)
         has_games = g["last"] or g["fav"] or g["most"]
         if waiting:

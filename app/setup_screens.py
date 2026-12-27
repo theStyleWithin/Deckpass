@@ -382,8 +382,8 @@ class Screens(View):
         center(s, 520, 44, f"{len(self.entry)}/{self.limit()}", WOOD)
         rect(s, 90, 62, 460, 44, WHITE, INK)
         shown = "*" * len(self.entry) if self.typing == "pin" else self.entry
-        k = 3 if art.width(shown, 3) < 430 else 2
-        text(s, 102, 76, shown + "_", k=k)
+        k = 4 if art.width(shown + "_", 4) <= 436 else 2      # double size when it fits
+        text(s, 102, 84 - 5 * k // 2, shown + "_", k=k)
         if self.external:
             center(s, 320, 180, "TYPING FROM YOUR KEYBOARD.", CREAM)
             center(s, 320, 204, "ENTER: DONE   ESC: CANCEL", CREAM)
@@ -397,7 +397,10 @@ class Screens(View):
             left = 320 - (len(row) * 55 - 6) // 2
             for i, ch in enumerate(row):
                 ch = ch.upper() if self.shift and not self.symbols else ch
-                self.button(left + i * 55, 150 + j * 36, 49, ch, WHITE, "char", ch, h=30, ink=INK)
+                # the key you are on turns gold, and every letter is drawn double size
+                here = len(self.buttons) == self.focus and not self.external
+                self.button(left + i * 55, 150 + j * 36, 49, ch, GOLD if here else WHITE, "char", ch,
+                            h=30, ink=INK, k=4)
         y = 300
         if not pin:
             self.button(48, y, 104, "SHIFT", GOLD if self.shift else WOOD, "shift", h=30)

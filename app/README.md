@@ -26,6 +26,8 @@ When someone passes, a system notification says **Deckpass received 1 visitor!**
 - The parent PIN locks setup. A forgotten one means deleting `~/.local/share/deckpass/profile.json`.
 - If something crashes, the reason is written to `~/.local/share/deckpass/error.log`.
 
+The pixel letters are from font8x8_basic by Daniel Hepper, which is in the public domain.
+
 ## For developers
 
 Run from source with `pygame-ce`, `dbus-fast` and `cryptography` installed: `python app/deckpass.py --windowed`

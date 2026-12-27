@@ -32,7 +32,9 @@ from store import data_dir, read_json, single_instance  # noqa: E402
 
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
 SCENE = 120          # frames the doorman takes to see someone off
-REPEAT_WAIT, REPEAT_EVERY = 0.35, 0.11
+REPEAT_WAIT, REPEAT_EVERY = 0.45, 0.13
+STICK_ON, STICK_OFF = 0.6, 0.35      # how far to push, and how far to let go
+SAME_PRESS = 0.15                    # one press reported twice arrives within this many seconds
 DEMO_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET",
               "LOW BATTERY", "SIDE QUEST", "HALF HEART", "SAVE POINT", "COZY CRAB", "LATE TRAIN"]
 DEMO_GAMES = ["STARFALL FARM", "MOSSLIGHT", "HEXRUNNER", "ORBITAL", "PIXEL DRIFT"]
@@ -91,6 +93,7 @@ class App:
         self.tick = 0
         self.running = True
         self.held_way, self.repeat = None, 0.0
+        self.stick_way, self.heard = None, {}
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = pygame.mixer.get_init() is not None
         self.rain = None
@@ -399,6 +402,19 @@ class App:
             pygame.K_g: "back", pygame.K_z: "ls", pygame.K_m: "rs"}
     ARROWS = {pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0), pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1)}
 
+    def first_report(self, what, source):
+        """False if another device just reported this same press.
+
+        A Deck can send one D-pad press twice (as its own controller, as Steam's, or as arrow
+        keys), which would jump two keys. Quick presses on one device always count.
+        """
+        now = time.monotonic()
+        before = self.heard.get(what)
+        if before and before[0] != source and now - before[1] < SAME_PRESS:
+            return False
+        self.heard[what] = (source, now)
+        return True
+
     def handle(self, event):
         if event.type == pygame.QUIT:
             self.running = False
@@ -413,9 +429,13 @@ class App:
             pad = self.pads.get(event.instance_id)
             self.last_used = pad.name if pad else self.last_used
             if event.button in self.DPAD:
-                self.direction(*self.DPAD[event.button])
+                way = self.DPAD[event.button]
+                if self.first_report(way, event.instance_id):
+                    self.direction(*way)
             elif event.button in self.BUTTONS:
-                self.press(self.BUTTONS[event.button])
+                button = self.BUTTONS[event.button]
+                if self.first_report(button, event.instance_id):
+                    self.press(button)
         elif event.type == pygame.TEXTINPUT:
             if self.screens and isinstance(self.screens, Screens) and self.screens.typing:
                 self.last_used = "keyboard"
@@ -423,7 +443,10 @@ class App:
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
             typing = getattr(self.screens, "typing", None)
-            if event.key in self.ARROWS:
+            what = self.ARROWS.get(event.key) or self.KEYS.get(event.key)
+            if what and not self.first_report(what, "keys"):
+                pass
+            elif event.key in self.ARROWS:
                 self.direction(*self.ARROWS[event.key])
             elif typing:
                 # letters arrive as TEXTINPUT; only editing keys are handled here
@@ -440,15 +463,27 @@ class App:
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self.target().release()
 
+    def stick_direction(self, pad):
+        """The way a stick is pushed. It has to come well back before it counts as let go,
+        and near a diagonal it stays with the way it was already going."""
+        ax = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX) / 32767
+        ay = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTY) / 32767
+        if max(abs(ax), abs(ay)) < (STICK_OFF if self.stick_way else STICK_ON):
+            return None
+        sideways = abs(ax) > abs(ay)
+        if self.stick_way and abs(abs(ax) - abs(ay)) < 0.2:
+            sideways = self.stick_way[0] != 0
+        return (1 if ax > 0 else -1, 0) if sideways else (0, 1 if ay > 0 else -1)
+
     def held_direction(self):
         """The direction being held on a stick, D-pad or arrow keys, and whether it is a stick."""
         for pad in self.pads.values():
-            ax = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX) / 32767
-            ay = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTY) / 32767
-            if max(abs(ax), abs(ay)) > 0.5:       # dead zone
-                self.last_used = pad.name
-                way = (1 if ax > 0 else -1, 0) if abs(ax) > abs(ay) else (0, 1 if ay > 0 else -1)
+            way = self.stick_direction(pad)
+            if way:
+                self.stick_way, self.last_used = way, pad.name
                 return way, True
+        self.stick_way = None
+        for pad in self.pads.values():
             for button, way in self.DPAD.items():
                 if pad.get_button(button):
                     return way, False
@@ -465,7 +500,7 @@ class App:
             if way and stick:                     # D-pad and keys already sent a press
                 self.direction(*way)
         elif way:
-            self.repeat -= dt
+            self.repeat -= min(dt, 0.05)          # a slow frame must not bring a repeat early
             if self.repeat <= 0:
                 self.repeat = REPEAT_EVERY
                 self.direction(*way)
