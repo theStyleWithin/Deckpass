@@ -62,6 +62,19 @@ This keyboard is approved. The app needs lowercase letters too, switched with Sh
 
 ![Keyboard mockup](keyboard-mockup.png) The app must not say passing works while you play until that is proven on a real Deck. **(proposed)**
 
+## Controls
+
+Deckpass has full Steam Deck and controller support. It detects the type of controller and adjusts itself to that controller's input and use. **(untested)**
+
+How **(proposed)**:
+
+- Recognize Steam Deck, Xbox, PlayStation and Nintendo controllers, with a generic fallback
+- Show that controller's own button names and pictures on every screen, and use its usual confirm and back buttons
+- Switch as soon as another controller, touch, mouse or keyboard is used, including controllers plugged in while the app is open
+- Use the Deck's touchscreen and trackpads; stick dead zones and pointer speed suit each controller
+- A setting to pick the controller type by hand, and to remap buttons. Steam Input can present a controller as a different type, so automatic detection will not always be right
+- Every screen can be used with a controller alone, and with touch alone
+
 ## Privacy
 
 - **Every game is private by default**, including newly installed ones. You choose what to share.
