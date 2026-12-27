@@ -16,7 +16,8 @@ PER_PAGE = 6
 class Screens:
     """One focusable screen at a time: D-pad moves, confirm presses, touch taps."""
 
-    def __init__(self, me, pictures=None, game_list=None, on_done=None):
+    def __init__(self, me, pictures=None, game_list=None, on_done=None,
+                 start="who", unlock=None):
         self.me, self.on_done = me, on_done
         self.d = me.data
         self.pictures = profile.find_pictures() if pictures is None else pictures
@@ -27,9 +28,20 @@ class Screens:
         self.entry, self.shift, self.symbols = "", True, False
         self.external = False       # text is coming from another keyboard
         self.picture_at, self.page = -1, 0
-        self.step = "pin" if (self.d["done"] and self.d["pin"]) else "who"
-        if self.step == "pin":
+        self.target, self.after = start, unlock
+        self.unlocked = not self.d["pin"]
+        locked = self.d["pin"] and (unlock or start == "parents" or
+                                    (self.d["done"] and me.rule("lock_sharing")))
+        self.step = "pin" if locked else start
+        if locked:
             self.open_keyboard("pin")
+
+    def with_pin(self, then):
+        """Run something that only a parent may do."""
+        if self.unlocked:
+            return then()
+        self.after = then
+        self.open_keyboard("pin")
 
     # ---- keyboard ---------------------------------------------------------
     def open_keyboard(self, field):
@@ -51,21 +63,27 @@ class Screens:
         field, value = self.typing, self.entry.strip()
         if field == "pin":
             if not keep:
-                self.typing = None
+                self.typing, self.after = None, None
                 if self.step == "pin":
                     self.close()
                 return
             if len(value) != 4:
                 self.note = "A PIN IS 4 DIGITS"
                 return
-            if self.step == "pin":
-                if not self.me.check_pin(value):
-                    self.entry, self.note = "", "WRONG PIN"
+            if self.step == "pin" or self.after:
+                if not self.me.try_pin(value):
+                    wait = self.me.waiting()
+                    self.entry, self.note = "", f"WAIT {wait} SECONDS" if wait else "WRONG PIN"
                     return
-                self.step = "who"
-            else:
-                self.me.set_pin(value)
-                self.note = "PIN SET"
+                self.unlocked, self.typing, self.focus = True, None, 0
+                after, self.after = self.after, None
+                if self.step == "pin":
+                    self.step = self.target
+                if after:
+                    after()
+                return
+            self.me.set_pin(value)
+            self.unlocked, self.note = True, "PIN SET"
         elif keep:
             self.d[field] = value
         self.typing, self.focus = None, 0
@@ -91,7 +109,10 @@ class Screens:
         elif name == "cancel":
             self.finish_typing(keep=False)
         elif name == "field":
-            self.open_keyboard(arg)
+            if arg == "pin":
+                self.with_pin(lambda: self.open_keyboard("pin"))
+            else:
+                self.open_keyboard(arg)
         elif name == "picture":
             self.next_picture()
         elif name == "share":
@@ -107,9 +128,33 @@ class Screens:
             pages = max(1, (len(self.games) + PER_PAGE - 1) // PER_PAGE)
             self.page = (self.page + arg) % pages
         elif name == "child":
-            d["child"] = not d["child"]
+            self.with_pin(self.toggle_child)
         elif name == "passing":
-            d["passing"] = not d["passing"]
+            self.with_pin(lambda: d.update(passing="off" if d["passing"] != "off" else "always"))
+        elif name == "rule":
+            if d["child"]:
+                self.note = "TURN OFF CHILD MODE FIRST"
+            else:
+                d[arg] = not d[arg]
+        elif name == "mode":
+            d["passing"] = arg
+        elif name == "hour":
+            end, step = arg
+            d["hours"][end] = (d["hours"][end] + step) % 24
+        elif name == "blocks":
+            self.step, self.focus, self.page = arg, 0, 0
+        elif name == "unblock" and arg in d["blocked"]:
+            d["blocked"].remove(arg)
+            self.page = 0
+        elif name == "more":
+            self.page = (self.page + 1) % max(1, (len(d["blocked"]) + PER_PAGE - 1) // PER_PAGE)
+        elif name == "save":
+            if not d["pin"]:
+                self.note = "SET A PIN FIRST"
+                self.open_keyboard("pin")
+                return
+            self.me.save()
+            self.close()
         elif name == "go":
             if arg == "games" and self.step == "who" and not d["name"]:
                 self.note = "TYPE A NAME FIRST"
@@ -121,6 +166,12 @@ class Screens:
             d["done"] = True
             self.me.save()
             self.close()
+
+    def toggle_child(self):
+        d = self.d
+        d["child"] = not d["child"]
+        if d["child"]:
+            d.update({name: True for name in profile.STRICT})
 
     def next_picture(self):
         choices = BUILT_IN + self.pictures
@@ -164,6 +215,10 @@ class Screens:
              }.get(button, lambda: None)()
         elif self.step == "games" and button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
+        elif button == "b" and self.step == "blocks":
+            self.act("blocks", "parents")
+        elif button == "b" and self.step == "parents":
+            self.close()                    # leave without saving
         elif button == "b":
             back = {"games": "who", "child": "games", "open": "child"}.get(self.step)
             if back:
@@ -200,6 +255,8 @@ class Screens:
         canvas.fill(DARK)
         if self.typing:
             self.draw_keyboard()
+        elif self.step == "parents":
+            self.draw_parents()
         else:
             self.panel(64, 24, 512, 352)
             getattr(self, "draw_" + self.step)(my_picture)
@@ -269,7 +326,7 @@ class Screens:
     def draw_open(self, _):
         s = self.s
         self.title(4, "OPEN THE CAFE")
-        on = self.d["passing"]
+        on = self.d["passing"] != "off"
         text(s, 84, 87, "PASSING")
         self.button(482, 80, 78, "ON" if on else "OFF", TEAL if on else BTN, "passing")
         for n, line in enumerate(("PASSING IS NOT BUILT YET. YOUR CHOICE", "IS SAVED FOR WHEN IT IS.", "",
@@ -277,6 +334,58 @@ class Screens:
             text(s, 84, 124 + n * 18, line, WOOD)
         self.button(84, 334, 82, "BACK", WOOD, "go", "child")
         self.button(416, 334, 144, "OPEN CAFE", TEAL, "finish")
+
+    def draw_parents(self):
+        s, d = self.s, self.d
+        self.panel(44, 8, 552, 372)
+        text(s, 62, 22, "PARENTAL CONTROLS")
+        rect(s, 62, 42, 512, 2, GOLD)
+        rows = [("child", "CHILD MODE", "TURNS ON THE STRICTEST SETTINGS"),
+                ("blurred", "KEEP STRANGERS BLURRED", "NO REVEAL BUTTON"),
+                ("hide_status", "HIDE STATUS MESSAGES", "OTHERS' STATUS IS NOT SHOWN"),
+                ("hide_names", "HIDE NAMES", "SHOW VISITOR NUMBERS INSTEAD"),
+                ("lock_sharing", "LOCK GAME SHARING", "SETUP ASKS FOR THE PIN"),
+                ("approve", "APPROVE NEW PEOPLE", "A PARENT OKAYS EACH CARD FIRST")]
+        for n, (key, label, sub) in enumerate(rows):
+            y = 50 + n * 32
+            if key == "child":
+                rect(s, 58, y - 2, 520, 30, (250, 210, 130), INK)
+            text(s, 68, y + 1, label)
+            text(s, 68, y + 15, sub, WOOD)
+            on = d["child"] if key == "child" else self.me.rule(key)
+            self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN,
+                        "child" if key == "child" else "rule", key, h=22)
+        text(s, 68, 244, "PASSING")
+        for x, label, mode in ((200, "ALWAYS", "always"), (278, "SET HOURS", "hours"), (380, "OFF", "off")):
+            picked = d["passing"] == mode
+            self.button(x, 240, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
+                        h=20, ink=WHITE if picked else INK)
+        if d["passing"] == "hours":
+            for end, x in ((0, 120), (1, 340)):
+                self.button(x, 266, 24, "-", WOOD, "hour", (end, -1), h=20)
+                center(s, x + 70, 271, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
+                self.button(x + 116, 266, 24, "+", WOOD, "hour", (end, 1), h=20)
+        center(s, 320, 292, "PASSING IS NOT BUILT YET.", WOOD)
+        self.button(62, 306, 190, f"BLOCK LIST: {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
+        self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
+        self.button(422, 306, 152, "SAVE + LOCK", TEAL, "save", h=22)
+        center(s, 320, 336, "A PIN STOPS YOUNG CHILDREN. SOMEONE WHO KNOWS", WOOD)
+        center(s, 320, 349, "DESKTOP MODE CAN STILL DELETE THE APP'S DATA.", WOOD)
+        center(s, 320, 364, "BACK: LEAVE WITHOUT SAVING")
+
+    def draw_blocks(self, _):
+        s, names = self.s, self.d["blocked"]
+        text(s, 84, 42, "BLOCK LIST")
+        rect(s, 80, 62, 480, 2, GOLD)
+        if not names:
+            center(s, 320, 170, "NOBODY IS BLOCKED.", WOOD)
+        for n, name in enumerate(names[self.page * PER_PAGE:][:PER_PAGE]):
+            y = 78 + n * 34
+            text(s, 84, y + 7, name)
+            self.button(450, y, 110, "UNBLOCK", WOOD, "unblock", name)
+        if len(names) > PER_PAGE:
+            self.button(268, 334, 104, "MORE", WOOD, "more")
+        self.button(84, 334, 82, "BACK", WOOD, "blocks", "parents")
 
     def draw_keyboard(self):
         s = self.s

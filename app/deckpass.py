@@ -93,9 +93,9 @@ class App:
         if not self.me.data["done"]:
             self.open_setup()
 
-    def open_setup(self):
+    def open_setup(self, start="who"):
         self.set_mode("cafe")
-        self.screens = Screens(self.me, on_done=self.close_setup)
+        self.screens = Screens(self.me, on_done=self.close_setup, start=start)
         pygame.key.start_text_input()
 
     def close_setup(self):
@@ -148,8 +148,17 @@ class App:
     def add_test_visitor(self):
         if len(self.visitors) >= len(self.cafe.seats()):
             return self.say("EVERY SEAT IS TAKEN")
-        self.visitors.append(test_visitor(self.next_test))
-        self.next_test += 1
+        free = [n for n in range(self.next_test, self.next_test + len(TEST_NAMES))
+                if TEST_NAMES[n % len(TEST_NAMES)] not in self.me.data["blocked"]]
+        if not free:
+            return self.say("ALL TEST GUESTS ARE BLOCKED")
+        visitor = test_visitor(free[0])
+        visitor["number"], visitor["approved"] = free[0] + 1, False
+        self.visitors.append(visitor)
+        self.next_test = free[0] + 1
+
+    def waiting_for_parent(self):
+        return self.me.rule("approve") and not self.visitors[self.pick % len(self.visitors)]["approved"]
 
     def set_mode(self, mode):
         self.drop(cancel=True)
@@ -198,6 +207,15 @@ class App:
             self.running = False
         elif name == "me":
             self.open_setup()
+        elif name == "parents":
+            self.open_setup("parents")
+        elif name == "approve":
+            visitor = self.visitors[self.pick]
+            if not self.me.data["pin"]:
+                visitor["approved"] = True
+                return
+            self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.close_setup,
+                                   unlock=lambda: (visitor.update(approved=True), self.close_setup()))
         elif name == "arrange":
             self.set_mode("arrange")
             self.sel = min(self.sel, max(0, len(cafe.pieces) - 1))
@@ -211,11 +229,15 @@ class App:
             if self.visitors:
                 self.pick = arg if arg is not None else self.pick % len(self.visitors)
                 self.set_mode("card")
-        elif name == "reveal" and not self.me.data["child"]:
+        elif name == "reveal" and not self.me.rule("blurred") and not self.waiting_for_parent():
             v = self.visitors[self.pick]
             v["revealed"] = not v["revealed"]
         elif name == "block":
-            self.visitors.pop(self.pick)
+            gone = self.visitors.pop(self.pick)["name"]
+            if gone not in self.me.data["blocked"]:
+                self.me.data["blocked"].append(gone)
+                self.me.save()
+            self.visitors = [v for v in self.visitors if v["name"] != gone]
             self.set_mode("cafe")
         elif name == "item":
             self.item = arg
@@ -302,7 +324,7 @@ class App:
                 self.action({"start": "cafe", "back": "grid", "ls": "undo", "rs": "mirror"}[button])
         elif self.mode == "card":
             if button == "a":
-                self.action("reveal")
+                self.action("approve" if self.waiting_for_parent() else "reveal")
             elif button == "x":
                 self.action("block")
             elif button in ("b", "start"):
@@ -478,6 +500,7 @@ class App:
         self.button(4, 330, 72, 24, "+ GUEST", BTN, "test")
         self.button(564, 370, 72, 24, "QUIT", BTN, "quit")
         self.button(4, 30, 72, 24, "SETUP", BTN, "me")
+        self.button(4, 60, 72, 24, "PARENT", BTN, "parents")
         for n, line in enumerate(("TEST", "GUESTS", "ONLY")):
             center(s, 40, 358 + n * 12, line, WOOD_L)
         for n, (label, what) in enumerate(((a, "CARD"), (y, "MUSIC"), (x, "GUEST"))):
@@ -537,19 +560,23 @@ class App:
         shade.fill((20, 12, 20, 175))
         s.blit(shade, (0, 0))
         v = self.visitors[self.pick % len(self.visitors)]
-        child = self.me.data["child"]
-        if child:
+        locked, waiting = self.me.rule("blurred"), self.waiting_for_parent()
+        if locked or waiting:
             v["revealed"] = False
         rect(s, 170, 30, 300, 340, CREAM, INK)
         pygame.draw.rect(s, GOLD, (173, 33, 294, 334), 1)
         rect(s, 187, 49, 70, 70, WOOD_L, INK)
         s.blit(pygame.transform.scale(art.picture(v["pic"], not v["revealed"]), (64, 64)), (190, 52))
-        text(s, 266, 56, v["name"] if v["revealed"] else "HIDDEN")
+        name = f"VISITOR {v['number']}" if self.me.rule("hide_names") else v["name"] if v["revealed"] else "HIDDEN"
+        text(s, 266, 56, name)
         text(s, 266, 76, "TEST GUEST", ROSE)
-        if v["revealed"]:
+        if v["revealed"] and not self.me.rule("hide_status"):
             text(s, 266, 96, f"'{v['status']}'", TEAL)
         rect(s, 186, 128, 268, 2, GOLD)
-        if v["games"] and v["revealed"]:
+        if waiting:
+            center(s, 320, 210, "A PARENT NEEDS TO OKAY", WOOD)
+            center(s, 320, 228, "THIS CARD FIRST.", WOOD)
+        elif v["games"] and v["revealed"]:
             text(s, 188, 140, "LAST PLAYED", ROSE)
             text(s, 188, 156, v["games"][0])
             text(s, 188, 180, "FAVORITES", ROSE)
@@ -558,12 +585,14 @@ class App:
             for n, game in enumerate(v["games"]):
                 text(s, 188, 236 + n * 16, f"{n + 1}. {game}")
         elif v["games"]:
-            center(s, 320, 210, "CHILD MODE IS ON" if child else "REVEAL TO SEE MORE", WOOD)
+            center(s, 320, 210, "BLUR IS LOCKED ON" if locked else "REVEAL TO SEE MORE", WOOD)
         else:
             center(s, 320, 200, "PLAYING SOMETHING.")
             center(s, 320, 224, "IT'S NONE OF YOUR", ROSE)
             center(s, 320, 240, "BUSINESS, MOVE ALONG.", ROSE)
-        if not child:
+        if waiting:
+            self.button(186, 330, 84, 24, "OK IT", GOLD, "approve", ink=INK)
+        elif not locked:
             self.button(186, 330, 84, 24, "BLUR" if v["revealed"] else "REVEAL", TEAL, "reveal")
         self.button(278, 330, 84, 24, "BLOCK", ROSE, "block")
         self.button(370, 330, 84, 24, "CLOSE", WOOD, "cafe")

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import secrets
+import time
 from pathlib import Path
 
 import pygame
@@ -10,11 +11,16 @@ import pygame
 PICTURE = 96            # pixels; the only copy of your picture that is kept
 NAME_MAX, STATUS_MAX = 16, 24
 KINDS = ("png", "jpg", "jpeg", "bmp")
+# settings child mode forces on
+STRICT = ("blurred", "hide_status", "hide_names", "lock_sharing", "approve")
+TRIES, WAIT = 5, 30     # wrong PINs before a pause, and its length in seconds
 
 
 def blank():
     return {"version": 1, "done": False, "name": "", "status": "", "picture": "pet",
-            "shared": [], "favorites": [], "child": False, "pin": None, "passing": True}
+            "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
+            "hide_names": False, "lock_sharing": True, "approve": False,
+            "passing": "always", "hours": [15, 19], "blocked": []}
 
 
 class Me:
@@ -28,12 +34,41 @@ class Me:
                 self.data.update(saved)
         except (OSError, ValueError, AttributeError, TypeError):
             pass
+        if isinstance(self.data["passing"], bool):       # older saves
+            self.data["passing"] = "always" if self.data["passing"] else "off"
+        self.wrong, self.wait_until = 0, 0.0
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data))
         os.replace(tmp, self.path)
+
+    def rule(self, name):
+        """Is this safety setting in force?"""
+        return self.data["child"] or self.data[name]
+
+    def passing_allowed(self, hour):
+        """For the passing helper, once there is one."""
+        mode, (start, end) = self.data["passing"], self.data["hours"]
+        if mode != "hours":
+            return mode == "always"
+        return start <= hour < end if start < end else hour >= start or hour < end
+
+    def waiting(self):
+        return max(0, int(self.wait_until - time.monotonic() + 0.999))
+
+    def try_pin(self, pin):
+        """check_pin with a pause after several wrong guesses."""
+        if self.waiting():
+            return False
+        if self.check_pin(pin):
+            self.wrong = 0
+            return True
+        self.wrong += 1
+        if self.wrong >= TRIES:
+            self.wrong, self.wait_until = 0, time.monotonic() + WAIT
+        return False
 
     def set_pin(self, pin):
         salt = secrets.token_hex(8)
