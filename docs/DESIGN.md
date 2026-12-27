@@ -66,6 +66,9 @@ This keyboard is approved. The app needs lowercase letters too, switched with Sh
 
 Deckpass has full Steam Deck and controller support. It detects the type of controller and adjusts itself to that controller's input and use. **(untested)**
 
+- On a Steam Deck, it detects the Deck's own controls as a Steam Deck controller
+- The exception: in Desktop Mode with another controller plugged in, it uses that controller
+
 How **(proposed)**:
 
 - Recognize Steam Deck, Xbox, PlayStation and Nintendo controllers, with a generic fallback
