@@ -35,6 +35,12 @@ Regulars are real people you have passed more than once. The app counts the enco
 
 You can blur a person's picture and name without blocking them. You can also block them.
 
+This card look is approved, to be refined later. It shows two states: games shared, and a new stranger sharing nothing.
+
+![Profile card mockup](profile-card-mockup.png)
+
+Game icons sent by a stranger stay blurred until you reveal them. **(proposed)**
+
 ## Privacy
 
 - **Every game is private by default**, including newly installed ones. You choose what to share.
