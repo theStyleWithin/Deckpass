@@ -60,7 +60,7 @@ A PIN cannot be tamper-proof: someone comfortable with desktop mode could delete
 
 ## Cafe Deckadia
 
-A warm, cozy room with rain on the window and lofi music, played a little like a sim.
+A warm, cozy room in **pixel art**, with rain on the window and lofi music, played a little like a sim.
 
 - People you have passed sit at tables, shown with their pictures and a small handheld. Click the handheld to open their card.
 - The cafe fills up as you pass people.
@@ -88,11 +88,10 @@ There is no server, so the app cannot promise that every card comes from a real 
 
 ## Open questions
 
-1. Art style: cozy pixel art or soft lofi illustration?
-2. Upkeep: optional touch-ups, or running costs that wear the cafe down if unpaid?
-3. Who is it for: friends, or anyone to download?
-4. Do puzzles, hats or other games from the first idea list still belong?
-5. Is "the three games you have played most lately" the right meaning for the card?
+1. Upkeep: optional touch-ups, or running costs that wear the cafe down if unpaid?
+2. Who is it for: friends, or anyone to download?
+3. Do puzzles, hats or other games from the first idea list still belong?
+4. Is "the three games you have played most lately" the right meaning for the card?
 
 ## To check first on a real Deck
 
