@@ -46,7 +46,7 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 
 **Child settings:** `FAMILY`, then `SETTINGS`. **Removing a child:** `FAMILY`, `PLAY TIME`, then `REMOVE PROFILE` twice. This deletes their cafe too. Adult and parent profiles can't be removed in the game yet.
 
-**Block lists belong to one profile.** Blocking a person or game in your own cafe does not block it in your child's. In your child's cafe, open the card and select `BLOCK` there.
+**Your blocks protect your child too.** Any person or game a parent blocks is blocked in every child's cafe. Unblock it in your own profile and it is unblocked for them. Anything blocked inside a child's cafe stays in that cafe.
 
 **Which card gets swapped:** the profile opened last. After your child plays, open your own profile to pass as yourself again.
 
@@ -181,8 +181,32 @@ There's no download yet. To try it now, build it from the [`claude/cafe-app` bra
 ## Good to know
 
 - **Trying it alone:** start it with `--demo` to get pretend visitors. The demo keeps its own save, so your real cafe isn't touched.
-- **Background service:** passing is on by default, so finishing setup adds a small service under your user. Before deleting the app, turn passing off under **Parent** (in the profile that played last).
+- **Background service:** passing is on by default, so finishing setup adds a small service under your user. See [Removing Deckpass](#removing-deckpass).
 - **Not there yet:** cafe upkeep costs, and non-Steam games in setup.
+
+## Removing Deckpass
+
+This removes the game and all its data, for every profile. It can't be undone. In desktop mode, choose **Quit** on the tray icon and close the game, then:
+
+1. Stop and remove the background service:
+
+```bash
+systemctl --user disable --now deckpass-passing.service
+```
+
+```bash
+rm ~/.config/systemd/user/deckpass-passing.service
+```
+
+2. Delete the data folder (cafes, visitors, profiles and settings):
+
+```bash
+rm -r ~/.local/share/deckpass
+```
+
+3. Delete the AppImage, and its shortcut if you added it to Steam.
+
+Your own music and pictures are not touched.
 
 ## Design
 
