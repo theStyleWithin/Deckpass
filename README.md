@@ -10,17 +10,25 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 
 Deckpass lets your child's device swap a small "profile card" with other players' devices nearby, over Bluetooth. Here is how to make it safer. It takes about five minutes.
 
-### Do these 6 things before your child plays
+### Set it up before your child plays
 
-1. **Open the game and select `PARENT`** (left side of the screen).
-2. **Select `SET PIN`** and type 4 numbers. Pick numbers your child can't guess (not a birthday). Don't tell your child.
-3. **Turn `CHILD MODE` to `ON`.**
-4. **Select `SAVE + LOCK`.** If you skip this, nothing is saved.
-5. **Select `SETUP`** and check what your child's own card says:
-   - **Name:** use a nickname. Never their real name.
-   - **Picture:** use one of the built-in pictures. Never a photo of your child.
-   - **Status:** leave it empty, or keep it silly. No age, school or town.
-6. **On the next page, leave games on `HIDDEN`.** Only switch a game to `SHOWN` if you are happy for strangers to see it.
+**First time opening the game?**
+
+1. Type a **nickname**. Never your child's real name.
+2. Use a **built-in picture**. Never a photo of your child. Leave the status empty.
+3. On the games page, **leave games on `HIDDEN`**.
+4. When it asks **who will play**, pick **`A CHILD WILL PLAY`**.
+5. Type 4 numbers for your **PIN**. Not a birthday. Don't tell your child.
+6. Select `OPEN CAFE`. Done. Child mode is on.
+
+**Already set up?**
+
+1. Select **`PARENT`** (left side of the screen).
+2. Turn **`CHILD MODE`** to **`ON`**. It asks for a PIN.
+3. Select **`SAVE + LOCK`**. If you skip this, nothing is saved.
+4. Select **`SETUP`** and check the nickname, picture, status and games, as above.
+
+**Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked.
 
 ### What child mode does
 
@@ -44,6 +52,10 @@ Deckpass lets your child's device swap a small "profile card" with other players
 ### Stop swapping cards
 
 Select `PARENT`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Passing keeps working in the background while other games are played, so turn it off here if you don't want that.
+
+### Forgot your PIN?
+
+In desktop mode, delete the file `~/.local/share/deckpass/profile.json` and set the game up again. Your cafe and visitors stay. Your name, settings and block lists are reset.
 
 ### What this can't do
 
