@@ -403,8 +403,7 @@ class Screens(View):
             pygame.draw.lines(s, TEAL, False, [(160, 112), (166, 119), (177, 104)], 4)
         for n, line in enumerate(("FOSTER CARERS, GODPARENTS AND", "OTHER GUARDIANS COUNT TOO.",
                                   "IT LETS YOU MAKE PROFILES FOR CHILDREN.", "THIS IS NEVER PUT ON YOUR CARD.",
-                                  "", "PLAY TIME STAYS ON THIS DEVICE. THE", "DEVELOPER CAN'T SEE HOW ANYONE PLAYS.",
-                                  "THAT'S NONE OF MY BUSINESS.")):
+                                  "", "PLAY TIME IS KEPT ON THIS DEVICE", "FOR 30 DAYS.")):
             center(s, 320, 146 + n * 18, line, WOOD)
         self.button(84, 334, 82, "BACK", WOOD, "go", "child")
         self.button(430, 334, 130, "PICK A PIN" if on and not self.d["pin"] else "NEXT", TEAL, "ticked")
