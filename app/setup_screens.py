@@ -25,7 +25,7 @@ class Screens(View):
         self.pictures = profile.find_pictures() if pictures is None else pictures
         self.games = games.installed() if game_list is None else game_list
         self.buttons, self.focus = [], 0
-        self.machine = hardware.line(hardware.device(), hardware.system())
+        self.machine = {"device": ("DEVICE", hardware.device()), "os": ("OS", hardware.system())}
         self.note = ""
         self.typing = None          # field being typed: name, status or pin
         self.entry, self.shift, self.symbols = "", True, False
@@ -118,7 +118,10 @@ class Screens(View):
             else:
                 self.open_keyboard(arg)
         elif name == "device":
-            d["device"] = not d["device"] and not d["child"]
+            if d["child"] or d["hide_machine"]:
+                self.note = "PARENTAL CONTROLS HIDE THIS"
+            else:
+                d[arg] = not d[arg]
         elif name == "picture":
             self.next_picture()
         elif name == "share":
@@ -178,7 +181,6 @@ class Screens(View):
         d["child"] = not d["child"]
         if d["child"]:
             d.update({name: True for name in profile.STRICT})
-            d["device"] = False
 
     def next_picture(self):
         choices = BUILT_IN + self.pictures
@@ -279,10 +281,11 @@ class Screens(View):
         for n, line in enumerate(("ONLY A SMALL COPY OF YOUR PICTURE", "IS KEPT, WITHOUT LOCATION DATA.",
                                   "PICTURES COME FROM YOUR PICTURES", "AND DOWNLOADS FOLDERS.")):
             text(s, 84, 246 + n * 16, line, WOOD)
-        on = self.d["device"] and not self.d["child"]
-        hidden = "HIDDEN IN CHILD MODE" if self.d["child"] else "DEVICE IS HIDDEN"
-        label = f"SHOWING {self.machine}" if on else hidden
-        self.button(84, 334, 384, label[:46], TEAL if on else BTN, "device")
+        locked = self.d["child"] or self.d["hide_machine"]
+        for x, w, part in ((84, 176, "device"), (268, 200, "os")):
+            title, value = self.machine[part]
+            on = self.d[part] and not locked
+            self.button(x, 334, w, f"{title}: {value if on else 'HIDDEN'}", TEAL if on else BTN, "device", part)
         self.button(478, 334, 82, "NEXT", TEAL, "go", "games")
 
     def draw_games(self, _):
@@ -342,27 +345,28 @@ class Screens(View):
                 ("hide_status", "HIDE STATUS MESSAGES", "OTHERS' STATUS IS NOT SHOWN"),
                 ("hide_names", "HIDE NAMES", "SHOW VISITOR NUMBERS INSTEAD"),
                 ("lock_sharing", "LOCK GAME SHARING", "SETUP ASKS FOR THE PIN"),
-                ("approve", "APPROVE NEW PEOPLE", "A PARENT OKAYS EACH CARD FIRST")]
+                ("approve", "APPROVE NEW PEOPLE", "A PARENT OKAYS EACH CARD FIRST"),
+                ("hide_machine", "HIDE MY DEVICE AND OS", "YOUR CARD SAYS NEITHER")]
         for n, (key, label, sub) in enumerate(rows):
-            y = 50 + n * 32
+            y = 50 + n * 28
             if key == "child":
-                rect(s, 58, y - 2, 520, 30, (250, 210, 130), INK)
+                rect(s, 58, y - 2, 520, 27, (250, 210, 130), INK)
             text(s, 68, y + 1, label)
-            text(s, 68, y + 15, sub, WOOD)
+            text(s, 68, y + 13, sub, WOOD)
             on = d["child"] if key == "child" else self.me.rule(key)
             self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN,
                         "child" if key == "child" else "rule", key, h=22)
-        text(s, 68, 244, "PASSING")
+        text(s, 68, 251, "PASSING")
         for x, label, mode in ((200, "ALWAYS", "always"), (278, "SET HOURS", "hours"), (380, "OFF", "off")):
             picked = d["passing"] == mode
-            self.button(x, 240, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
+            self.button(x, 246, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
                         h=20, ink=WHITE if picked else INK)
         if d["passing"] == "hours":
             for end, x in ((0, 120), (1, 340)):
-                self.button(x, 266, 24, "-", WOOD, "hour", (end, -1), h=20)
-                center(s, x + 70, 271, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
-                self.button(x + 116, 266, 24, "+", WOOD, "hour", (end, 1), h=20)
-        center(s, 320, 292, "A SLEEPING DECK CAN'T PASS.", WOOD)
+                self.button(x, 270, 24, "-", WOOD, "hour", (end, -1), h=20)
+                center(s, x + 70, 275, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
+                self.button(x + 116, 270, 24, "+", WOOD, "hour", (end, 1), h=20)
+        center(s, 320, 293, "A SLEEPING DECK CAN'T PASS.", WOOD)
         self.button(62, 306, 190, f"BLOCK LIST: {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
         self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
         self.button(422, 306, 152, "SAVE + LOCK", TEAL, "save", h=22)

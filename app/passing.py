@@ -132,7 +132,7 @@ class Helper:
         except OSError:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
-        shown = (hardware.device(), hardware.system()) if d["device"] and not d["child"] else ("", "")
+        shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
         self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown)
         self.built = time.monotonic()
 

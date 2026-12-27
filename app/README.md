@@ -6,7 +6,7 @@ Has: Cafe Deckadia, which you can rename in Setup or by selecting its sign (movi
 
 ## What your card says about your machine
 
-A device family (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and the name of your system, such as SteamOS. Nothing else about your hardware is shared. Setup shows exactly what will be sent and hides it with one press; child mode always hides it. This build is for x86 computers, so it does not run on the ARM-based AYN Thor.
+A device family (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and the name of your system, such as SteamOS. Nothing else about your hardware is shared. Setup shows exactly what will be sent, with a separate switch for the device and for the system. Parental controls can hide both behind the PIN, and child mode does so automatically. This build is for x86 computers, so it does not run on the ARM-based AYN Thor.
 
 ## Trying it alone
 

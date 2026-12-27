@@ -13,12 +13,12 @@ NAME_MAX, STATUS_MAX = 16, 24
 CAFE_MAX, CAFE_NAME = 20, "Cafe Deckadia"
 KINDS = ("png", "jpg", "jpeg", "bmp")
 # settings child mode forces on
-STRICT = ("blurred", "hide_status", "hide_names", "lock_sharing", "approve")
+STRICT = ("blurred", "hide_status", "hide_names", "lock_sharing", "approve", "hide_machine")
 TRIES, WAIT = 5, 30     # wrong PINs before a pause, and its length in seconds
 
 
 def blank():
-    return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "picture": "pet",
+    return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "os": True, "hide_machine": False, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
             "passing": "always", "hours": [15, 19], "blocked": []}
@@ -54,6 +54,10 @@ class Me:
 
     def cafe_name(self):
         return self.data["cafe"].strip() or CAFE_NAME
+
+    def says(self, part):
+        """May your card say this? part is "device" or "os"; a parent's lock wins."""
+        return self.data[part] and not self.rule("hide_machine")
 
     def save(self):
         self.folder.mkdir(parents=True, exist_ok=True)
