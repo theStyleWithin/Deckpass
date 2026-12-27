@@ -6,7 +6,7 @@ import secrets
 import time
 from pathlib import Path
 
-from store import write_json
+from store import read_json, write_json
 
 PICTURE = 96            # pixels; the only copy of your picture that is kept
 NAME_MAX, STATUS_MAX = 16, 24
@@ -27,7 +27,7 @@ def blank():
     return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "os": True, "hide_machine": False, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
-            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": []}
+            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": [], "before_child": {}}
 
 
 class Me:
@@ -57,7 +57,11 @@ class Me:
                                 and isinstance(b.get("id"), str) and isinstance(b.get("name"), str)]
         self.data["blocked_games"] = [g for g in self.data["blocked_games"] if isinstance(g, str)][-BLOCKED_GAMES:]
         self.data["cafe"] = "".join(c for c in self.data["cafe"] if c.isprintable())[:CAFE_MAX]
-        self.wrong, self.wait_until = 0, 0.0
+        # wrong guesses are kept on disk, so restarting the game does not buy more
+        tries = read_json(self.folder / "pin-tries.json", {})
+        wrong, until = tries.get("wrong"), tries.get("until")
+        self.wrong = wrong if isinstance(wrong, int) else 0
+        self.wait_until = until if isinstance(until, (int, float)) else 0.0
 
     def cafe_name(self):
         return self.data["cafe"].strip() or CAFE_NAME
@@ -91,19 +95,22 @@ class Me:
         return start <= hour < end if start < end else hour >= start or hour < end
 
     def waiting(self):
-        return max(0, int(self.wait_until - time.monotonic() + 0.999))
+        # never longer than one pause, even if the clock was changed
+        return min(WAIT, max(0, int(self.wait_until - time.time() + 0.999)))
 
     def try_pin(self, pin):
         """check_pin with a pause after several wrong guesses."""
         if self.waiting():
             return False
-        if self.check_pin(pin):
-            self.wrong = 0
-            return True
-        self.wrong += 1
+        right = self.check_pin(pin)
+        self.wrong = 0 if right else self.wrong + 1
         if self.wrong >= TRIES:
-            self.wrong, self.wait_until = 0, time.monotonic() + WAIT
-        return False
+            self.wrong, self.wait_until = 0, time.time() + WAIT
+        try:
+            write_json(self.folder / "pin-tries.json", {"wrong": self.wrong, "until": self.wait_until})
+        except OSError:
+            pass
+        return right
 
     def set_pin(self, pin):
         salt = secrets.token_hex(8)

@@ -21,7 +21,10 @@ def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(value))
+    with open(tmp, "w") as f:
+        f.write(json.dumps(value))
+        f.flush()
+        os.fsync(f.fileno())    # a power cut must not leave empty settings, with the locks gone
     os.replace(tmp, path)
 
 

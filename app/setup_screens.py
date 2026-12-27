@@ -32,6 +32,7 @@ class Screens(View):
         self.external = False       # text is coming from another keyboard
         self.picture_at, self.page = -1, 0
         self.target, self.after = start, unlock
+        self.on_set = None           # what to do once a new PIN is chosen
         self.unlocked = not self.d["pin"]
         locked = self.d["pin"] and (unlock or start == "parents" or
                                     (self.d["done"] and me.rule("lock_sharing")))
@@ -67,7 +68,7 @@ class Screens(View):
         field, value = self.typing, self.entry.strip()
         if field == "pin":
             if not keep:
-                self.typing, self.after = None, None
+                self.typing, self.after, self.on_set = None, None, None
                 if self.step == "pin":
                     self.close()
                 return
@@ -88,6 +89,11 @@ class Screens(View):
                 return
             self.me.set_pin(value)
             self.unlocked, self.note = True, "PIN SET"
+            then, self.on_set = self.on_set, None
+            self.typing, self.focus = None, 0
+            if then:
+                then()
+            return
         elif keep:
             self.d[field] = value
         self.typing, self.focus = None, 0
@@ -137,7 +143,20 @@ class Screens(View):
             pages = max(1, (len(self.games) + PER_PAGE - 1) // PER_PAGE)
             self.page = (self.page + arg) % pages
         elif name == "child":
-            self.with_pin(self.toggle_child)
+            if d["child"]:
+                self.with_pin(self.toggle_child)
+            else:
+                self.child_on(lambda: None)
+        elif name == "adult":               # no PIN needed, nothing locked
+            if d["child"]:
+                self.with_pin(lambda: (self.toggle_child(), self.act("go", "open")))
+            else:
+                self.act("go", "open")
+        elif name == "kid":
+            if d["child"]:
+                self.act("go", "open")
+            else:
+                self.child_on(lambda: self.act("go", "open"))
         elif name == "passing":
             self.with_pin(lambda: d.update(passing="off" if d["passing"] != "off" else "always"))
         elif name == "rule":
@@ -179,11 +198,27 @@ class Screens(View):
             self.me.save()
             self.close()
 
+    def child_on(self, then):
+        """Child mode never runs without a PIN, or anyone could switch it off."""
+        def done():
+            self.toggle_child()
+            then()
+
+        if self.d["pin"]:
+            return self.with_pin(done)
+        self.on_set = done
+        self.open_keyboard("pin")
+
     def toggle_child(self):
         d = self.d
         d["child"] = not d["child"]
         if d["child"]:
+            d["before_child"] = {name: d[name] for name in profile.STRICT}
             d.update({name: True for name in profile.STRICT})
+        else:       # give an adult back the settings they had, not the strict ones
+            normal = profile.blank()
+            d.update({name: bool(d["before_child"].get(name, normal[name])) for name in profile.STRICT})
+            d["before_child"] = {}
 
     def next_picture(self):
         choices = BUILT_IN + self.pictures
@@ -316,15 +351,16 @@ class Screens(View):
 
     def draw_child(self, _):
         s = self.s
-        self.title(3, "IS A CHILD USING THIS?")
-        for n, line in enumerate(("A PARENT PIN LOCKS THESE SETUP", "SCREENS. CHILD MODE KEEPS STRANGERS",
-                                  "BLURRED. BOTH ARE OPTIONAL.")):
-            text(s, 84, 84 + n * 18, line)
-        on = self.d["child"]
-        self.button(170, 164, 300, "CHILD MODE: " + ("ON" if on else "OFF"), ROSE if on else BTN, "child", h=32)
-        self.button(170, 208, 300, "CHANGE PIN" if self.d["pin"] else "SET PIN", TEAL, "field", "pin", h=32)
+        self.title(3, "WHO WILL PLAY?")
+        child = self.d["child"]
+        self.button(170, 84, 300, "I'M AN ADULT", BTN if child else TEAL, "adult", h=36)
+        center(s, 320, 126, "EVERYTHING STAYS YOUR CHOICE.", WOOD)
+        self.button(170, 152, 300, "A CHILD WILL PLAY", ROSE if child else BTN, "kid", h=36)
+        center(s, 320, 194, "PICK A PIN, AND CHILD MODE IS ON.", WOOD)
+        rect(s, 170, 220, 300, 2, GOLD)
+        center(s, 320, 232, "OPTIONAL: A PIN LOCKS SETTINGS.", WOOD)
+        self.button(220, 254, 200, "CHANGE PIN" if self.d["pin"] else "SET PIN", WOOD, "field", "pin", h=28)
         self.button(84, 334, 82, "BACK", WOOD, "go", "games")
-        self.button(478, 334, 82, "NEXT" if self.d["pin"] else "SKIP", TEAL, "go", "open")
 
     def draw_open(self, _):
         s = self.s
