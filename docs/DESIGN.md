@@ -71,6 +71,16 @@ A warm, cozy room in **pixel art**, with rain on the window and lofi music, play
 - Staff: you may give visitors jobs, or have the app assign computer-controlled employees. **(proposed: computer staff by default)**
 - The handhelds are our own design, not a copy of a real device. **(proposed)**
 
+### Customization
+
+The cafe is big and built for people who love customizing. Arranging it should be a main part of the app.
+
+Tools **(proposed)**:
+
+- Snap to grid, alignment guides and a mirror mode, so layouts can be exact and symmetrical
+- Separate catalogues for tables, chairs, floors, walls, lights, plants, decor and music
+- Recoloring, copying a table set, undo, and saved layouts
+
 Ideas **(proposed)**: a guest book listing everyone; visitors taking turns when seats run out; a bigger room or patio; window weather; a jukebox; nothing gets worse while you are away.
 
 ## Safety limits for received cards
