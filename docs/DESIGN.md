@@ -98,7 +98,7 @@ A warm, cozy room in **pixel art**, with rain on the window and lofi music, play
 
 ### Music
 
-Several lofi tracks play in the cafe, and you can choose between them.
+Several lofi tracks play in the cafe, and you can choose between them. Three original tracks are approved and in [assets/music](../assets/music): Rainy Window, Morning Pour and Last Table.
 
 **(proposed)** Shuffle or repeat one track; separate volume for music and rain; new tracks bought with cafe coins, with a few free from the start. All tracks are original or licensed for this use, and come with the app, so no internet is needed.
 
