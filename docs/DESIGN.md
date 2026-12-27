@@ -77,7 +77,7 @@ The cafe is big and built for people who love customizing. Arranging it should b
 
 Furniture can be placed on a grid or freely.
 
-The cafe is **one room**, not split into sections: big, but not big for its own sake, and not so small that it limits decorating. **(proposed: about 16 tables and 32 seats, fitting one screen, with zoom for detail)**
+The cafe is **one room**, not split into sections: big, but not big for its own sake, and not so small that it limits decorating. **(proposed: 12 tables and 24 seats as the starting layout, on one screen with a narrow margin at each side for coins and buttons)**
 
 Tools **(proposed)**:
 
