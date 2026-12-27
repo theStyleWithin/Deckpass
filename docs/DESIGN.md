@@ -41,6 +41,19 @@ This card look is approved, to be refined later. It shows two states: games shar
 
 Game icons sent by a stranger stay blurred until you reveal them. **(proposed)**
 
+## First-time setup
+
+This flow is approved. Each step is its own screen in the app.
+
+1. Picture, name and status
+2. What to share; every game starts private
+3. Child mode or a parent PIN, both optional
+4. Passing on or off, then open the cafe
+
+![First-time setup mockup](setup-mockup.png)
+
+Typing uses a keyboard built into the app. **(proposed)** The app must not say passing works while you play until that is proven on a real Deck. **(proposed)**
+
 ## Privacy
 
 - **Every game is private by default**, including newly installed ones. You choose what to share.
