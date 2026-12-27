@@ -58,9 +58,33 @@ Screenshots from the current development build, running in demo mode with Steam 
 
 No mascot, and no Mii's. Want them? Fork it and make your own.
 
+## Testers wanted
+
+I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpass needs more willing testers for other devices, and I need all the help I can get!
+
+| Device | Where it stands |
+|---|---|
+| Linux PC (x86_64) | I can test this |
+| Steam Deck | I can test this |
+| ROG Ally, including the Ally X and Xbox Ally | Fitted for it, **needs testers** |
+| Legion Go, including the Go 2 and Go S | Fitted for it, **needs testers** |
+| AYN Thor, running Linux such as ROCKNIX (not Android) | Experimental build, **needs testers** |
+
+The ROG Ally and Legion Go support expects Linux, such as SteamOS or Bazzite. There is no Windows version yet.
+
+**Found a bug on your device? [Report it in Issues](https://github.com/theStyleWithin/Deckpass/issues/new)** so I can improve things for your device. It helps to include:
+
+- your device and operating system
+- whether you were in Game Mode or desktop mode, docked or not
+- what you did, what you expected and what happened
+- a screenshot, or the `error.log` file from `~/.local/share/deckpass/` if it crashed (check it for your username first)
+
+Issues are public, so leave out names, addresses and anything else private.
+
+There's no download yet. To try it now, build it from the [`claude/cafe-app` branch](https://github.com/theStyleWithin/Deckpass/tree/claude/cafe-app) with `app/build_appimage.sh`.
+
 ## Good to know
 
-- **Other handhelds:** the game is built to fit ROG Ally and Legion Go screens and controls. For the AYN Thor there is an experimental ARM build for Linux (such as ROCKNIX), not Android. None of these three has been tried on the real device.
 - **Trying it alone:** start it with `--demo` to get pretend visitors. The demo keeps its own save, so your real cafe isn't touched.
 - **Background service:** passing is on by default, so finishing setup adds a small service under your user. Before deleting the app, turn passing off under **Parent**.
 - **Not there yet:** cafe upkeep costs, and non-Steam games in setup.
