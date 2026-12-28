@@ -1288,7 +1288,7 @@ class CardScreen(View):
 class BookScreen(View):
     ROWS = 7
     TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"), ("awards", "AWARDS"),
-            ("activity", "ACTIVITY"))
+            ("activity", "ACTIVITY"), ("profit", "PROFIT"))
 
     def __init__(self, app, back):
         super().__init__()
@@ -1337,9 +1337,9 @@ class BookScreen(View):
         people = app.everyone()
         x = 116
         for key, label in self.TABS:
-            w = art.width(label) + 18
+            w = art.width(label) + 8
             self.button(x, 34, w, label, TEAL if self.tab == key else WOOD, "tab", key)
-            x += w + 6
+            x += w + 4
         if self.tab != "guests":
             self.button(442, 344, 84, "CLOSE", WOOD, "close")
             getattr(self, "draw_" + self.tab)(s)
@@ -1417,15 +1417,31 @@ class BookScreen(View):
         text(s, 116, 66, "CAFE SHENANIGANS", WOOD)
         rect(s, 116, 80, 408, 2, GOLD)
         antics_table(s, self.app.cafe.data["antics"], 92)
-        text(s, 116, 298, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
-        data = self.app.cafe.data           # the books, left of the close button
+        text(s, 116, 300, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
+        text(s, 116, 326, "KEPT ON THIS DEVICE ONLY.", WOOD)
+
+    def draw_profit(self, s):
+        data = self.app.cafe.data
+
+        def sheet(y, rows):
+            for n, (name, value) in enumerate(rows):
+                rect(s, 116, y + n * 22, 408, 20, WHITE, INK)
+                text(s, 124, y + 5 + n * 22, name, INK)
+                text(s, 516 - art.width(str(value)), y + 5 + n * 22, str(value), TEAL)
+
+        text(s, 116, 66, "CAFE PROFITS", WOOD)
+        rect(s, 116, 80, 408, 2, GOLD)
+        sheet(86, (("CAFE MONEY, FOR DECORATING", data["coins"]), ("TAKINGS SINCE PAYDAY", data["takings"]),
+                   ("YOUR WALLET", data["wallet"])))
+        text(s, 116, 155, "EVERY WEEK", WOOD)
+        sheet(167, [(f"{name} WAGE", payroll.WAGE) for name in payroll.STAFF] + [("YOU", "HALF THE PROFIT")])
+        text(s, 116, 258, "LAST PAYDAY", WOOD)
         last = data["books"]
-        rect(s, 116, 312, 320, 58, (250, 210, 130), INK)
-        text(s, 124, 319, f"TAKINGS {data['takings']}   YOUR WALLET {data['wallet']}", INK)
-        slip = f"PAYDAY: MADE {last['takings']} STAFF {last['wages']} YOU {last['salary']}" if last else \
-            f"PAYDAY IS WEEKLY: STAFF {payroll.WAGE} EACH"
-        text(s, 124, 336, slip[:39], TEAL)
-        text(s, 124, 354, "KEPT ON THIS DEVICE ONLY.", WOOD)
+        if last:
+            sheet(270, (("MADE", last["takings"]), ("STAFF PAID", last["wages"]), ("YOUR SALARY", last["salary"])))
+        else:
+            text(s, 124, 276, "NONE YET. SEE YOU NEXT WEEK.", INK)
+        text(s, 116, 354, "PLAY MONEY ONLY.", WOOD)
 
     def draw_passport(self, s):
         got = self.app.data["stamps"]

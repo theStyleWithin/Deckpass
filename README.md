@@ -157,7 +157,7 @@ While walking about, the sticks (or WASD) move and turn you, and the **D-pad** p
 
 ### Payday
 
-All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress and the doorman are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **ACTIVITY** page.
+All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress and the doorman are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **PROFIT** tab.
 
 ### Head pats
 
