@@ -147,6 +147,10 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 
 The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
 
+### Throwing and breaking things
+
+Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so.
+
 ### Leaving: the door
 
 There is no back button while walking about, so a stray press of B cannot throw you out. By the doorman stands a door marked **EXIT** (behind you when you come in). Walk up to it, **OPEN DOOR**, and choose **STAY** or **MAIN SCREEN**.

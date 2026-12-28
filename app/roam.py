@@ -27,6 +27,7 @@ import menucard
 import pat
 import payroll
 import punch
+import smash
 import state
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
@@ -156,6 +157,7 @@ class RoamScreen(View):
         self.thud = None
         self.hopper = hop.Hopper()
         self.boings = {}
+        self.mayhem = smash.Mayhem()            # what you have picked up, thrown and broken
         self.asking = False                     # the door is open and wants an answer
         self.picking = False                    # you have D-padded to a button, so A presses it
         self.context = ()                       # what is on offer just now, besides leaving
@@ -273,6 +275,7 @@ class RoamScreen(View):
             state_[0] += 1
             if state_[0] >= bonk.LASTS:
                 del self.bonked[key]
+        self.breakages()
         hit = self.brawl.step(self.folk, self.floor(), {} if self.guest else self.app.chairs())
         if hit:
             self.smack(hit)
@@ -384,6 +387,9 @@ class RoamScreen(View):
         return pygame.key.get_pressed()[pygame.K_x] or self.pad_held(pygame.CONTROLLER_BUTTON_X)
 
     def throw(self, hand=None):
+        if self.mayhem.held:                    # your hands are full: a click or punch throws it
+            self.fling()
+            return
         if not self.may_punch():
             return
         yaw = self.camera()[3]
@@ -457,6 +463,7 @@ class RoamScreen(View):
         self.brawl.release(self.floor(), self.app.chairs())
         self.app.my_seat = n
         self.hopper.reset()
+        self.mayhem.held = None                 # you put it down to sit
         self.card, self.left, self.chew = True, eat.MOUTHFULS, 0
         self.seat = x, z, side
         self.x, self.z, self.moving, self.focus = x, z + 3, False, 2
@@ -497,6 +504,121 @@ class RoamScreen(View):
         got = payroll.spend(app.cafe.data, cost)
         app.say(f"YOU PAID {got} COINS" if got else "THIS ONE IS ON THE HOUSE")
         app.cafe.save()
+
+    # ---- throwing things --------------------------------------------------------
+    def may_smash(self):
+        return not self.seat and not self.leaving and self.app.punching_allowed()
+
+    def tables(self):
+        return [(p["x"], p["y"]) for p in self.cafe()[0] if state.ITEMS[p["kind"]][6] == "tables"]
+
+    def reach(self):
+        return smash.REACH if self.mode == "third" else smash.REACH * 1.6
+
+    def cup_near(self):
+        """The number of a table in reach that still has its cup, or None."""
+        near = [(math.hypot(x - self.x, z - self.z), n) for n, (x, z) in enumerate(self.tables())
+                if n not in self.mayhem.taken]
+        return min(near)[1] if near and min(near)[0] <= self.reach() else None
+
+    def grab(self):
+        if not self.may_smash() or self.mayhem.held or self.mayhem.flying:
+            return
+        table = self.cup_near()
+        if table is not None:
+            self.mayhem.take_cup(table)
+        else:
+            self.mayhem.take_glass(self.x, self.z, self.reach())
+
+    def fling(self):
+        """Throw what you hold, the way you are facing."""
+        if not self.mayhem.held or not self.may_smash():
+            return
+        yaw = self.camera()[3]
+        if self.mode == "third" and self.toward:            # walking at the camera, you face it
+            yaw += math.pi
+        up = self.hopper.up + 40 if self.mode == "third" else self.camera()[2] - 8
+        start = self.x + math.sin(yaw) * 10, self.z - math.cos(yaw) * 10, up
+        targets = []
+        for name in ("back", "front", "left", "right"):
+            for n, (left, right, top, bottom) in enumerate(self.room.windows if self.room else ()):
+                if (name, n) in self.mayhem.windows:
+                    continue
+                along, high = (left + right) / 2 - X0, (top + bottom) / 2
+                spot = {"back": (X0 + along, Z0), "front": (X0 + along, FLOOR_DEEP),
+                        "left": (X0, Z0 + along), "right": (X1, Z0 + along)}[name]
+                targets.append((*spot, high))
+        if not self.mayhem.case and self.z > COUNTER_Z:
+            targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_Z, COUNTER_HIGH * .5))
+        self.mayhem.throw(start, yaw, targets)
+        self.mayhem.react(smash.GASP, self.folk)
+
+    def crack(self, which, hit):
+        """Paint a broken window onto its wall."""
+        wall, n = which
+        image = self.room.walls[wall]
+        left, right, top, bottom = self.room.windows[n]
+        wide, high = image.get_size()
+        px, py = wide / (X1 - X0), high / TALL
+        box = (int((left - X0) * px), int((TALL - top) * py), int((right - left) * px), int((top - bottom) * py))
+        smash.break_window(image, box, (hit[0] * px, (TALL - hit[1]) * py), n)
+
+    def breakages(self):
+        """A frame of what is in the air."""
+        room = (X0, X1, Z0, FLOOR_DEEP, TALL, self.room.windows if self.room else [], COUNTER_Z, COUNTER_X,
+                COUNTER_HIGH, bakecase.WIDE, hop.TABLE_TOP)
+        broke = self.mayhem.step(room, self.folk, self.tables())
+        if not broke:
+            return
+        sound, what, hit = broke
+        if what == "window" and self.room:
+            which = list(self.mayhem.windows)[-1]
+            self.crack(which, self.mayhem.windows[which])
+        self.mayhem.react(smash.CRY[what], self.folk, hit)
+        app = self.app
+        if app.sound_ok and awards.sound_on(app.root):
+            if sound not in self.boings:
+                freq, _, channels = pygame.mixer.get_init()
+                self.boings[sound] = pygame.mixer.Sound(buffer=smash.crash(sound == "glass", freq, channels).tobytes())
+            self.boings[sound].play()
+
+    def shards(self, s, resting):
+        cz = self.view[1]
+        for x, z, up, _, _, _, size, angle, _, colour, _ in self.mayhem.bits:
+            if (not up) != resting:
+                continue
+            if resting and z < COUNTER_Z < cz and COUNTER_X[0] < x < COUNTER_X[1]:
+                continue                        # behind the counter
+            at = self.project(x, z, up)
+            if at and at[2] > 36 and -20 < at[0] < W + 20:
+                smash.draw_bit(s, at, max(1.0, size * LENS / at[2]), angle, colour, resting)
+
+    def thrown(self, s):
+        """What is in the air, and what is in your hand."""
+        fly = self.mayhem.flying
+        if fly:
+            at = self.project(fly[0], fly[1], fly[2])
+            if at and at[2] > 20:
+                self.drawn(s, fly[6], at[:2], min(46, max(5, LENS * 14 / at[2])), fly[7] * 23)
+        held = self.mayhem.held
+        if held and not self.seat:
+            if self.mode != "third":
+                self.drawn(s, held, (W * .72, H - 78), 62, 0)
+            else:
+                at = self.project(self.x, self.z, self.hopper.up + 30)
+                if at:
+                    self.drawn(s, held, (at[0] + LENS * 15 / at[2], at[1]), max(8, LENS * 12 / at[2]), 0)
+
+    def drawn(self, s, what, at, size, turn):
+        if what == "glass":
+            smash.draw_bit(s, at, size * .5, math.radians(turn) - 1.2, (196, 232, 244), False)
+            return
+        image = hd.made(*hd.cup())
+        high = int(size)
+        image = pygame.transform.scale(image, (image.get_width() * high // image.get_height(), high))
+        if turn:
+            image = pygame.transform.rotate(image, turn % 360)
+        s.blit(image, image.get_rect(center=(int(at[0]), int(at[1]))))
 
     # ---- the door out ----------------------------------------------------------
     def near_door(self):
@@ -576,12 +698,21 @@ class RoamScreen(View):
         out = []
         if self.seat or self.leaving:
             return out
+        if self.mayhem.held and self.may_smash():
+            out.append(("THROW", ROSE, "fling"))
         if self.near_waitress():
             out.append(("PAT HER", ROSE, "pat"))
         if self.near_door():
             out.append(("OPEN DOOR", WOOD, "door"))
         if self.near_chair():
             out.append(("SIT DOWN", TEAL, "sit"))
+        if self.may_smash() and not self.mayhem.held and not self.mayhem.flying:
+            if self.cup_near() is not None:
+                out.append(("TAKE CUP", WOOD, "grab"))
+            elif self.mayhem.glass_near(self.x, self.z, self.reach()):
+                out.append(("TAKE GLASS", WOOD, "grab"))
+        if self.near_door():                    # by the door, the way out is offered first
+            out.sort(key=lambda offer: offer[2] != "door")
         return out
 
     def seat_buttons(self):
@@ -659,6 +790,10 @@ class RoamScreen(View):
             self.leave()
         elif name == "card":
             self.card, self.focus = not self.card, 2
+        elif name == "grab":
+            self.grab()
+        elif name == "fling":
+            self.fling()
         elif name == "pat":
             self.pet()
         elif name == "sit":
@@ -835,7 +970,8 @@ class RoamScreen(View):
             along = int(x - (COUNTER_X[1] - bakecase.WIDE))
             if 0 <= along < bakecase.WIDE and cz > COUNTER_Z:       # the bakery case, seen from the front
                 top = self.horizon + LENS * (h - COUNTER_HIGH) / t
-                column = bakecase.picture().subsurface((along, 0, 1, bakecase.HIGH))
+                case = smash.broken_case(bakecase.picture()) if self.mayhem.case else bakecase.picture()
+                column = case.subsurface((along, 0, 1, bakecase.HIGH))
                 s.blit(pygame.transform.scale(column, (2, max(1, int(foot) - int(top)))), (u, int(top)))
                 continue
             for high, deep, colour in ((COUNTER_HIGH, COUNTER_HIGH, (104, 62, 40) if x // 22 % 2 else (90, 52, 34)),
@@ -884,6 +1020,8 @@ class RoamScreen(View):
                 if self.brawl.shock and not self.brawl.shock % 40 < 8:
                     startled.append((key, x, z))
                     how = dict(how, mood="wow")
+                if self.mayhem.alarm:
+                    how = dict(how, mood="wow")
                 if key in self.bonked:
                     ago, _, (_, _, mood) = self.bonked[key]
                     how = dict(how, mood="wow" if ago < 10 else mood)
@@ -913,6 +1051,7 @@ class RoamScreen(View):
 
         self.free_chairs = []
         number = {seat: n for n, seat in enumerate(seats)}
+        table = -1
         for i, p in enumerate(pieces):
             kind = p["kind"]
             if kind in state.RUGS:
@@ -924,6 +1063,9 @@ class RoamScreen(View):
                 out.append((p["x"], p["y"], [part(hd.decor(kind, p["paint"], styles["lights"]), size)]))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
+            table += 1
+            if table not in self.mayhem.taken:
+                parts.append(part(hd.cup(), 28, -13, 32))
             for n, side in enumerate((-1, 1)):
                 sx = p["x"] + side * hd.SEAT * UNIT * .72
                 out.append((sx, p["y"] - 4, [part(hd.chair(art.CHAIRS[styles["chairs"]]), 21)]))
@@ -1217,6 +1359,8 @@ class RoamScreen(View):
                tuple((p["kind"], p["x"], p["y"], p["paint"]) for p in pieces))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces), key
+            for which, hit in self.mayhem.windows.items():
+                self.crack(which, hit)
         hd.BIG_HEADS = self.app.cafe.cheat("bigheads")
         self.view = self.camera()
         s = self.picture
@@ -1224,6 +1368,7 @@ class RoamScreen(View):
         self.walls(s)
         self.weather(s)
         self.ground(s)
+        self.shards(s, True)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
@@ -1248,8 +1393,12 @@ class RoamScreen(View):
         for x, z in ((180, 170), (460, 170), (320, 300)):
             self.glow(s, x, z, TALL - 20, 50, tuple(c * 2 // 5 for c in lamp))
         self.sunbeams(s)
+        self.shards(s, False)
         self.patting_hand(s)
         self.fist(s)
+        self.thrown(s)
+        if self.mayhem.flash:                                       # the crack of it
+            s.scroll(4 if self.mayhem.flash % 2 else -4, 0)
         if self.brawl.impact and self.brawl.impact[2] < 4:          # a jolt
             s.scroll(5 if self.brawl.impact[2] % 2 else -5, 2)
         for band in (pygame.Rect(0, 0, W, 46), pygame.Rect(0, H - 34, W, 34)):     # soft edges, as a lens would
@@ -1273,10 +1422,23 @@ class RoamScreen(View):
             bubble(s, int(clamp(x, 120, W - 120)), int(clamp(y, 80, H - 110)), None, self.parting)
             bubble(s, 470, H - 40, None, "DOORMAN: MIND THE STEP.")
             says = []
+        if self.mayhem.alarm and not self.leaving:          # everyone has something to say
+            cries = []
+            for key, words in self.mayhem.cries.items():
+                who = self.folk.get(key)
+                if who and "top" in who:
+                    cries.append((who["x"], who["z"], who["top"] + 8, None, words))
+            says = sorted(cries, key=lambda c: c[1] != self.folk.get("waitress", {}).get("z")) or says
+        placed = []                             # so that nobody's words cover anybody else's
         for x, z, up, emote, words in says[:4]:
             at = self.project(x, z, up)
             if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
-                bubble(s, int(at[0]), int(clamp(at[1], 40, H - 60)), emote, words)
+                wide = art.width(words or "") + 24
+                bx, by = int(clamp(at[0], wide // 2, W - wide // 2)), int(clamp(at[1], 40, H - 60))
+                while any(abs(bx - px) * 2 < wide + pw and abs(by - py) < 20 for px, py, pw in placed):
+                    by += 21 if by < 80 else -21
+                placed.append((bx, by, wide))
+                bubble(s, bx, by, emote, words)
         name = dict(MODES)[self.mode]
         self.button(8, 8, 172, name, TEAL, "view")
         if self.customer and self.seat and self.mode != "third" and (self.mmm or self.chew and self.left > 0):
