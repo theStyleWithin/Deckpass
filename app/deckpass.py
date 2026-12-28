@@ -39,6 +39,7 @@ from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from wardrobe import WardrobeScreen  # noqa: E402
+from roam import RoamScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 import state  # noqa: E402
 from state import Cafe  # noqa: E402
@@ -395,6 +396,8 @@ class App:
         """Buttons on the cafe screen, and moves between screens."""
         if name == "quit":
             self.running = False
+        elif name == "roam" and self.hd_on():
+            self.screen = RoamScreen(self, self.screen)
         elif name == "wardrobe":
             self.screen = WardrobeScreen(self, self.screen)
         elif name == "me":
@@ -559,7 +562,8 @@ class App:
         """Service goes on while the cafe is in view, and waits while a menu is open."""
         if not self.hd_on():
             self.floor.clear()
-        elif self.chosen and not self.screens and self.screen is self.home:
+        elif self.chosen and not self.screens and (
+                self.screen is self.home or isinstance(self.screen, RoamScreen) and not self.screen.guest):
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
             self.floor.step(self.floor_clock, self.chairs())
@@ -942,6 +946,8 @@ class App:
         self.simulate(dt)
         self.serve_tables()
         self.goof_about()
+        if isinstance(self.screen, RoamScreen) and not self.screens:
+            self.screen.step()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
         if self.tick % 120 == 0:

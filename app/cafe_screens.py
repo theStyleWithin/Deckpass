@@ -562,6 +562,8 @@ class CafeScreen(View):
         # an adult with no child to look after may put the parent button away (in setup)
         put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
         self.button(4, 178, 70, "CLOSET", BTN, "wardrobe")
+        if art.HD:
+            self.button(4, 148, 70, "CAMERA", BTN, "roam")
         top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))
                if not (put_away and b[1] == "parents")]
         for n, (label, name) in enumerate(top):
@@ -1597,10 +1599,18 @@ class VisitScreen(View):
         self.app, self.guest, self.back = app, guest, back
 
     def act(self, name, arg=None):
-        self.app.screen = self.back
+        if name == "roam":
+            from roam import RoamScreen     # here, as it draws with this file's speech bubbles
+            self.app.screen = RoamScreen(self.app, self, self.guest)
+        else:
+            self.app.screen = self.back
 
     def press(self, button):
-        if button in ("a", "b", "x", "start"):
+        if button == "a" and self.buttons:
+            View.press(self, button)
+        elif button == "y" and art.HD:
+            self.act("roam")
+        elif button in ("b", "x", "start"):
             self.act("back")
 
     def draw(self, s):
@@ -1612,6 +1622,8 @@ class VisitScreen(View):
         rect(s, 320 - art.width(label) // 2 - 8, 4, art.width(label) + 16, 20, INK, GOLD)
         center(s, 320, 9, label, GOLD)
         self.button(278, 370, 84, "BACK", WOOD, "back")
+        if art.HD:
+            self.button(372, 370, 104, "WALK IN", TEAL, "roam")
         self.outline()
 
 

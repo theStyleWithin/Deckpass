@@ -58,7 +58,7 @@ def mul(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c[:3])
 
 
-def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False, mood="", step=0, cat=None, crossed=False, nod=0):
+def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False, mood="", step=0, cat=None, crossed=False, nod=0, back=False):
     """A 34x50 sprite. cap: the doorman's peaked cap. arm: 1 raises one hand."""
     s = pygame.Surface((32, 48), pygame.SRCALPHA)
     E, P, G = pygame.draw.ellipse, pygame.draw.polygon, pygame.draw.rect
@@ -169,7 +169,18 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
         R((232, 90, 90), 22, 34, 2, 2); R((240, 200, 90), 8, 34, 2, 2)
         R(skin, 5, 35, 4, 4); R(skin, 23, 35, 4, 4)
     wear.outfit(s, name["outfit"], top, sit)
-    wear.glasses(s, name["glasses"])
+    if back:            # seen from behind: the back of the head, and what is worn on the back in front
+        G(s, top, (8, 23, 16, 13), border_radius=4); R(mul(top, .7), 19, 25, 5, 11); R(mul(top, .82), 15, 24, 2, 12)
+        if style in ("BALD", "BUZZ"):
+            E(s, mul(skin, .9), (6, 2, 20, 21))
+        else:
+            E(s, dark, (5, 1, 22, 22)); E(s, hair, (6, 1, 20, 20)); R(lite, 11, 5, 7, 2)
+            if style in ("LONG", "FLOWING", "PRINCESS", "BOB"):
+                G(s, hair, (6, 12, 20, 14 if style == "BOB" else 22), border_radius=6); R(dark, 15, 14, 1, 9)
+        wear.hair_behind(s, style, hair, dark) if style in ("PONYTAIL", "TWIN TAILS", "SPACE BUNS", "BRAIDS") else None
+        wear.back(s, name["back"], top)
+    else:
+        wear.glasses(s, name["glasses"])
     # worn on the head
     accent = CLOTHES[(look["top"] + 3) % len(CLOTHES)]
     wear.ears(s, name["ears"], hair, skin)

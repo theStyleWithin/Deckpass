@@ -51,6 +51,7 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
 - `looks.py` is the figure's choices (carried in the card), `avatar.py` draws them; the maker is in setup.
 - `wardrobe.py       buying clothes, looks and picture frames
 - `wear.py, frames.py  drawing them
+- `roam.py           first person, third person and free camera
 - `antics.py  lifting people off the floor with the mouse, and dropping them
 - `floor.py` is table service: newcomers walk in, the waitress takes the order to the counter and brings it back.
 - `furniture.py` draws the newer tables, plants, decorations and counter things.
