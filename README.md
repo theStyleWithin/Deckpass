@@ -151,6 +151,10 @@ The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, br
 
 While walking about, the sticks (or WASD) move and turn you, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
 
+### Customer mode
+
+**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and order. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+
 ### Head pats
 
 Get close to the waitress, in any of the three views, and a **PAT HER** button appears: D-pad to it and press **A**, press **X** (**Y** on a Nintendo pad), or click it. She closes her eyes and purrs, then tells you how she feels about it. Mostly she loves it, and she never gives the same answer twice running.

@@ -541,6 +541,10 @@ class CafeScreen(View):
                 View.tap(self, self.pressed)
 
     def act(self, name, arg=None):
+        if name == "customer":
+            from roam import RoamScreen     # here, as it draws with this file's speech bubbles
+            self.app.screen = RoamScreen(self.app, self, customer=True)
+            return
         if name == "steam":
             self.add_to_steam()
             return
@@ -632,6 +636,7 @@ class CafeScreen(View):
         if art.HD:                      # down the right, clear of the family buttons
             self.button(566, 104, 70, "CAMERA", BTN, "roam")
             self.button(566, 134, 70, "CLOSET", BTN, "wardrobe")
+            self.button(4, 232, 70, "CUSTOMER", TEAL, "customer", h=22)     # come in as a guest would
         else:
             self.button(4, 232, 70, "CLOSET", BTN, "wardrobe", h=22)
         top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))

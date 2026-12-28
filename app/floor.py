@@ -98,6 +98,8 @@ class Walker:
 
 
 class Floor:
+    visiting = False            # you came in as a customer, so you are not addressed as the boss
+
     def __init__(self):
         self.clear()
 
@@ -361,7 +363,7 @@ class Floor:
             return {}
         item, person, phase = job["item"], job["person"], job["phase"]
         kind = random.Random(f"manners {person} {item}")          # the same words all through one order
-        boss = BOSS.get(phase) if person == YOU and phase in ("ask", "serve", "thanked") else None
+        boss = BOSS.get(phase) if person == YOU and phase in ("ask", "serve", "thanked") and not self.visiting else None
         if boss:
             return {"waitress": ("heart" if phase == "thanked" else None, kind.choice(boss))}
         if phase == "thanked":

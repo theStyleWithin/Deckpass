@@ -121,14 +121,17 @@ class Room:
 
 
 class RoamScreen(View):
-    def __init__(self, app, back, guest=None):
-        """guest: whose cafe you are visiting, or None for your own."""
+    def __init__(self, app, back, guest=None, customer=False):
+        """guest: whose cafe you are visiting, or None for your own. customer: come in as a guest does."""
         super().__init__()
         self.app, self.back, self.guest = app, back, guest
         self.shown = state.unpack(guest.get("cafe")) if guest else None
         self.mode = "third"
         self.x, self.z, self.yaw, self.horizon = 320.0, 340.0, 0.0, 112.0
         self.height = 110.0                     # of the free camera
+        self.customer = customer and not guest
+        self.since = 0                          # frames since you walked in
+        app.floor.visiting = self.customer
         self.walked, self.moving, self.toward = 0, False, False
         self.drag = self.pressed = None
         self.folk = {}                          # who can be reached, from the last frame
@@ -153,6 +156,8 @@ class RoamScreen(View):
         self.picture = pygame.Surface((W, H))
         self.glows = {}
         self.seen = {}                          # who was where, to tell who is walking away
+        if self.customer:                       # just inside the door, at a person's height
+            self.mode, self.x, self.z, self.height, self.horizon = "free", 320.0, 345.0, 70.0, 175.0
 
     # ---- what is in the cafe ----------------------------------------------
     def cafe(self):
@@ -206,6 +211,7 @@ class RoamScreen(View):
             self.picking = False
         if self.seat:                           # you can look around, not wander off
             forward = side = rise = 0
+        self.since += 1
         self.mmm = max(0, self.mmm - 1)
         self.yaw = (self.yaw + turn * SWING) % math.tau
         self.horizon = clamp(self.horizon - tilt * 7, 20, 320)
@@ -216,7 +222,7 @@ class RoamScreen(View):
         if self.seat and self.app.floor.waiting_on_you():
             if not self.faced:
                 self.focus = 3
-            if not self.faced and self.mode == "first":         # turn to her as she arrives
+            if not self.faced and self.mode != "third":         # turn to her as she arrives
                 wx, wz = self.app.floor.waitress
                 self.yaw = math.atan2(wx - self.x, self.z - wz) % math.tau
             self.faced = True
@@ -412,10 +418,11 @@ class RoamScreen(View):
     # ---- sitting down and ordering --------------------------------------------
     def near_chair(self):
         """The free chair you are standing by, or None."""
-        if self.seat or self.mode == "free" or self.hopper.up or not self.floor():
+        if self.seat or self.hopper.up or not self.floor():
             return None
         best = min(self.free_chairs, key=lambda c: math.dist(c[1:3], (self.x, self.z)), default=None)
-        return best if best and math.dist(best[1:3], (self.x, self.z)) <= SIT_REACH else None
+        reach = SIT_REACH * (1.5 if self.mode == "free" else 1)     # from up there, chairs are harder to judge
+        return best if best and math.dist(best[1:3], (self.x, self.z)) <= reach else None
 
     def face(self):
         """Which way you look from your chair: up the room, turned a little to your table."""
@@ -436,7 +443,7 @@ class RoamScreen(View):
     def stand(self):
         x, z, side = self.seat
         self.seat, self.mmm = None, 0
-        self.horizon = 112.0 if self.mode == "third" else 180.0
+        self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
         self.app.stand_up()
         self.x, self.z = self.around(x + side * 16, z + 30)
 
@@ -510,11 +517,8 @@ class RoamScreen(View):
         order = [key for key, _ in MODES]
         was, self.mode = self.mode, order[(order.index(self.mode) + 1) % len(order)]
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
-        if self.seat:
-            if self.mode == "free":             # a flying camera has no chair
-                self.stand()
-            else:
-                self.horizon = {"third": 62.0, "first": 170.0}[self.mode]
+        if self.seat:                           # you keep your chair whichever way you look
+            self.horizon = 62.0 if self.mode == "third" else 170.0
         self.picking = False
         if not self.seat:                       # back on your feet, clear of the furniture
             self.land()
@@ -612,8 +616,9 @@ class RoamScreen(View):
             back, up = (SEATED_BEHIND, SEATED_UP) if self.seat else (BEHIND, UP)
             return (clamp(self.x - fx * back - fz * SHOULDER, X0 + 6, X1 - 6),
                     clamp(self.z - fz * back + fx * SHOULDER, Z0 + 6, Z1 + 190), up + self.hopper.up * .6, yaw)
-        eyes = SEATED_EYES if self.seat else EYES
-        return self.x, self.z, eyes + self.hopper.up if self.mode == "first" else self.height, yaw
+        if self.seat:
+            return self.x, self.z, float(SEATED_EYES), yaw
+        return self.x, self.z, EYES + self.hopper.up if self.mode == "first" else self.height, yaw
 
     def project(self, x, z, up=0.0):
         """(screen x, screen y, how far) for a place in the room."""
@@ -943,7 +948,7 @@ class RoamScreen(View):
             for n in range(1, 4):
                 x = box.x + box.w * n / 4
                 pygame.draw.line(s, avatar.mul(skin, .7), (x, box.y + 2), (x, box.y + box.h * .5), 3)
-        eating = self.seat and self.mode == "first" and not self.app.floor.waiting_on_you()
+        eating = self.seat and self.mode != "third" and not self.app.floor.waiting_on_you()
         if eating:                          # the edge of your own table
             pygame.draw.ellipse(s, INK, (W // 2 - 190, H - 92, 380, 150))
             pygame.draw.ellipse(s, (122, 72, 46), (W // 2 - 186, H - 89, 372, 144))
@@ -1118,6 +1123,13 @@ class RoamScreen(View):
         name = dict(MODES)[self.mode]
         self.button(8, 8, 172, name, TEAL, "view")
         self.button(W - 172, 8, 164, "BACK" if self.guest else "BACK TO CAFE", ROSE, "back")
+        if self.customer:
+            rect(s, W - 8 - art.width("CUSTOMER") - 16, 38, art.width("CUSTOMER") + 16, 20, INK, GOLD)
+            center(s, W - 16 - art.width("CUSTOMER") // 2, 43, "CUSTOMER", GOLD)
+            if self.since < 150 and not self.seat and self.floor():
+                at = self.project(*self.app.floor.waitress, 68)
+                if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
+                    bubble(s, int(at[0]), int(clamp(at[1], 80, H - 90)), None, "WELCOME IN! SIT ANYWHERE!")
         if self.guest:
             who = "A VISITOR" if self.app.me.rule("hide_names") else self.guest["name"][:16]
             label = "".join(c if c in art.FONT else "?" for c in f"{who}'S CAFE")
