@@ -167,6 +167,50 @@ Screenshots from the current development build in its HD look, running in demo m
 ![Your family](docs/screens/family.png)
 ![A child's play time](docs/screens/play-time.png)
 
+### Day, night, seasons and the time
+
+The windows follow your computer's clock: sunrise, a bright day, an orange sunset and a rainy night, with sunlight slanting across the room while the sun is up. The seasons follow your date (and your half of the world): snow in winter, petals in spring, fireflies on summer evenings and falling leaves and rain in autumn. A small clock shows your system time.
+
+![Daytime in the cafe](docs/screens/daytime.png)
+
+![Snow outside in winter](docs/screens/winter.png)
+
+**Dress up for the season:** the CLOSET has hats and outfits for winter, spring, summer and autumn, and the cafe catalogue has a **SEASON** shelf with snowmen, pine trees, parasols, a gelato cart, pumpkins, a scarecrow and more. Everything is available all year.
+
+![The SEASON shelf in the catalogue](docs/screens/season.png)
+
+**A calendar that runs it all:** select the clock or **DATES** to see the month with its seasons and holidays. The cafe applies them by itself: string lights in December, fireworks outside for New Year, bats for Halloween, hearts for Valentine's. Every effect (day and night, sunlight, seasons, holiday decor, music by date) has its own ON/OFF switch, and the 12 or 24 hour choice lives there too.
+
+**Plan your game nights:** pick a day, set the time and write a line such as *PLAY PALWORLD WITH JOHN*. At that time you get a system notification and the chime, also with the cafe closed while passing is on. Steam's Game Mode may not show desktop notifications, so there you may only hear the chime.
+
+**Your calendar is never shared over Bluetooth.** Plans, notes, reminder times and your game diary stay on your device. The card other players receive has no part of the calendar in it. See [what is and is not shared](docs/SHARING.md).
+
+![A plan on the calendar](docs/screens/plans.png)
+
+**Your game diary:** the calendar marks each day with the one Steam game you played most recently that day; select a day to see its name. It stays on your device, blocked games are never written down, and **GAMES ON CALENDAR** switches it off while the calendar keeps working.
+
+![The calendar](docs/screens/calendar.png)
+
+**A gift a day, and a shine:** select **GIFT** once a day for 30 coins (60 on holidays). **POLISH** spends 40 coins to make the cafe sparkle, with each sale earning one coin more until midnight. It is optional: nothing wears out if you skip it.
+
+**A nudge about sharing:** when you show a game that looks violent or adult, Deckpass suggests keeping it hidden. It goes by the game's name, so it can miss some, and the choice stays yours.
+
+**Music for the time of year:** eleven original lofi tracks made with code. With **BY SEASON** on (in MUSIC), the cafe plays the season's track, and switches for the December holidays, New Year, Valentine's and Halloween. Pick any track yourself and it stays on your choice.
+
+### Sit down and order
+
+In third or first person, walk up to a free chair and take a seat (X, or click **SIT DOWN**). Pick something from the menu and the cat girl brings it to you. Then **THANK HER**, or punch her. You get your order either way.
+
+![Ordering at your own table](docs/screens/order.png)
+
+### Letting off steam
+
+Press A or click to punch whoever is in front of you. Left and right take turns; L1/R1 (Q/E) pick a hand, and holding A keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt.
+
+The guest book's **ACTIVITY** page keeps score: who you punched, with which hand, what you ordered and how often you thanked her.
+
+**For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
+
 ## What's in it
 
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
