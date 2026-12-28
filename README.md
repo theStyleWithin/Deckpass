@@ -147,13 +147,17 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 
 The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
 
+### Leaving: the door
+
+There is no back button while walking about, so a stray press of B cannot throw you out. By the doorman stands a door marked **EXIT** (behind you when you come in). Walk up to it, **OPEN DOOR**, and choose **STAY** or **MAIN SCREEN**.
+
 ### On-screen buttons
 
 While walking about, the sticks (or WASD) move and turn you, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
 
 ### Customer mode
 
-**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. **HEAD OUT** gets you waved off at the door. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving through the door gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
 
 ### Payday
 
@@ -167,7 +171,7 @@ On the main cafe screen (HD look), **click her once** to pat her; press and hold
 
 ### Jumping
 
-On your feet, in first or third person, you can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch, and **+** to go back.
+On your feet, in first or third person, you can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch.
 
 ### Letting off steam
 
