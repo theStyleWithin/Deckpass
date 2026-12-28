@@ -153,12 +153,18 @@ def draw_room_hd(app, s, spread, show=None):
                                      mood="happy"))
     if lively:
         x, y = service.waitress
-        d = life.doing("waitress", tick)
         moving = service.walking()
-        movers.append(stroll(x, y, hd.WAITRESS, None, step=1 + tick // 4 % 2 if moving else 0,
-                             carry=service.carrying(), shout=said.get("waitress"), apron=hd.WAITRESS_APRON,
-                             cat=hd.CAT, arm=1 if service.carrying() else d["pose"].get("arm", 0),
-                             mood="happy" if not service.job else d["pose"].get("mood", "") or "happy"))
+        shout, arm, hop = said.get("waitress"), 1 if service.carrying() else 0, 0
+        if not service.job and not moving and not service.entering:     # nothing to do: cheer the room up
+            beat = tick % 300
+            if 120 <= beat < 210:
+                shout = (None, floor.CHEER[tick // 300 % len(floor.CHEER)])
+                arm = beat // 8 % 2                     # a wave
+                hop = (0, 2, 3, 2)[beat // 3 % 4] if beat < 144 else 0
+        blink = tick % 130 < 4
+        movers.append(stroll(x, y - hop, hd.WAITRESS, None, step=1 + tick // 4 % 2 if moving else 0,
+                             carry=service.carrying(), shout=shout, apron=hd.WAITRESS_APRON, cat=hd.CAT, arm=arm,
+                             mood="closed" if blink else "sweet"))
     for g in sitting.values() if lively else ():
         out = service.errand_at(g["id"])
         if out:

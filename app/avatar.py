@@ -87,7 +87,10 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     P(s, hair, [(7, 7), (25, 7), (26, 14), (21, 9), (18, 12), (13, 9), (8, 14), (6, 13)])
     P(s, lite, [(10, 4), (19, 3), (22, 6), (12, 7)])
     for x in (11, 19):
-        if sad:
+        if mood == "sweet":             # big round eyes with a sparkle in each
+            R(INK, x - 1, 13, 5, 4); R(INK, x, 12, 3, 6); R((96, 196, 150), x, 15, 3, 2)
+            R((255, 255, 255), x, 13, 2, 2); R((255, 255, 255), x + 2, 16, 1, 1)
+        elif sad:
             R(INK, x, 15, 3, 2)
         elif mood == "closed":
             R(INK, x, 15, 3, 1)
@@ -99,10 +102,14 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
             R(INK, outer, 10, 1, 2); R(INK, x + 1, 11, 1, 2); R(INK, inner, 12, 1, 2)
         else:
             R(INK, x, 13, 3, 4); R(EYES[look["eyes"]], x, 15, 3, 2); R((255, 255, 255), x, 13, 1, 2)
-        if mood != "fierce":
+        if mood not in ("fierce", "sweet"):
             R(dark, x - 1, 12, 4, 1)
     R((236, 134, 118), 9, 17, 3, 2); R((236, 134, 118), 21, 17, 3, 2)
-    if mood in ("talk", "wow"):
+    if mood == "sweet":             # a little cat smile
+        for x, y in ((13, 18), (14, 19), (15, 19), (16, 18), (17, 19), (18, 19), (19, 18)):
+            R((150, 60, 66), x, y, 1, 1)
+        R((240, 128, 128), 8, 17, 4, 2); R((240, 128, 128), 20, 17, 4, 2)
+    elif mood in ("talk", "wow"):
         R((110, 40, 46), 15, 18, 3, 3)
     elif mood == "happy":
         R((150, 70, 70), 13, 18, 1, 1); R((150, 70, 70), 14, 19, 5, 2); R((150, 70, 70), 19, 18, 1, 1)
@@ -118,6 +125,10 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     G(s, mul(top, 1.1), (4, 24, 5, 11), border_radius=2)
     G(s, mul(top, .74), (23, 24 - arm * 6, 5, 11), border_radius=2)
     R(skin, 4, 34, 4, 3); R(skin, 24, 34 - arm * 14, 4, 4 + arm * 2)
+    if cat:             # a bow by one ear and a little bell at the collar
+        P(s, (240, 80, 110), [(20, 4), (20, 10), (24, 7)]); P(s, (240, 80, 110), [(29, 4), (29, 10), (25, 7)])
+        R((255, 200, 210), 24, 6, 2, 3)
+        E(s, (255, 214, 120), (14, 22, 5, 5)); R((150, 106, 60), 16, 25, 1, 2)
     if nod:             # the head, hat and all, dips toward the chest
         head = s.subsurface((0, 0, s.get_width(), 23)).copy()
         s.fill((0, 0, 0, 0), (0, 0, s.get_width(), 23))

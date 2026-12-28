@@ -8,7 +8,7 @@ import random
 
 FPS = 30
 GUEST_SPEED, WAITRESS_SPEED, ERRAND_SPEED = 130, 190, 90       # game pixels a second
-DOOR, HOME = (304, 352), (200, 96)          # where guests come in, and where she waits
+DOOR, HOME = (304, 352), (320, 108)         # where guests come in, and where she greets the room
 PASS = (232, 96)                             # her side of the counter
 UP, DOWN = 304, 336                          # the two sides of the aisle
 OUT, BACK = 50, 70                           # clear of the tables, in front of a row: leaving the aisle, returning to it
@@ -19,6 +19,12 @@ ERRAND_EVERY, ERRAND_WAIT = FPS * 30, FPS * 4
 DRINKS = ["COCOA", "COFFEE", "LATTE", "MINT TEA"]
 PASTRIES = ["CAKE", "SCONE", "BROWNIE", "COOKIE"]
 # (phase, seconds) for the parts of an order that are not walking
+# she is the friendly one
+HELLOS = ["WELCOME IN! WHAT SOUNDS GOOD?", "HI HI! WHAT CAN I GET YOU?", "SO GLAD YOU CAME! HUNGRY?"]
+THANKS = ["THANK YOU SO MUCH!", "YOU'RE THE BEST!", "AW, THANKS A BUNCH!"]
+SERVES = ["HERE YOU GO! ENJOY!", "MADE WITH CARE!", "CAREFUL, IT'S WARM!"]
+CHEER = ["HAVE A LOVELY STAY!", "SO HAPPY YOU'RE HERE!", "NEED ANYTHING? JUST ASK!", "WHAT A COZY DAY!",
+         "DON'T MIND THOSE TWO!"]
 STILL = {"ask": 1.6, "order": 1.8, "tell": 1.4, "grumble": 1.6, "make": 2.6, "hand": 1.0, "serve": 1.6}
 NEXT = {"go": "ask", "ask": "order", "order": "back", "back": "tell", "tell": "grumble", "grumble": "make",
         "make": "hand", "hand": "bring", "bring": "serve"}
@@ -212,8 +218,11 @@ class Floor:
             person, visit = self.queue.pop(0)
             self.job = {"person": person, "item": choice(person, visit), "chair": chairs[person]}
             self._begin("go", tick, chairs[person])
-        if not self.job and self.waitress != HOME and "waitress" not in self.walkers:
-            self.walkers["waitress"] = Walker(between(self.waitress, HOME), WAITRESS_SPEED * self.pace)
+        spot = PASS if self.trip else HOME          # out of the way of whoever is coming up to order
+        if not self.job and self.waitress != spot:
+            w = self.walkers.get("waitress")
+            if not w or w.points[-1] != spot:
+                self.walkers["waitress"] = Walker(between(self.waitress, spot), WAITRESS_SPEED * self.pace)
         self._errand(tick, chairs)
         self._walk()
         self._arrivals(tick, chairs)
@@ -277,11 +286,14 @@ class Floor:
         job = self.job
         if not job:
             return {}
-        item, person = job["item"], job["person"]
-        return {"ask": {"waitress": (None, "WHAT CAN I GET YOU?")},
+        item, person, phase = job["item"], job["person"], job["phase"]
+        kind = random.Random(f"manners {person} {item}")          # the same words all through one order
+        if phase == "hand" and self.now - job["since"] > STILL["hand"] * FPS / self.pace / 2:
+            return {"waitress": (None, kind.choice(THANKS))}
+        return {"ask": {"waitress": (None, kind.choice(HELLOS))},
                 "order": {person: (None, f"{item}, PLEASE!")},
-                "tell": {"waitress": (None, f"ONE {item}!")},
+                "tell": {"waitress": (None, f"ONE {item}, PLEASE!")},
                 "grumble": {"barista": (None, "YEAH, YEAH. I'M ON IT.")},
                 "make": {"barista": ("dots", None)},
                 "hand": {"barista": (None, "ORDER UP!")},
-                "serve": {"waitress": (None, "HERE YOU GO!"), person: ("heart", None)}}.get(job["phase"], {})
+                "serve": {"waitress": (None, kind.choice(SERVES)), person: ("heart", None)}}.get(phase, {})
