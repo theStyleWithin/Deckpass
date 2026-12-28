@@ -17,6 +17,7 @@ import bakecase
 import bonk
 import clock
 import daylight
+import eat
 import floor
 import hd
 import hop
@@ -132,6 +133,7 @@ class RoamScreen(View):
         self.height = 110.0                     # of the free camera
         self.customer = customer and not guest
         self.since = 0                          # frames since you walked in
+        self.left, self.chew, self.meal = eat.MOUTHFULS, 0, None    # mouthfuls to go, reaction showing
         self.card = True                        # a customer's menu card is in your hands, not on the table
         app.floor.visiting = self.customer
         self.walked, self.moving, self.toward = 0, False, False
@@ -214,6 +216,7 @@ class RoamScreen(View):
         if self.seat:                           # you can look around, not wander off
             forward = side = rise = 0
         self.since += 1
+        self.chew = max(0, self.chew - 1)
         self.mmm = max(0, self.mmm - 1)
         self.yaw = (self.yaw + turn * SWING) % math.tau
         self.horizon = clamp(self.horizon - tilt * 7, 20, 320)
@@ -438,7 +441,7 @@ class RoamScreen(View):
         self.brawl.release(self.floor(), self.app.chairs())
         self.app.my_seat = n
         self.hopper.reset()
-        self.card = True
+        self.card, self.left, self.chew = True, eat.MOUTHFULS, 0
         self.seat = x, z, side
         self.x, self.z, self.moving, self.focus = x, z + 3, False, 3
         self.yaw, self.horizon = self.face(), 62.0 if self.mode == "third" else 170.0
@@ -449,6 +452,23 @@ class RoamScreen(View):
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
         self.app.stand_up()
         self.x, self.z = self.around(x + side * 16, z + 30)
+
+    def mouthful(self):
+        """One sip or bite of what is in front of you."""
+        if self.chew > eat.CHEW - 12:           # finish the last one first
+            return
+        item = self.meal = self.app.floor.served[floor.YOU]
+        self.left -= 1
+        self.chew, self.focus = eat.CHEW, 3
+        app, sip = self.app, eat.drink(item)
+        if app.sound_ok and awards.sound_on(app.root):
+            if ("eat", sip) not in self.boings:
+                freq, _, channels = pygame.mixer.get_init()
+                self.boings["eat", sip] = pygame.mixer.Sound(buffer=eat.sound(sip, freq, channels).tobytes())
+            self.boings["eat", sip].play()
+        if self.left <= 0:                      # all gone
+            del app.floor.served[floor.YOU]
+            self.mmm, self.card = 90, False
 
     def holding_card(self):
         """Is the menu card up? Only a customer, sat down, with nothing on the way."""
@@ -502,7 +522,10 @@ class RoamScreen(View):
         elif self.ordered():
             pass
         elif floor.YOU in service.served:
-            out.append(("ENJOY IT", GOLD, "enjoy", None, 245, H - 52, 150))
+            label = "ENJOY IT"
+            if self.customer:
+                label = "TAKE A SIP" if eat.drink(service.served[floor.YOU]) else "TAKE A BITE"
+            out.append((label, GOLD, "enjoy", None, 245, H - 52, 150))
         elif not self.mmm and self.customer:
             if not self.card:
                 out.append(("MENU", GOLD, "card", None, 245, H - 52, 150))
@@ -554,6 +577,7 @@ class RoamScreen(View):
         elif name == "stand" and self.seat:
             self.stand()
         elif name == "order" and self.seat:
+            self.left, self.chew = eat.MOUTHFULS, 0
             self.app.floor.order(floor.YOU, arg, self.app.floor_clock)
             self.tally("ordered")
             self.focus = 3
@@ -561,6 +585,8 @@ class RoamScreen(View):
             self.thank()
         elif name == "clout":
             self.clout()
+        elif name == "enjoy" and floor.YOU in self.app.floor.served and self.customer:
+            self.mouthful()
         elif name == "enjoy" and floor.YOU in self.app.floor.served:
             del self.app.floor.served[floor.YOU]
             self.mmm, self.focus = 60, 3
@@ -895,7 +921,9 @@ class RoamScreen(View):
                 else:
                     says.append((x, z, 66, "bang", None))
         if self.seat:
-            if self.mmm:
+            if self.customer and self.chew and self.left > 0:
+                says.insert(0, (self.x, self.z, 66, None, eat.words(self.meal, self.left)))
+            elif self.mmm:
                 says.insert(0, (self.x, self.z, 66, "heart", "MMM, DELICIOUS!"))
             elif floor.YOU in said:
                 says.insert(0, (self.x, self.z, 66) + said[floor.YOU])
@@ -967,7 +995,10 @@ class RoamScreen(View):
             pygame.draw.ellipse(s, (122, 72, 46), (W // 2 - 186, H - 89, 372, 144))
             pygame.draw.ellipse(s, (150, 92, 56), (W // 2 - 164, H - 82, 328, 120))
         dish = eating and self.app.floor.served.get(floor.YOU)
-        if dish:
+        if self.customer and eating and (dish or self.mmm):      # your own, going down as you go
+            close = eat.dish(dish or self.meal, self.left if dish else 0)
+            s.blit(close, close.get_rect(midbottom=(W // 2, H - 56)))
+        elif dish:
             sprite = hd.made(*(hd.treat(floor.PASTRIES.index(dish) % 3) if dish in floor.PASTRIES else hd.cup()))
             big = pygame.transform.scale(sprite, (sprite.get_width() * 62 // sprite.get_height(), 62))
             s.blit(big, big.get_rect(midbottom=(W // 2, H - 62)))
@@ -1136,6 +1167,9 @@ class RoamScreen(View):
         name = dict(MODES)[self.mode]
         self.button(8, 8, 172, name, TEAL, "view")
         self.button(W - 172, 8, 164, "BACK" if self.guest else "BACK TO CAFE", ROSE, "back")
+        if self.customer and self.seat and self.mode != "third" and (self.mmm or self.chew and self.left > 0):
+            # your own thoughts would be behind the lens in these views, so they go just over the table
+            bubble(s, 320, 244, None, "MMM, DELICIOUS!" if self.mmm else eat.words(self.meal, self.left))
         if self.customer:
             rect(s, W - 8 - art.width("CUSTOMER") - 16, 38, art.width("CUSTOMER") + 16, 20, INK, GOLD)
             center(s, W - 16 - art.width("CUSTOMER") // 2, 43, "CUSTOMER", GOLD)
