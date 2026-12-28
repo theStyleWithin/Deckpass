@@ -143,9 +143,13 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 ![Free camera](docs/screens/free-camera.png)
 ![Ordering at your own table](docs/screens/order.png)
 
+### Jumping
+
+In third person your visitor can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch, and **+** to go back.
+
 ### Letting off steam
 
-Press A or click to punch whoever is in front of you. Left and right take turns; L1/R1 (Q/E) pick a hand, and holding A keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
+In first person press A to punch whoever is in front of you; in third person press X (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
 
 **For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
 

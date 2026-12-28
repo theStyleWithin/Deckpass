@@ -1,0 +1,90 @@
+"""Jumping about in third person: a run-up, a high jump if you hold the button, and landing on things.
+
+No pygame screen here, only the sums, so it can be checked by itself. Heights are in the same units
+as the room: a table top is TABLE_TOP off the floor.
+"""
+import array
+import math
+
+TABLE_TOP, COUNTER_TOP = 33, 40
+TOP_SPEED, SPEED_UP, SLOW_DOWN, AIR = 5.4, 1.1, 1.5, .55    # a frame; AIR is how much you can steer in a jump
+RUNNING = 45                    # frames of running before the faster pace
+SPRINT = 7.0
+JUMPS = (11.0, 12.2, 13.6)      # each jump made straight after the last goes higher
+GRAVITY_RISING, GRAVITY_LET_GO, GRAVITY_FALLING = .8, 2.2, 1.45
+ALWAYS_RISE = 3                 # frames that lift fully, so the shortest tap still clears a table
+COYOTE = 4                      # frames after walking off an edge when you may still jump
+EARLY = 5                       # a press this soon before landing still counts
+CHAIN = 8                       # frames after landing in which the next jump counts as "straight after"
+STEP = 4                        # this much of a ledge you simply walk up
+
+
+class Hopper:
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.up = self.rise = 0.0           # height of your feet, and how fast it is changing
+        self.vx = self.vz = 0.0
+        self.air = False
+        self.since_ground = self.since_land = 99
+        self.asked = 99                     # frames since jump was pressed
+        self.count = self.aloft = self.run = 0
+        self.squash = 0                     # frames of the little crouch on landing
+
+    def press(self):
+        self.asked = 0
+
+    def steer(self, dx, dz):
+        """Pick up speed towards (dx, dz), each -1 to 1; slide to a stop when let go."""
+        pushing = math.hypot(dx, dz)
+        if pushing > 1:
+            dx, dz = dx / pushing, dz / pushing
+        self.run = self.run + 1 if pushing > .9 else 0
+        top = SPRINT if self.run > RUNNING else TOP_SPEED
+        grip = (SPEED_UP if pushing else SLOW_DOWN) * (AIR if self.air else 1)
+        ax, az = dx * top - self.vx, dz * top - self.vz
+        far = math.hypot(ax, az)
+        if far > grip:
+            ax, az = ax / far * grip, az / far * grip
+        self.vx, self.vz = self.vx + ax, self.vz + az
+
+    def step(self, ground, holding):
+        """One frame up or down. ground: the height under you. Says "jump" or "land" when one happens."""
+        event = None
+        self.asked += 1
+        self.since_land += 1
+        self.squash = max(0, self.squash - 1)
+        if not self.air and self.up > ground:           # walked off an edge
+            self.air, self.rise = True, 0.0
+        self.since_ground = 0 if not self.air else self.since_ground + 1
+        if self.asked <= EARLY and (not self.air or self.since_ground <= COYOTE and self.rise <= 0):
+            self.count = (self.count + 1) % len(JUMPS) if self.since_land <= CHAIN else 0
+            self.rise, self.air, self.asked, self.since_ground, self.aloft = JUMPS[self.count], True, 99, 99, 0
+            self.squash = 0
+            event = "jump"
+        if self.air:
+            self.up += self.rise
+            self.aloft += 1
+            if self.rise > 0:
+                self.rise -= GRAVITY_RISING if holding or self.aloft <= ALWAYS_RISE else GRAVITY_LET_GO
+            else:
+                self.rise -= GRAVITY_FALLING
+            if self.up <= ground and self.rise <= 0:
+                self.up, self.rise, self.air = ground, 0.0, False
+                self.since_land, self.squash = 0, 4
+                event = event or "land"
+        else:
+            self.up = ground
+        return event
+
+
+def boing(count=0, rate=44100, channels=2):
+    """The jump's sound, made in code: a soft rising bloop, a little higher for each jump in a row."""
+    out, phase, long = array.array("h"), 0.0, int(rate * .14)
+    for n in range(long):
+        t = n / long
+        phase += (300 + 80 * count + 260 * math.sin(t * math.pi / 2)) / rate
+        wave = math.sin(math.tau * phase) + .25 * math.sin(math.tau * 2 * phase)
+        out.extend([int(wave * min(1, n / (rate * .006)) * (1 - t) ** 1.6 * 4200)] * channels)
+    return out

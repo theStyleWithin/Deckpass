@@ -15,6 +15,8 @@ from pathlib import Path
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 # never pop up Steam's keyboard by ourselves; Steam + X still opens it
 os.environ.setdefault("SDL_ENABLE_SCREEN_KEYBOARD", "0")
+# buttons by where they are, not what is printed on them: press() swaps A and B for Nintendo pads itself
+os.environ.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
 # Windows handhelds scale their screens by 150% or more: draw real pixels, or everything is blurred
 os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
 import pygame  # noqa: E402
