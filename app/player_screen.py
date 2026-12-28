@@ -1,4 +1,5 @@
 """The music player screen and the file picker."""
+import os
 from pathlib import Path
 
 import pygame
@@ -14,6 +15,16 @@ ROWS = 5
 
 def clock(value):
     return f"{int(value) // 60}:{int(value) % 60:02d}" if value else "-:--"
+
+
+def removable_drive():
+    """Windows' first card or stick, such as E:, or a path that is not there."""
+    import ctypes
+    import string
+    for letter in string.ascii_uppercase[2:]:
+        if ctypes.windll.kernel32.GetDriveTypeW(f"{letter}:\\") == 2 and Path(f"{letter}:\\").is_dir():
+            return Path(f"{letter}:\\")
+    return Path("no card")
 
 
 class PlayerScreen(Screens):
@@ -107,7 +118,7 @@ class PlayerScreen(Screens):
             lib.save()
             self.note = f"ADDED {count} SONGS"
         elif name == "sdcard":
-            self.folder = Path("/run/media")
+            self.folder = removable_drive() if os.name == "nt" else Path("/run/media")
             self.page = 0
             if not self.folder.is_dir():
                 self.folder, self.note = Path.home(), "NO SD CARD FOUND"

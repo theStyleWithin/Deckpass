@@ -12,7 +12,7 @@ _wanted, _worker, _lock = None, None, threading.Lock()
 
 
 def command():
-    image = os.environ.get("APPIMAGE")
+    image = os.environ.get("APPIMAGE") or os.environ.get("DECKPASS_EXE")
     if image:
         return [image, "--passing"]
     return [sys.executable, str(Path(__file__).resolve().parent / "passing.py")]
@@ -34,6 +34,12 @@ def sync(enabled):
     global _child
     if os.environ.get("DECKPASS_NO_SERVICE"):
         return "test"
+    if os.name == "nt":
+        import winstart
+        try:
+            return winstart.sync(enabled, command())
+        except OSError:
+            return "unavailable"
     try:
         unit = Path.home() / ".config/systemd/user" / NAME
         if shutil.which("systemctl") and systemctl("show-environment"):
@@ -91,6 +97,10 @@ def settle():
 def stop_child():
     global _child
     settle()
+    if os.name == "nt" and not os.environ.get("DECKPASS_NO_SERVICE"):
+        import winstart
+        if winstart.portable() and winstart.running():
+            winstart.ask_to_quit()          # the portable copy leaves nothing behind
     if _child and _child.poll() is None:
         _child.terminate()
     _child = None

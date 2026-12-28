@@ -58,7 +58,7 @@ def export(root, pids, folder):
     stamp = time.strftime("%Y-%m-%d-%H%M%S")
     path = Path(folder) / f"deckpass-backup-{stamp}{SUFFIX}"
     room = SHOT_ROOM
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as handle:
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb") as handle:
         with zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED) as out:
             for pid in pids:
                 if is_child(Me(family.folder_of(root, pid))):     # checked again, at the last moment

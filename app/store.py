@@ -1,10 +1,15 @@
 """Where things are saved, and saving them without leaving half a file behind."""
 import json
 import os
+import time
 from pathlib import Path
 
 
 def data_dir():
+    if os.name == "nt" and not os.environ.get("XDG_DATA_HOME"):
+        # the portable copy keeps its saves beside itself
+        return Path(os.environ.get("DECKPASS_HOME")
+                    or Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "Deckpass")
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
     return Path(base) / "deckpass"
 
@@ -21,20 +26,47 @@ def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(value))
         f.flush()
         os.fsync(f.fileno())    # a power cut must not leave empty settings, with the locks gone
+    replace(tmp, path)
+
+
+def replace(tmp, path):
+    """os.replace, patient with Windows, which refuses while another program is reading the file."""
+    for _ in range(20 if os.name == "nt" else 0):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            time.sleep(.01)
     os.replace(tmp, path)
+
+
+def lock_file(lock, wait=False):
+    """Lock an open file against other programs. OSError if it is taken and we are not waiting."""
+    if os.name != "nt":
+        import fcntl
+        fcntl.flock(lock, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return
+    import msvcrt
+    lock.seek(0)
+    while True:
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except OSError:
+            if not wait:
+                raise
+            time.sleep(.02)
 
 
 def single_instance(folder, name):
     """Hold a lock file for as long as the program runs, or exit."""
-    import fcntl
     folder.mkdir(parents=True, exist_ok=True)
-    lock = open(folder / name, "w")
+    lock = open(folder / name, "a")
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_file(lock)
     except OSError:
         lock.close()
         raise SystemExit("already running")

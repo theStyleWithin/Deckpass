@@ -8,7 +8,7 @@ import os
 import time
 from pathlib import Path
 
-from store import read_json
+from store import read_json, replace
 
 ASKS = ("tray", "window", "show", "sound", "close")
 
@@ -19,7 +19,7 @@ def _write(folder, name, value):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{name}.{os.getpid()}")
         tmp.write_text(json.dumps(value))
-        os.replace(tmp, path)
+        replace(tmp, path)
     except OSError:
         pass                        # a full disk: the buttons do nothing, and nothing else breaks
 

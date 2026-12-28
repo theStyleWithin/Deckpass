@@ -6,6 +6,7 @@ import io
 import os
 import random
 import sys
+import subprocess
 import threading
 import time
 import traceback
@@ -14,6 +15,8 @@ from pathlib import Path
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 # never pop up Steam's keyboard by ourselves; Steam + X still opens it
 os.environ.setdefault("SDL_ENABLE_SCREEN_KEYBOARD", "0")
+# Windows handhelds scale their screens by 150% or more: draw real pixels, or everything is blurred
+os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
 import pygame  # noqa: E402
 from pygame._sdl2 import controller  # noqa: E402
 
@@ -1316,6 +1319,14 @@ class App:
         self.leave()
 
 
+def passing_module():
+    if os.name == "nt":
+        import winpassing
+        return winpassing
+    import passing
+    return passing
+
+
 def main():
     parser = argparse.ArgumentParser(description="Deckpass: Cafe Deckadia")
     parser.add_argument("--windowed", action="store_true")
@@ -1325,11 +1336,10 @@ def main():
     parser.add_argument("--smoke", action="store_true", help="draw a few frames and exit (for testing)")
     args = parser.parse_args()
     if args.passing:
-        import passing
-        return passing.main()
+        return passing_module().main()
     if args.smoke:
         os.environ["DECKPASS_NO_SERVICE"] = "1"
-        import passing  # noqa: F401  (checks that its parts are in the build)
+        passing_module()        # checks that its parts are in the build
     lock = None
     if not args.smoke:
         try:        # two cafes open at once would overwrite each other's saves
@@ -1344,7 +1354,11 @@ def main():
         if app.restart:     # same process and lock, so nothing else can slip in
             service.settle()
             pygame.quit()
-            os.execv(sys.executable, [sys.executable, *sys.argv])
+            if os.name != "nt":
+                os.execv(sys.executable, [sys.executable, *sys.argv])
+            lock.close()            # Windows cannot swap a program in place: start a fresh one
+            lock = None
+            subprocess.Popen(service.command()[:1] + sys.argv[1:], close_fds=True)
     except Exception:
         try:
             data_dir().mkdir(parents=True, exist_ok=True)

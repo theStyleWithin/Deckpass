@@ -25,7 +25,7 @@ for secret in ("SECRETNOTE", "SECRETJOURNALGAME", "BRIDGE", "SECRETPLAN", "JOHN"
     assert secret not in text, secret
 assert set(body) <= {"v", "key", "name", "status", "picture", "last", "fav", "most", "device", "os", "bring", "look", "cafe"}, set(body)
 assert "cafe" in body and set(body["cafe"]) == {"p", "s", "c", "g"}
-source = (APP / "passing.py").read_text()
+source = (APP / "passcore.py").read_text()
 build = "\n".join(line.split("#")[0] for line in source[source.index("def build_card"):source.index("def header")].splitlines())
 assert "journal" not in build and "plans" not in build and '["played"]' not in build
 shutil.rmtree(root)

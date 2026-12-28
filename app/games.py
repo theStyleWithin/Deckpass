@@ -1,4 +1,5 @@
 """Names of installed Steam games, read from Steam's own files. Nothing is copied."""
+import os
 import re
 import time
 from pathlib import Path
@@ -23,12 +24,27 @@ def pairs(text, key):
     return re.findall(r'"%s"\s+"((?:[^"\\]|\\.)*)"' % key, text)
 
 
+def steam_roots(home):
+    """Where Steam might keep itself."""
+    home = Path(home)
+    roots = [home / ".local/share/Steam", home / ".steam/steam",
+             home / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+    if os.name == "nt" and home == Path.home():
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+                roots.append(Path(winreg.QueryValueEx(key, "SteamPath")[0]))
+        except OSError:
+            pass
+        roots += [Path(os.environ[k]) / "Steam" for k in ("ProgramFiles(x86)", "ProgramFiles") if os.environ.get(k)]
+    return list(dict.fromkeys(roots))
+
+
 def installed(home=None):
     """[(app id, name)] sorted by name, from every Steam library folder."""
     home = Path(home or Path.home())
     libraries = set()
-    for root in (home / ".local/share/Steam", home / ".steam/steam",
-                 home / ".var/app/com.valvesoftware.Steam/.local/share/Steam"):
+    for root in steam_roots(home):
         if (root / "steamapps").is_dir():
             libraries.add((root / "steamapps").resolve())
             try:
@@ -74,8 +90,7 @@ def usage(home=None):
     """{app id: (last played, minutes in the last two weeks)} from Steam's records."""
     home = Path(home or Path.home())
     found = {}
-    for root in (home / ".local/share/Steam", home / ".steam/steam",
-                 home / ".var/app/com.valvesoftware.Steam/.local/share/Steam"):
+    for root in steam_roots(home):
         for config in root.glob("userdata/*/config/localconfig.vdf"):
             try:
                 node = vdf(config.read_text(errors="replace"))

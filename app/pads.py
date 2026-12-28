@@ -1,5 +1,6 @@
 """Which controller is in use, and what its buttons are called."""
 import glob
+import os
 from pathlib import Path
 
 # names by physical position: bottom, right, left, top
@@ -15,6 +16,9 @@ TITLES = {"auto": "AUTO", "deck": "STEAM DECK", "xbox": "XBOX",
 
 
 def on_steam_deck(dmi="/sys/class/dmi/id/product_name"):
+    if os.name == "nt":             # a Deck running Windows
+        import hardware
+        return hardware.device() == "Steam Deck"
     try:
         return Path(dmi).read_text().strip() in ("Jupiter", "Galileo")
     except OSError:

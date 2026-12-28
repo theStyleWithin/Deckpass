@@ -7,11 +7,10 @@ Kept in the player's own folder on this device; nothing is sent anywhere. Both t
 background helper look, and whichever gets there first tells you, so a plan is told only once.
 """
 import datetime
-import fcntl
 from contextlib import contextmanager
 from pathlib import Path
 
-from store import read_json, write_json
+from store import lock_file, read_json, write_json
 
 WHEN = "%Y-%m-%d %H:%M"
 MOST, LONGEST = 100, 34
@@ -38,8 +37,8 @@ def load(folder):
 def changing(folder):
     """The plans, to be changed, with the other program kept waiting."""
     Path(folder).mkdir(parents=True, exist_ok=True)
-    with open(Path(folder) / "plans.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(Path(folder) / "plans.lock", "a") as lock:
+        lock_file(lock, wait=True)
         plans = load(folder)
         before = [dict(p) for p in plans]
         yield plans
