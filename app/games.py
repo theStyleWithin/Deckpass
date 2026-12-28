@@ -96,7 +96,9 @@ def played_on(day, home=None):
     """Names of the games Steam says were last started on that day ("2026-12-28"), latest first."""
     names = dict(installed(home))
     used = usage(home)
-    found = [a for a in names if used.get(a, (0, 0))[0] and time.strftime("%Y-%m-%d", time.localtime(used[a][0])) == day]
+    # a damaged record can hold a time no calendar has
+    found = [a for a in names if 0 < used.get(a, (0, 0))[0] < 4e9
+             and time.strftime("%Y-%m-%d", time.localtime(used[a][0])) == day]
     return [names[a] for a in sorted(found, key=lambda a: -used[a][0])]
 
 

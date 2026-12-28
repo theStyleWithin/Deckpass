@@ -46,6 +46,26 @@ rm -rf "$py"/{include,share,conda-meta,man} "$py"/lib/{tcl*,tk*,itcl*,pkgconfig}
   "$py"/lib/libtcl* "$py"/lib/libtk* \
   "$py"/lib/python3.12/{ensurepip,idlelib,tkinter,test,lib2to3,turtledemo} \
   "$py"/lib/python3.12/site-packages/{pip,pip-*,pygame/tests,pygame/docs,pygame/examples}
+
+# Slim it down. The python program is complete by itself, so the shared copy of it is a second one;
+# the rest is build tools, and libraries for things Deckpass never does (terminals, databases, Tk).
+lib="$py/lib"; dyn="$lib/python3.12/lib-dynload"
+find "$py/bin" -mindepth 1 ! -name python3.12 ! -name python3 -delete
+rm -rf "$lib"/libpython* "$lib"/lib{sqlite3,ncurses,ncursesw,readline,history,panel,panelw,menu,menuw,form,formw,gomp,itm,quadmath}.so* \
+  "$lib"/{sqlite*,thread*,cmake,terminfo} "$py"/x86_64-conda-linux-gnu "$py"/aarch64-conda-linux-gnu "$py"/compiler_compat \
+  "$dyn"/{_sqlite3,_tkinter,readline,_curses,_curses_panel}.*.so "$dyn"/_test* "$dyn"/xx* \
+  "$lib"/python3.12/{config-3.12-*,pydoc_data,unittest,turtle.py} \
+  "$lib"/python3.12/site-packages/{setuptools,setuptools-*,wheel,wheel-*,pycparser,pycparser-*,packaging,packaging-*,_distutils_hack,distutils-precedence.pth,bin}
+# Debugging notes inside the programs are of no use to a player. Python's own libraries only:
+# the ones that came in pip packages have been rewired, and stripping can break those.
+if [ "$arch" = x86_64 ]; then strip=strip; else strip=aarch64-linux-gnu-strip; fi
+if command -v "$strip" >/dev/null; then
+  "$strip" --strip-unneeded "$py"/bin/python3.12 "$dyn"/*.so
+  # some .so files here are little text notes for compilers, which strip rightly refuses
+  find "$lib" -maxdepth 1 -type f -name '*.so.*' -exec "$strip" --strip-unneeded {} \;
+else
+  echo "no $strip here: the $arch build keeps its debugging notes"
+fi
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 mkdir -p AppDir/app/music

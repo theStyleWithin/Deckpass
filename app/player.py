@@ -102,7 +102,7 @@ class Player:
             self.lofi()
 
     def update(self):
-        if self.current is None and self.data.get("seasonal") and self.data["track"] != of_the_day():
+        if self.current is None and not self.paused and self.data.get("seasonal") and self.data["track"] != of_the_day():
             self.lofi()                             # the date moved on while the cafe was open
         if self.ok and self.current and not self.paused and not pygame.mixer.music.get_busy():
             self.skip(finished=True)

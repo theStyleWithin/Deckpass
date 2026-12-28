@@ -357,8 +357,10 @@ class Cafe:
         return time.strftime("%Y-%m-%d", clock.now())
 
     def gift_waiting(self):
-        # only a later day counts, so turning the clock back hands out nothing
-        return self.today() > self.data["gift_day"]
+        # only a later day counts, so turning the clock back hands out nothing. A day far ahead
+        # was written while the clock was wrong, and must not stop the gifts for good.
+        ahead = time.strftime("%Y-%m-%d", time.localtime(time.mktime(clock.now()) + 7 * 86400))
+        return self.today() > self.data["gift_day"] or self.data["gift_day"] > ahead
 
     def take_gift(self):
         """A few coins once a day, for opening the cafe. Twice as many on a holiday."""

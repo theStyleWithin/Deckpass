@@ -6,6 +6,7 @@ import io
 import os
 import random
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -120,6 +121,7 @@ class App:
         self.canvas = pygame.Surface((W, H), pygame.SRCALPHA)
         self.scene_art = self.frame = None          # the HD room, and the room with the menus on it
         self.large, self.hidden = None, False       # the menus at HD size; nobody can see the window
+        self.behind_another = False                 # something else has the keyboard
         self.is_deck = pads.on_steam_deck()
         self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
@@ -240,12 +242,14 @@ class App:
         except (OSError, ValueError):
             self.card_id = ""
         self.pictures = {}          # decoded guest pictures
+        self.found, self.noted = None, -60.0
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
         self.antics = antics.Antics()                       # who the player is dangling
         self.brawl = punch.Brawl()                          # who has just been punched
         self.my_seat = None                                 # the chair you are sitting in
         self.noted = -60.0                                  # when the calendar last looked for a game
+        self.looking = self.found = None                    # that look, and what it found
         self.reminded = -60.0                               # and for a plan that is due
         self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
         self.demo_next = len(self.guests.all)
@@ -445,17 +449,10 @@ class App:
             self.screen = ArrangeScreen(self)
         elif name == "cafe":
             self.screen = self.home
-        elif name == "gift":
-            coins = self.cafe.take_gift()
-            if coins:
-                self.save()
-                self.say(f"TODAY'S GIFT: {coins} COINS!")
-        elif name == "polish":
-            if self.cafe.polish():
-                self.save()
-                self.say("ALL POLISHED AND SHINY UNTIL MIDNIGHT")
-            else:
-                self.say(f"A POLISH COSTS {state.POLISH} COINS")
+        elif name in ("gift", "polish"):
+            # that button is about to go: leave the selection where pressing again does no harm
+            self.screen.focus = next((i for i, b in enumerate(self.screen.buttons) if b[1] == "calendar"), 0)
+            self.spend(name)
         elif name == "calendar":
             self.screen = calendar_screen.CalendarScreen(self, self.screen)
         elif name == "music":
@@ -608,17 +605,46 @@ class App:
         clock.off = set(self.cafe.data["effects_off"])
 
     def note_game(self, force=False):
-        """Put the game being played today on the calendar. One a day, the latest; never a blocked one."""
+        """Put the game being played today on the calendar. One a day, the latest; never a blocked one.
+
+        Steam's records can be large, so the regular look happens on the side. force waits for it."""
         if not self.chosen or not self.me.data["done"] or not self.cafe.data["track_games"]:
             return
-        if not force and time.monotonic() - self.noted < 60:
+        if force:
+            self.noted = time.monotonic()
+            self.look_for_games()
+        elif time.monotonic() - self.noted >= 60 and not (self.looking and self.looking.is_alive()):
+            self.noted = time.monotonic()
+            self.looking = threading.Thread(target=self.look_for_games, daemon=True)
+            self.looking.start()
+        if not self.found:
             return
-        self.noted = time.monotonic()
-        day = playtime.date(time.time())
-        name = next((n for n in games.played_on(day) if not self.me.game_blocked(n)), None)
+        day, names = self.found
+        self.found = None
+        name = next((n for n in names if not self.me.game_blocked(n)), None)
         if name and self.cafe.data["played"].get(day) != name:
             self.cafe.data["played"][day] = name
             self.cafe.save()
+
+    def spend(self, name):
+        """The day's gift, or coins spent on a polish."""
+        if name == "gift":
+            coins = self.cafe.take_gift()
+            if coins:
+                self.save()
+                self.say(f"TODAY'S GIFT: {coins} COINS!")
+        elif self.cafe.polish():
+            self.save()
+            self.say("ALL POLISHED AND SHINY UNTIL MIDNIGHT")
+        else:
+            self.say(f"A POLISH COSTS {state.POLISH} COINS")
+
+    def look_for_games(self):
+        day = playtime.date(time.time())
+        try:
+            self.found = day, games.played_on(day)
+        except (OSError, ValueError, OverflowError) as e:
+            print("games:", e, file=sys.stderr)
 
     def stand_up(self):
         self.my_seat = None
@@ -1164,17 +1190,28 @@ class App:
         self.save()
         self.save_guests()
 
+    def watch_window(self, kind):
+        """Note whether anyone can see the window, and whether they are busy with something else."""
+        if kind in (pygame.WINDOWMINIMIZED, pygame.WINDOWHIDDEN):
+            self.hidden = True
+        elif kind in (pygame.WINDOWRESTORED, pygame.WINDOWSHOWN, pygame.WINDOWEXPOSED, pygame.WINDOWFOCUSGAINED):
+            self.hidden = False
+        if kind == pygame.WINDOWFOCUSLOST:
+            self.behind_another = True
+        elif kind in (pygame.WINDOWFOCUSGAINED, pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN, pygame.CONTROLLERBUTTONDOWN):
+            self.behind_another = False
+
+    def frame_rate(self):
+        """Full speed for someone looking; less for a window in the background; little for one unseen."""
+        return 5 if self.hidden else 15 if self.behind_another else 30
+
     def run(self, frames=None):
         clock = pygame.time.Clock()
         n = 0
         while self.running and (frames is None or n < frames):
-            dt = min(0.25, clock.tick(5 if self.hidden else 30) / 1000)     # no windfall after the Deck sleeps
+            dt = min(0.25, clock.tick(self.frame_rate()) / 1000)     # no windfall after the Deck sleeps
             for event in pygame.event.get():
-                if event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWHIDDEN):
-                    self.hidden = True
-                elif event.type in (pygame.WINDOWRESTORED, pygame.WINDOWSHOWN, pygame.WINDOWEXPOSED,
-                                    pygame.WINDOWFOCUSGAINED):
-                    self.hidden = False
+                self.watch_window(event.type)
                 self.handle(event)
             self.update(dt)
             if not self.hidden:             # nothing to paint for a window nobody can see

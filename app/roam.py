@@ -132,6 +132,7 @@ class RoamScreen(View):
         self.seat = None                        # (x, z, side) of the chair you are in
         self.offer = ()
         self.held_for = 0                       # ticks the punch button has been down
+        self.armed = False                      # only a press made in here starts the fists going
         self.mmm = 0                            # ticks left of enjoying your order
         self.faced = False
         self.brawl = app.brawl
@@ -222,7 +223,8 @@ class RoamScreen(View):
             x, z = self.around(x, z)
         if not self.seat:
             self.x, self.z = clamp(x, X0 + 14, X1 - 14), clamp(z, Z0 + 14, Z1 + 20)
-        self.held_for = self.held_for + 1 if self.holding() else 0
+        self.armed = self.armed and bool(self.holding())
+        self.held_for = self.held_for + 1 if self.armed else 0
         if self.held_for > punch.REPEAT:
             self.throw()                        # hold it down and keep swinging
         hit = self.brawl.step(self.folk, self.floor(), {} if self.guest else self.app.chairs())
@@ -403,6 +405,7 @@ class RoamScreen(View):
         elif button == "y" or button in ("a", "x") and self.mode == "free":
             self.act("view")
         elif button in ("a", "x"):
+            self.armed = button == "a"
             self.throw()
         elif button in ("l", "r"):              # that hand in particular
             self.throw(-1 if button == "l" else 1)

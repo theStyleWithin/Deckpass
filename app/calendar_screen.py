@@ -41,7 +41,7 @@ class CalendarScreen(View):
             app.screen = self.back
             return
         if name == "month":
-            months = self.year * 12 + self.month - 1 + arg
+            months = min(2199 * 12, max(1971 * 12, self.year * 12 + self.month - 1 + arg))
             self.year, self.month = months // 12, months % 12 + 1
             return
         if name == "day":

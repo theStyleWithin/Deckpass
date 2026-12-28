@@ -575,10 +575,6 @@ class CafeScreen(View):
         self.spot(wall_clock(app, s, 508, 3, right=True), "calendar")
         if app.cafe.polished():
             sparkle(s, app.tick)
-        else:
-            self.button(146, 4, 62, "POLISH", WOOD, "polish", h=16)
-        if app.cafe.gift_waiting():
-            self.button(82, 4, 58, "GIFT", ROSE, "gift", h=16)
         if art.HD:                      # the classic look has its key guide there; the clock still opens it
             self.button(566, 164, 70, "DATES", BTN, "calendar")
         self.button(566, 236, 70, "DISPLAY", BTN, "display")
@@ -629,12 +625,15 @@ class CafeScreen(View):
         if not sitting and not waiting and time.monotonic() >= app.message_until:
             center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
         self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
+        if app.cafe.gift_waiting():     # these two come and go, so they are listed last
+            self.button(82, 4, 58, "GIFT", ROSE, "gift", h=16)
+        if not app.cafe.polished():
+            self.button(146, 4, 78, f"POLISH {state.POLISH}", WOOD, "polish", h=16)
         if was:                                      # keep the outline on the same thing
             for i, b in enumerate(self.buttons):
                 if b[1:] == was:
                     self.focus = i
         self.outline(WHITE)
-
 
 class ArrangeScreen(View):
     def __init__(self, app):

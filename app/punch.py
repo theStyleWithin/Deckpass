@@ -90,7 +90,9 @@ class Brawl:
             return None
         state = self.hurt.get(key)
         if state is None:
-            who = folk[key]
+            who = folk.get(key)
+            if not who:
+                return None             # they left while the fist was on its way
             state = self.hurt[key] = {"x": who["x"], "z": who["z"], "home": (who["x"], who["z"]),
                                       "who": who, "hits": 0}
             if floor:

@@ -48,8 +48,14 @@ def changing(folder):
 
 
 def add(folder, at, text):
+    """False if the calendar is full of plans still to come. Old ones make room by themselves."""
     with changing(folder) as plans:
+        while len(plans) >= MOST and any(p["told"] for p in plans):
+            plans.remove(next(p for p in plans if p["told"]))       # the list is in time order
+        if len(plans) >= MOST:
+            return False
         plans.append({"at": at.strftime(WHEN), "text": text[:LONGEST], "told": False})
+    return True
 
 
 def remove(folder, plan):

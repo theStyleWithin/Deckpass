@@ -28,6 +28,7 @@ class DayScreen(View):
         soon = datetime.datetime.now() + datetime.timedelta(hours=1)
         self.hour = soon.hour if self.day == soon.date() else 18
         self.minute, self.note, self.page = 0, "", 0
+        self.settle = True                      # start the selection on a button that deletes nothing
 
     def mine(self):
         return [p for p in plans.load(self.app.folder) if p["at"].startswith(self.day.isoformat())]
@@ -47,7 +48,11 @@ class DayScreen(View):
         elif name == "page":
             self.page += 1
         elif name == "remove":
-            plans.remove(app.folder, arg)
+            try:
+                plans.remove(app.folder, arg)
+                self.settle = True              # one press, one plan gone
+            except OSError:
+                self.note = "COULD NOT SAVE"
         elif name == "write":
             if self.when() <= datetime.datetime.now():
                 self.note = "THAT TIME HAS ALREADY PASSED"
@@ -55,8 +60,11 @@ class DayScreen(View):
                 app.write_note(self.add)
 
     def add(self, words):
-        plans.add(self.app.folder, self.when(), words)
-        self.note = "IT'S ON THE CALENDAR"
+        try:
+            added = plans.add(self.app.folder, self.when(), words)
+            self.note = "IT'S ON THE CALENDAR" if added else "THE CALENDAR IS FULL: REMOVE A PLAN"
+        except OSError:
+            self.note = "COULD NOT SAVE"
 
     def press(self, button):
         if button in ("b", "start"):
@@ -104,4 +112,8 @@ class DayScreen(View):
             center(s, 320, 320, self.note, ROSE)
         center(s, 320, 336, "YOU GET A REMINDER AT THAT TIME.", WOOD)
         self.button(62, 354, 100, "BACK", BTN, "back")
+        if self.settle:
+            self.settle = False
+            names = [b[1] for b in self.buttons]
+            self.focus = names.index("write" if "write" in names else "back")
         self.outline()

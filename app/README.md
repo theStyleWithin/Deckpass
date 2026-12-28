@@ -40,7 +40,7 @@ The pixel letters are from font8x8_basic by Daniel Hepper, which is in the publi
 ## For developers
 
 Run from source with `pygame-ce`, `dbus-fast` and `cryptography` installed: `python app/deckpass.py --windowed`
-Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
+Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR` (add `aarch64` for ARM; install `binutils-aarch64-linux-gnu` first to keep that build small)
 
 ## HD look and achievements
 
