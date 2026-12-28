@@ -1,4 +1,5 @@
 """The cafe's saved layout and the rules for changing it. No drawing here."""
+import pads
 import copy
 import time
 
@@ -134,7 +135,7 @@ def default_state():
     pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in TABLE_SPOTS]
     pieces += [dict(p) for p in PLANTS]
     return {"version": 3, "coins": 200, "pieces": pieces, "stored": {},
-            "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
+            "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto", "layout": "auto", "binds": {},
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
@@ -194,6 +195,9 @@ def cleaned(saved):
         data["clock"] = "auto"
     if data["pad"] not in ("auto", "deck", "xbox", "playstation", "nintendo", "keyboard"):
         data["pad"] = "auto"
+    if data["layout"] not in pads.LAYOUTS:
+        data["layout"] = "auto"
+    data["binds"] = pads.valid_binds(data["binds"])
     data["counter"] = max(0, min(len(COUNTER), data["counter"]))
     data["gear"] = [g[0] for g in GEAR if g[0] in data["gear"]]
     data["cheats"] = {c: True for c in CHEATS if data["cheats"].get(c) is True}

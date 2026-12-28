@@ -524,7 +524,8 @@ class PorchScreen(roam.RoamScreen):
             pygame.draw.rect(s, TEAL, (*box, chesstable.SIDE, chesstable.SIDE), 3)
         else:
             self.outline()
-        hint = "A: PICK OR PUT DOWN   B: LET GO   X: TAKE BACK"
+        a, b, x = (self.app.button_name(n) for n in "abx")
+        hint = f"{a}: PICK OR PUT DOWN   {b}: LET GO   {x}: TAKE BACK"
         rect(s, 390 - art.width(hint) // 2 - 8, H - 20, art.width(hint) + 16, 16, INK, roam.BTN)
         center(s, 390, H - 16, hint, CREAM)
 

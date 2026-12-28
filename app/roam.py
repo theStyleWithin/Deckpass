@@ -227,8 +227,8 @@ class RoamScreen(View):
         """(forward, sideways, turn, look up or down, rise), each from -1 to 1."""
         keys = pygame.key.get_pressed()
         forward = (keys[pygame.K_w] or keys[pygame.K_UP]) - (keys[pygame.K_s] or keys[pygame.K_DOWN])
-        side = keys[pygame.K_d] - keys[pygame.K_a]
-        turn = keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]
+        side = keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]     # the arrows walk you about,
+        turn = keys[pygame.K_d] - keys[pygame.K_a]              # and A and D turn your head
         tilt = keys[pygame.K_f] - keys[pygame.K_r]
         rise = keys[pygame.K_e] - keys[pygame.K_q]
         for pad in self.app.pads.values():
@@ -239,7 +239,7 @@ class RoamScreen(View):
             side += axis(pygame.CONTROLLER_AXIS_LEFTX)
             turn += axis(pygame.CONTROLLER_AXIS_RIGHTX)
             tilt += axis(pygame.CONTROLLER_AXIS_RIGHTY)
-            rise += pad.get_button(pygame.CONTROLLER_BUTTON_RIGHTSHOULDER) - pad.get_button(pygame.CONTROLLER_BUTTON_LEFTSHOULDER)
+        rise += self.app.held("r") - self.app.held("l")
         return tuple(clamp(v, -1, 1) for v in (forward, side, turn, tilt, rise))
 
     def step(self):
@@ -315,10 +315,7 @@ class RoamScreen(View):
         return out
 
     def nintendo(self):
-        return self.app.pad_kind() == "nintendo"
-
-    def pad_held(self, *buttons):
-        return any(pad.get_button(b) for pad in self.app.pads.values() for b in buttons)
+        return self.app.behaves_nintendo()
 
     def jump_about(self, dx, dz):
         """A frame of moving on your feet: momentum, ledges and gravity. Gives the new place."""
@@ -381,10 +378,8 @@ class RoamScreen(View):
     def jumping(self):
         """Is the jump button being held down?"""
         keys = pygame.key.get_pressed()
-        buttons = (pygame.CONTROLLER_BUTTON_A,)
-        if self.nintendo():                     # B or A, the Nintendo way
-            buttons += (pygame.CONTROLLER_BUTTON_B,)
-        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or self.pad_held(*buttons)
+        held = self.app.held("a") or self.nintendo() and self.app.held("b")      # B or A, the Nintendo way
+        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or held
 
     def bounce(self):
         app, count = self.app, self.hopper.count
@@ -409,7 +404,7 @@ class RoamScreen(View):
 
     def holding(self):
         """Is a punch button being held down? A jumps, so X is the fist."""
-        return pygame.key.get_pressed()[pygame.K_x] or self.pad_held(pygame.CONTROLLER_BUTTON_X)
+        return pygame.key.get_pressed()[pygame.K_x] or self.app.held("x")
 
     def throw(self, hand=None):
         if self.mayhem.held:                    # your hands are full: a click or punch throws it
@@ -856,7 +851,7 @@ class RoamScreen(View):
         if self.leaving or self.asking:
             return []
         if not self.seat:
-            key = "Y" if self.nintendo() else "X"           # the left button, by its own name
+            key = self.app.button_name("x")
             offers = self.offers()
             left = 320 - len(offers) * 80 + 5
             return [(f"{key}: {label}" if n == 0 else label, colour, name, None, left + n * 160, H - 52, 150)
@@ -1638,17 +1633,19 @@ class RoamScreen(View):
             center(s, 320, 13, label, GOLD)
         from cafe_screens import wall_clock
         wall_clock(self.app, s, 320, 32 if self.guest else 8)
-        hint = "MOVE: STICK OR WASD   JUMP: A OR SPACE   " + self.way
+        hint = "MOVE: STICK OR ARROWS   JUMP: A OR SPACE   " + self.way
         if self.may_punch():
-            hint = "MOVE: STICK OR WASD   JUMP: A   PUNCH: X, L1, R1   " + self.way
+            a, x, l, r = (self.app.button_name(n) for n in "axlr")
+            hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   PUNCH: {x}, {l}, {r}   " + self.way
         if self.nintendo():
-            hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   " + self.way
+            a, b, x = (self.app.button_name(n) for n in "abx")
+            hint = f"MOVE: STICK   JUMP: {b} OR {a}   RUN" + (" + PUNCH" if self.may_punch() else "") + f": {x}   " + self.way
         if self.mode == "free":
-            hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   " + self.way
+            hint = "MOVE: ARROWS   TURN: A D   UP: " + self.app.button_name("r") + " OR E   " + self.way
         if self.leaving:
             hint = "SEE YOU SOON!   B OR ESC: GO NOW"
         if self.picking:
-            hint = "D-PAD: CHOOSE   A: PRESS IT   MOVE TO CARRY ON"
+            hint = f"D-PAD: CHOOSE   {self.app.button_name('a')}: PRESS IT   MOVE TO CARRY ON"
         if self.seat:
             waiting = self.ordered()
             if self.app.floor.waiting_on_you():

@@ -15,6 +15,47 @@ TITLES = {"auto": "AUTO", "deck": "STEAM DECK", "xbox": "XBOX",
           "playstation": "PLAYSTATION", "nintendo": "NINTENDO", "keyboard": "KEYBOARD"}
 
 
+# the buttons you may move about, by where they sit: (name, what it does in the game)
+BUTTONS = ("a", "b", "x", "y", "l", "r", "start")
+ACTIONS = ("CONFIRM / JUMP", "BACK", "USE / PUNCH", "VIEW / MUSIC", "LEFT", "RIGHT", "MENU / ARRANGE")
+LAYOUTS = {"auto": "LIKE ITSELF", "nintendo": "NINTENDO", "xbox": "XBOX"}
+
+
+def nintendo_like(layout, kind):
+    """Does confirm sit on the right? Chosen by you, or else by the controller in your hands."""
+    return layout == "nintendo" or layout == "auto" and kind == "nintendo"
+
+
+def swapped(button, nintendo):
+    return {"a": "b", "b": "a"}.get(button, button) if nintendo else button
+
+
+def action_of(button, binds, nintendo):
+    """What the button in this place does."""
+    return swapped(binds.get(button, button), nintendo)
+
+
+def place_of(action, binds, nintendo):
+    """Where the button for this sits."""
+    wanted = swapped(action, nintendo)
+    return next(b for b in BUTTONS if binds.get(b, b) == wanted) if wanted in BUTTONS else action
+
+
+def rebind(binds, action, button, nintendo):
+    """This button now does that. The one that did takes over its old job, so nothing is left without."""
+    old = place_of(action, binds, nintendo)
+    moved = dict(binds)
+    moved[old], moved[button] = binds.get(button, button), binds.get(old, old)
+    return {k: v for k, v in moved.items() if k != v}
+
+
+def valid_binds(binds):
+    """A saved mapping, only if every button still has exactly one job."""
+    if not isinstance(binds, dict) or not all(k in BUTTONS and v in BUTTONS for k, v in binds.items()):
+        return {}
+    return binds if sorted(binds.get(b, b) for b in BUTTONS) == sorted(BUTTONS) else {}
+
+
 def on_steam_deck(dmi="/sys/class/dmi/id/product_name"):
     if os.name == "nt":             # a Deck running Windows
         import hardware

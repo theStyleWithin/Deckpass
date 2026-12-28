@@ -581,11 +581,8 @@ class App:
             art.HD = self.hd_on()
             self.save()
         elif name == "padtype":
-            kinds = list(pads.TITLES)
-            d = self.data
-            d["pad"] = kinds[(kinds.index(d["pad"]) + 1) % len(kinds)] if d["pad"] in kinds else "auto"
-            self.say("BUTTONS: " + pads.TITLES[d["pad"]])
-            self.save()
+            import cafe_screens
+            self.screen = cafe_screens.ControllerScreen(self, self.screen)
 
     # ---- you, as others see you --------------------------------------------
     def my_picture(self):
@@ -1078,11 +1075,26 @@ class App:
         return pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, self.last_used,
                            self.handheld)
 
+    def behaves_nintendo(self):
+        return pads.nintendo_like(self.data["layout"], self.pad_kind())
+
     def press(self, button):
-        """button: a b x y l r start back ls rs (positions, not labels)."""
-        if self.pad_kind() == "nintendo":
-            button = {"a": "b", "b": "a"}.get(button, button)   # confirm is on the right
-        self.target().press(button)
+        """A controller button: a b x y l r start back ls rs (positions, not labels). Keys do not come here."""
+        self.target().press(pads.action_of(button, self.data["binds"], self.behaves_nintendo()))
+
+    def button_name(self, action):
+        """What is printed on the button, on the controller you hold, that does this."""
+        kind = self.pad_kind()
+        if kind == "keyboard":
+            return {"a": "ENTER", "b": "ESC", "x": "X", "y": "Y", "l": "Q", "r": "E", "start": "TAB"}[action]
+        place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
+        return dict(zip(pads.BUTTONS, (*pads.LABELS[kind], "PLUS" if kind == "nintendo" else "START")))[place]
+
+    def held(self, action):
+        """Is a controller button that does this being held down?"""
+        place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
+        raw = next((raw for raw, name in self.BUTTONS.items() if name == place), None)
+        return raw is not None and any(pad.get_button(raw) for pad in self.pads.values())
 
     def direction(self, dx, dy):
         self.target().move(dx, dy)
@@ -1142,7 +1154,9 @@ class App:
                     self.direction(*way)
             elif event.button in self.BUTTONS:
                 button = self.BUTTONS[event.button]
-                if self.first_report(button, event.instance_id):
+                if getattr(self.screen, "waiting", None) and button in pads.BUTTONS and not self.screens:
+                    self.screen.captured(button)        # CONTROLLER is listening for the new button
+                elif self.first_report(button, event.instance_id):
                     self.press(button)
         elif event.type == pygame.TEXTINPUT:
             if self.screens and isinstance(self.screens, Screens) and self.screens.typing:
@@ -1163,7 +1177,7 @@ class App:
                 if edit:
                     self.screens.act(edit)
             elif event.key in self.KEYS:
-                self.press(self.KEYS[event.key])
+                self.target().press(self.KEYS[event.key])      # keys keep their own jobs
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.target().tap(self.to_canvas(event.pos))
         elif event.type == pygame.MOUSEMOTION:

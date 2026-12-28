@@ -173,6 +173,10 @@ The other porch table has your game journal on it, by one of its chairs: sit the
 
 Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
 
+### Controller
+
+**CONTROLLER**, on the left of the main screen, shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, arranging, kitchen, activity pages, and journal and dates.
+
 ### Steam Deck trackpad
 
 The right trackpad moves a pointer: press or tap it to click, hold it pressed to drag. Deckpass reads the pad itself, because the library that reads the Deck's buttons switches the trackpads off while a game is open. If you launch through Steam, your Steam controller layout decides what the trackpads do instead: set the right one to *Mouse*.
@@ -185,7 +189,7 @@ There is no back button while walking about, so a stray press of B cannot throw 
 
 ### On-screen buttons
 
-While walking about, the sticks (or WASD) move and turn you, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
+While walking about, the sticks (or the arrow keys, with A and D to turn) move you about, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
 
 ### Customer mode
 

@@ -29,6 +29,7 @@ import report
 import state
 import journal_screen
 import pads
+import buttonmap
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
 from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES
@@ -666,7 +667,7 @@ class CafeScreen(View):
             self.button(4, 232, 70, "CUSTOMER", TEAL, "customer", h=22)     # come in as a guest would
         else:
             self.button(4, 232, 70, "CLOSET", BTN, "wardrobe", h=22)
-        top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))
+        top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("CONTROLLER", "padtype"))
                if not (put_away and b[1] == "parents")]
         for n, (label, name) in enumerate(top):
             self.button(4, 28 + n * 30, 70, label, BTN, name)
@@ -684,7 +685,7 @@ class CafeScreen(View):
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
-        a, _, x, y, _, _ = pads.LABELS[app.pad_kind()]
+        a, x, y = (app.button_name(n) for n in "axy")
         if art.HD:      # small key tags on the buttons, so nothing covers the guests
             for n, label in enumerate(("START", y, x)):
                 w = art.width(label) + 8
@@ -914,7 +915,7 @@ class ArrangeScreen(View):
             picked = n == self.category
             self.button(2, 21 + n * 23, 74, name.upper(), GOLD if picked else BTN, "category", n,
                         h=22, ink=INK if picked else CREAM)
-        a, _, x, y, l, r = pads.LABELS[app.pad_kind()]
+        a, x, y, l, r = (app.button_name(n) for n in "axylr")
         lines = []
         for button, what in ((a, "PICK"), (x, "STORE"), (y, "PAINT"), (f"{l}/{r}", "TABS")):
             one = f"{button} {what}"
@@ -1669,6 +1670,83 @@ class DisplayScreen(View):
             self.button(156, 278, 328, "MINIMIZE TO TRAY", WOOD, "minimize")
             center(s, 320, 307, "STILL RUNNING. OPEN IT FROM THE TRAY ICON.", WOOD)
         self.button(278, 334, 84, "CLOSE", WOOD, "close")
+
+
+class ControllerScreen(View):
+    """What you hold, how its buttons act, and which button does what."""
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+        self.waiting, self.since = None, 0.0      # the action listening for its new button
+
+    def act(self, name, arg=None):
+        app, data = self.app, self.app.data
+        if name != "map":
+            self.waiting = None
+        if name == "close":
+            app.screen = self.back
+        elif name == "kind":
+            kinds = list(pads.TITLES)
+            data["pad"] = kinds[(kinds.index(data["pad"]) + 1) % len(kinds)]
+            app.save()
+        elif name == "layout":
+            data["layout"] = arg
+            app.save()
+        elif name == "map":
+            self.waiting, self.since = arg, time.monotonic()
+        elif name == "buttonmap":
+            app.screen = buttonmap.ButtonMapScreen(app, self)
+        elif name == "reset":
+            data["pad"], data["layout"], data["binds"] = "auto", "auto", {}
+            app.save()
+
+    def captured(self, button):
+        self.app.data["binds"] = pads.rebind(self.app.data["binds"], self.waiting, button, self.app.behaves_nintendo())
+        self.waiting = None
+        self.app.save()
+
+    def press(self, button):
+        if self.waiting:                    # only the keyboard gets here: it calls it off
+            self.waiting = None
+        elif button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        app, data = self.app, self.app.data
+        if self.waiting and time.monotonic() - self.since > 8:
+            self.waiting = None
+        dim_behind(app, s)
+        rect(s, 76, 8, 488, 384, CREAM, INK)
+        text(s, 92, 20, "CONTROLLER", WOOD)
+        rect(s, 92, 34, 456, 2, GOLD)
+        pad = next((p.name for p in app.pads.values()), "NONE PLUGGED IN")
+        text(s, 92, 44, "DETECTED: " + "".join(c if c in art.FONT else " " for c in pad.upper())[:38], INK)
+        text(s, 92, 66, "I AM HOLDING", INK)
+        shown = pads.TITLES[data["pad"]]
+        if data["pad"] == "auto":
+            shown = f"AUTO ({pads.TITLES[app.pad_kind()]})"
+        self.button(240, 60, 308, shown, BTN, "kind", h=22)
+        text(s, 92, 94, "BUTTONS ACT", INK)
+        for n, (key, label) in enumerate(pads.LAYOUTS.items()):
+            self.button(240 + n * 104, 88, 100, label, TEAL if data["layout"] == key else BTN, "layout", key, h=22)
+        center(s, 320, 118, "CONFIRM IS ON THE " + ("RIGHT" if app.behaves_nintendo() else "BOTTOM"), TEAL)
+        rect(s, 92, 132, 456, 2, GOLD)
+        for n, (action, label) in enumerate(zip(pads.BUTTONS, pads.ACTIONS)):
+            y = 142 + n * 27
+            text(s, 92, y + 7, label, INK)
+            picked = self.waiting == action
+            name = "PRESS A BUTTON" if picked else app.button_name(action)
+            self.button(344, y, 204, name, GOLD if picked else BTN, "map", action, h=23, ink=INK if picked else CREAM)
+        center(s, 320, 336, "PICK A LINE, THEN PRESS THE BUTTON YOU WANT.", WOOD)
+        self.button(92, 354, 150, "RESET", WOOD, "reset")
+        self.button(254, 354, 196, "BUTTON MAP", TEAL, "buttonmap")
+        self.button(464, 354, 84, "CLOSE", WOOD, "close")
+        self.outline(WHITE)
 
 
 class PluginsScreen(View):
