@@ -27,8 +27,8 @@ CAFE_DOOR = (88.0, 300.0)
 STEPS = (552.0, 300.0)
 START = (200.0, 345.0)
 REACH, FAR_REACH = 66, 130
-STEEP = {"third": 130.0, "first": 205.0, "free": 180.0}       # a level look, out over the valley
-SEATED = {"third": 112.0, "first": 205.0, "free": 205.0}
+STEEP = {"third": 165.0, "first": 235.0, "free": 222.0}       # a level look, out over the valley
+SEATED = {"third": 150.0, "first": 225.0, "free": 225.0}
 _made = {}
 
 
@@ -92,6 +92,7 @@ class PorchScreen(roam.RoamScreen):
         self.x, self.z = START
         self.horizon = STEEP[self.mode]
         self.room = PorchRoom()
+        self.picture = pygame.Surface((W, H), pygame.SRCALPHA)     # see-through wherever the view is
         self.coming = None              # [item, frames] while she is bringing it out
         self.serving = 0                # frames she stays after setting it down
 
@@ -245,10 +246,10 @@ class PorchScreen(roam.RoamScreen):
         styles = self.app.cafe.data["styles"]
         for x in range(roam.X0 + 29, roam.X1 - 10, 58):
             out.append((float(x), float(RAIL), [part(rail(), 40)]))
-        for x in (roam.X0 + 8, 320, roam.X1 - 8):
+        for x in (roam.X0 + 8, roam.X1 - 8):       # nothing in the middle of the view
             out.append((float(x), RAIL + 6.0, [part(lantern(), 82)]))
-        for x, z in ((60, RAIL + 30), (580, RAIL + 30), (320, RAIL + 22)):
-            out.append((float(x), float(z), [sprite(hd.decor("plant" if x == 320 else "palm", 0, styles["lights"]), 18)]))
+        for x, z in ((60, RAIL + 30), (580, RAIL + 30)):
+            out.append((float(x), float(z), [sprite(hd.decor("palm", 0, styles["lights"]), 18)]))
         cup = self.app.floor.served.get(floor.YOU)
         for n, (x, z) in enumerate(TABLES):
             parts = [sprite(hd.table("oak", 0), 31), sprite(hd.candle(), 30, 0, 33)]
@@ -284,11 +285,15 @@ class PorchScreen(roam.RoamScreen):
             out.append(self.mine)
         return out, says
 
+    def backdrop(self, scene):
+        """The valley goes straight onto the HD picture, sharper than the porch in front of it."""
+        vista.draw(scene, self.view[3], self.horizon * scene.get_height() / H, self.app.tick)
+
     def render(self):
         hd.BIG_HEADS = self.app.cafe.cheat("bigheads")
         self.view = self.camera()
         s, tick = self.picture, self.app.tick
-        vista.draw(s, self.view[3], self.horizon, tick)
+        s.fill((0, 0, 0, 0))
         self.ground(s)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
@@ -300,7 +305,7 @@ class PorchScreen(roam.RoamScreen):
         dark = {"night": 1.0, "sunset": .55, "sunrise": .4}.get(clock.phase(), .12)
         for x, z in TABLES:
             self.glow(s, x, z, 40, 34, tuple(int(c * (.3 + .7 * dark)) for c in (130, 76, 30)))
-        for x in (roam.X0 + 8, 320, roam.X1 - 8):
+        for x in (roam.X0 + 8, roam.X1 - 8):
             self.glow(s, x, RAIL + 6, 72, 34, tuple(int(c * dark) for c in (150, 108, 52)))
         # the eaves overhead, strung with little lights
         s.fill((74, 46, 40), (0, 0, W, 9)); s.fill((150, 104, 66), (0, 9, W, 4)); s.fill(INK, (0, 13, W, 2))

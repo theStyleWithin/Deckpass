@@ -2,6 +2,7 @@
 """Deckpass: pass people, and they visit your Cafe Deckadia."""
 import argparse
 import array
+import math
 import io
 import os
 import random
@@ -57,6 +58,7 @@ from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from wardrobe import WardrobeScreen  # noqa: E402
 from roam import RoamScreen  # noqa: E402
+from porch import PorchScreen
 from setup_screens import Screens  # noqa: E402
 import boss  # noqa: E402
 import state  # noqa: E402
@@ -110,6 +112,7 @@ class App:
         self.in_tray, self.noted_window = False, 0.0
         self.told_tray = (0.0, None)
         self.rain_channel, self.quiet = None, False
+        self.falls_sound, self.falls_channel, self.falls_loud = None, None, 0.0
         self.hail = boss.Hail()
         traylink.cafe_gone(folder)          # nothing left over from last time
         # the demo keeps its own cafe, so it never touches the real one
@@ -1017,6 +1020,31 @@ class App:
         if counted and self.data["notify"]:
             self.play_chime()
 
+    def waterfall(self):
+        """Out on the porch you can hear the falls. Step indoors, or away, and it fades out."""
+        here = (isinstance(self.screen, PorchScreen) and not self.screens and not self.quiet
+                and not (self.hidden or self.in_tray))
+        if not self.sound_ok:
+            return
+        want = .55 if here and awards.sound_on(self.root) else 0.0
+        self.falls_loud += max(-.03, min(.012, want - self.falls_loud))
+        if self.falls_loud <= 0:
+            self.falls_loud = 0.0
+            if self.falls_channel:
+                self.falls_channel.stop()
+                self.falls_channel = None
+            return
+        if not self.falls_channel:
+            if self.falls_sound is None:
+                self.falls_sound = pygame.mixer.Sound(str(hd.FOLDERS[0] / "waterfall.ogg"))
+            self.falls_channel = self.falls_sound.play(loops=-1)
+        if self.falls_channel:
+            # it comes from where the falls are in the view, and swells a little toward the railing
+            near = 1.0 - .25 * min(1.0, max(0.0, (self.screen.z - 200) / 200)) if here else .75
+            turn = math.sin(getattr(self.screen, "yaw", 0.0) + .5) if here else 0.0
+            loud = self.falls_loud * near
+            self.falls_channel.set_volume(loud * (1 + .35 * min(0, -turn)), loud * (1 - .35 * max(0, turn)))
+
     # ---- sound and saving ---------------------------------------------------
     def volume(self):
         if self.sound_ok:
@@ -1199,6 +1227,7 @@ class App:
         self.simulate(dt)
         self.serve_tables()
         self.goof_about()
+        self.waterfall()
         if isinstance(self.screen, RoamScreen) and not self.screens:
             self.screen.step()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):

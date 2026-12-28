@@ -1480,12 +1480,19 @@ class RoamScreen(View):
             piece.blit(pygame.transform.smoothscale(small, band.size), (0, 0))
         return says
 
+    def backdrop(self, scene):
+        """Whatever lies beyond the room. Indoors, nothing does."""
+
     def draw(self, s):
         from cafe_screens import bubble
         self.s, self.buttons = s, []
         says = self.render()
         scene = self.app.scene_surface()
-        pygame.transform.scale(self.picture, scene.get_size(), scene)
+        self.backdrop(scene)
+        if self.picture.get_flags() & pygame.SRCALPHA:      # something shows from behind it
+            scene.blit(pygame.transform.scale(self.picture, scene.get_size()), (0, 0))
+        else:
+            pygame.transform.scale(self.picture, scene.get_size(), scene)
         scene.blit(*hd.layer("vignette"))
         s.fill((0, 0, 0, 0))
         art.behind = scene

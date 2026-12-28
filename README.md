@@ -161,7 +161,7 @@ Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 
 
 ### The porch
 
-The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted valley: peaks, a floating isle with its waterfall, a lake and blossom trees, changing with the hour and the season. You cannot walk out into it; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in.
+The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted valley: clouds and snow peaks, floating isles, a waterfall tumbling into a mirror lake, villages and flower meadows, changing with the hour and the season. You can hear the falls in the distance, only while you are out there (`SOUND` in the awards tab turns them off too). You cannot walk out into it; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in.
 
 There is no back button while walking about, so a stray press of B cannot throw you out. The way home is at the **WAY HOME** signpost on the porch: **MAIN SCREEN**, then choose **STAY** or **MAIN SCREEN**. A customer gets waved off on the way. (Visiting a friend's cafe, their front door leads straight back.)
 
