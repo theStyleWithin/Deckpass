@@ -29,6 +29,7 @@ class Player:
         self.data, self.library, self.ok = data, library, sound_ok
         self.queue, self.current = [], None     # your songs; None means lofi
         self.paused, self.offset = False, 0.0
+        self.quiet = False                      # hushed from the tray, whatever the player chose
 
     def _start(self, path, loops=0, at=0.0):
         self.paused, self.offset = False, at
@@ -37,6 +38,8 @@ class Player:
         try:
             pygame.mixer.music.load(str(path))
             pygame.mixer.music.play(loops=loops, start=at)
+            if self.quiet:
+                pygame.mixer.music.pause()
             return True
         except (pygame.error, OSError) as e:
             print("music:", e, file=sys.stderr)
@@ -83,8 +86,15 @@ class Player:
 
     def pause(self):
         self.paused = not self.paused
+        self._play_or_not()
+
+    def hush(self, quiet):
+        self.quiet = quiet
+        self._play_or_not()
+
+    def _play_or_not(self):
         if self.ok:
-            pygame.mixer.music.pause() if self.paused else pygame.mixer.music.unpause()
+            pygame.mixer.music.pause() if self.paused or self.quiet else pygame.mixer.music.unpause()
 
     def position(self):
         if not self.ok:
@@ -104,5 +114,5 @@ class Player:
     def update(self):
         if self.current is None and not self.paused and self.data.get("seasonal") and self.data["track"] != of_the_day():
             self.lofi()                             # the date moved on while the cafe was open
-        if self.ok and self.current and not self.paused and not pygame.mixer.music.get_busy():
+        if self.ok and self.current and not self.paused and not self.quiet and not pygame.mixer.music.get_busy():
             self.skip(finished=True)

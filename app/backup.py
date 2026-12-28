@@ -11,14 +11,16 @@ import zipfile
 from pathlib import Path
 
 import family
+import journal
 from me import Me
 from store import write_json
 
 SUFFIX = ".deckpass"
-NAMES = re.compile(r"(main|p[0-9]{1,3})/(profile\.json|plans\.json|cafe\.json|guests\.json|key|card\.jpg|picture\.png"
+NAMES = re.compile(r"(main|p[0-9]{1,3})/(profile\.json|plans\.json|journal\.json|journal/[0-9a-f]{16}\.png|cafe\.json|guests\.json|key|card\.jpg|picture\.png"
                    r"|pictures/[0-9a-f]{16}\.jpg)")
-PARTS = ("plans.json", "profile.json", "cafe.json", "guests.json", "key", "card.jpg", "picture.png")
+PARTS = ("journal.json", "plans.json", "profile.json", "cafe.json", "guests.json", "key", "card.jpg", "picture.png")
 MOST_FILES, MOST_ONE, MOST_ALL = 4000, 4_000_000, 60_000_000
+SHOT_ROOM = 40_000_000          # journal screenshots that fit in one file, the newest first
 
 
 def is_child(me):
@@ -55,6 +57,7 @@ def export(root, pids, folder):
     """Write the chosen profiles to a new file and return it."""
     stamp = time.strftime("%Y-%m-%d-%H%M%S")
     path = Path(folder) / f"deckpass-backup-{stamp}{SUFFIX}"
+    room = SHOT_ROOM
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as handle:
         with zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED) as out:
             for pid in pids:
@@ -62,6 +65,11 @@ def export(root, pids, folder):
                     continue
                 source = family.folder_of(root, pid)
                 files = [source / part for part in PARTS] + sorted((source / "pictures").glob("*.jpg"))
+                for e in journal.load(source):
+                    shot = journal.shot_path(source, e["shot"])
+                    if e["shot"] and shot.is_file() and shot.stat().st_size <= min(room, MOST_ONE):
+                        room -= shot.stat().st_size
+                        files.append(shot)
                 for file in files:
                     name = f"{pid}/{file.relative_to(source).as_posix()}"
                     if file.is_file() and not file.is_symlink() and NAMES.fullmatch(name):
@@ -140,7 +148,8 @@ def restore(root, current, incoming):
             continue
         folder = family.folder_of(root, target)
         folder.mkdir(parents=True, exist_ok=True)
-        for old in [folder / part for part in PARTS] + list((folder / "pictures").glob("*.jpg")):
+        parts = [p for p in PARTS if p != "journal.json" or p in incoming[source]["files"]]    # an older backup
+        for old in [folder / part for part in parts] + list((folder / "pictures").glob("*.jpg")):
             old.unlink(missing_ok=True)
         for name, data in incoming[source]["files"].items():
             file = folder / name

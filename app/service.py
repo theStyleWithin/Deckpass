@@ -3,10 +3,12 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 NAME = "deckpass-passing.service"
 _child = None
+_wanted, _worker, _lock = None, None, threading.Lock()
 
 
 def command():
@@ -58,8 +60,37 @@ def sync(enabled):
         return "unavailable"
 
 
+def request(enabled):
+    """sync() off the main thread: asking systemd can take a second, and the cafe should not wait."""
+    global _wanted, _worker
+
+    def work():
+        global _wanted, _worker
+        while True:
+            with _lock:
+                if _wanted is None:
+                    _worker = None
+                    return
+                now, _wanted = _wanted, None
+            sync(now)           # only ever one at a time, and the latest wish wins
+
+    with _lock:
+        _wanted = enabled
+        if _worker is None:
+            _worker = threading.Thread(target=work)
+            _worker.start()
+
+
+def settle():
+    """Wait for the last request to be carried out."""
+    worker = _worker
+    if worker:
+        worker.join(timeout=30)
+
+
 def stop_child():
     global _child
+    settle()
     if _child and _child.poll() is None:
         _child.terminate()
     _child = None

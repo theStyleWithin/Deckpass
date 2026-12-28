@@ -5,6 +5,7 @@ import time
 import art
 import clock
 import day_screen
+import journal_screen
 import hd
 import plans
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, text
@@ -39,6 +40,9 @@ class CalendarScreen(View):
         app, data = self.app, self.app.cafe.data
         if name == "close":
             app.screen = self.back
+            return
+        if name == "journal":
+            app.screen = journal_screen.JournalScreen(app, self)
             return
         if name == "month":
             months = min(2199 * 12, max(1971 * 12, self.year * 12 + self.month - 1 + arg))
@@ -124,7 +128,7 @@ class CalendarScreen(View):
         if coming:
             at = plans.moment(coming["at"])
             words = f"NEXT: {at.day} {MONTHS[at.month - 1][:3]} {day_screen.printable(coming['text'])}"
-            text(s, 62, 320, art.fit(words, 42), ROSE)
+            text(s, 62, 320, art.fit(words, 33), ROSE)
         center(s, 188, 336, "PICK A DAY TO PLAN.", WOOD)
         text(s, 336, 232, "CLOCK")
         self.button(482, 224, 96, "24 HOUR" if long else "12 HOUR", BTN, "hours")
@@ -132,4 +136,5 @@ class CalendarScreen(View):
                                    "WHENEVER YOU LIKE.")):
             text(s, 336, 262 + n * 16, words, WOOD)
         self.button(62, 354, 100, "CLOSE", WOOD, "close")
+        self.button(172, 354, 110, "JOURNAL", TEAL, "journal")
         self.outline()

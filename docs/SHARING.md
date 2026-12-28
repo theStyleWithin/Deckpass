@@ -27,6 +27,7 @@ encrypted.
 
 - Your calendar: plans, notes, dates, times and reminders (**hard rule**)
 - Your game diary, the game marked on each calendar day (**hard rule**)
+- Your game journal: notes, game tags and screenshots (**hard rule**)
 - Play time records and activity tracking
 - PINs, parental controls and family profiles
 - Your block list and blocked games
@@ -41,7 +42,7 @@ encrypted.
 - Nearby devices can tell that a Deckpass is around.
 - Your computer's own Bluetooth name is handled by your system, not by Deckpass, and others may see it.
   Do not put your real name in it.
-- A backup you export holds your calendar and saves. It is a file you move yourself; Deckpass never sends it.
+- A backup you export holds your calendar, journal and saves. It is a file you move yourself; Deckpass never sends it.
 - Deckpass has no server and no developer dashboard.
 
 To check the rules against the code, run `python3 tools/check_sharing.py` (needs Deckpass's Python packages).

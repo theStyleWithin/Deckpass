@@ -24,7 +24,7 @@ After setup, Deckpass runs a small service as your user (`deckpass-passing.servi
 
 ## Tray icon
 
-While passing is on, the helper puts a coffee cup in the system tray. The dot on it is a health light (**green** when Bluetooth is on, **red** when it is off) and the cup is gold while passing, grey when not. Its menu has the status, how many visitors are waiting, **Open Deckpass**, **Pause passing**, **Turn Bluetooth on for me** and **Quit until next start**. **Turn Bluetooth on for me** is off unless you tick it; ticked, the helper switches Bluetooth back on whenever it finds it off, in Game Mode too. If your PC only lets an administrator do that, ticking the box brings up the system password prompt once; nothing permanent is changed, and it never prompts on its own. Untick and tick again to be asked again. Opening the cafe ends a pause.
+While passing is on, the helper puts a coffee cup in the system tray. The dot on it is a health light (**green** when Bluetooth is on, **red** when it is off) and the cup is gold while passing, grey when not. Its menu has the status, how many visitors are waiting, **Open Deckpass**, **Open in a window**, **Minimize to tray**, **Pause cafe sounds**, **Close the cafe**, **Pause passing**, **Turn Bluetooth on for me** and **Quit until next start**. **Turn Bluetooth on for me** is off unless you tick it; ticked, the helper switches Bluetooth back on whenever it finds it off, in Game Mode too. If your PC only lets an administrator do that, ticking the box brings up the system password prompt once; nothing permanent is changed, and it never prompts on its own. Untick and tick again to be asked again. Opening the cafe ends a pause.
 
 When someone passes, a system notification says **Deckpass received 1 visitor!** and counts up through the day. It names nobody. Game Mode does not show these. Steam's Game Mode has no tray; the helper still runs there.
 
@@ -52,6 +52,7 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR` (add `aarch64` f
 - `wear.py, frames.py  drawing them
 - `roam.py           first person, third person and free camera
 - `punch.py          punching in the camera views, and how people take it
+  traylink.py       how the cafe and the tray icon talk
   day_screen.py     one day of the calendar: the game played and your plans
   plans.py          plans and their reminders
   clock.py          the system time, and what the sky is doing
@@ -65,3 +66,5 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR` (add `aarch64` f
 - `simulate.py` makes the pretend visitors of simulated passing. Its game list is what children read.
 - `backup.py` exports and imports profiles. It must never include a child's; see `NAMES` for all a file may hold.
 - `steam.py` is ADD TO STEAM: it asks Steam to add the AppImage, and edits none of Steam's files.
+
+`journal.py` and `journal_screen.py` are the game journal. Like the calendar, it is never sent by passing.

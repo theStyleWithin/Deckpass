@@ -22,6 +22,7 @@ import recipes
 import steam
 import report
 import state
+import journal_screen
 import pads
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
@@ -181,6 +182,9 @@ def draw_room_hd(app, s, spread, show=None):
         x, y = service.waitress
         moving = service.walking()
         shout, arm, hop = said.get("waitress"), 1 if service.carrying() else 0, 0
+        hail = app.hail.saying(app.tick)
+        if hail and hail[0] == "waitress" and not shout:
+            shout, arm = (None, hail[1]), app.tick // 8 % 2       # with a wave
         if not service.job and not moving and not service.entering:     # nothing to do: cheer the room up
             beat = tick % 300
             if 120 <= beat < 210:
@@ -272,10 +276,13 @@ def draw_room_hd(app, s, spread, show=None):
             hd.steam(scene, sx + there[0] * .48 * per, top - .1 * per, tick, i * 3)
     while movers:
         movers.pop(0)[1]()
+    hail = app.hail.saying(app.tick) if lively else None
+    if hail and hail[0] == "barista" and data["staff"] == "npc" and "barista" not in said:
+        said["barista"] = (None, hail[1])
     if "barista" in said and not (goof and goof.out("barista")):     # hard at work behind the counter
         staff = [] if data["staff"] == "npc" else app.staff()
         bx, by = hd.project(hd.STAFF_X[0] if staff else -1.5, 2.1, 10.45)
-        if service.job["phase"] == "make":
+        if service.job and service.job["phase"] == "make":
             hd.steam(scene, bx + 30, by + 30, tick, 1)
         talk_heads.append((int(bx / 2), int(by / 2) - 6) + said["barista"])
     scene.blit(*hd.layer("gate"))
@@ -304,7 +311,11 @@ def draw_room_hd(app, s, spread, show=None):
         if not away:
             hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True, nod=nod),
                      1.05, lean if beat // 6 % 2 else 0, .05, 24)
-        if lively and not away and not greeting and not app.guests.at_gate() and 210 <= beat < 290:
+        hail = app.hail.saying(app.tick) if lively else None
+        if hail and hail[0] == "doorman" and not away:
+            gx, gy = hd.project(1.05, 2.0, .05)
+            talk_heads.append((int(gx / 2), int(gy / 2) - 34, None, hail[1]))
+        elif lively and not away and not greeting and not app.guests.at_gate() and 210 <= beat < 290:
             gx, gy = hd.project(1.05, 2.0, .05)
             line = GLARES[tick // 420 % len(GLARES)]
             talk_heads.append((int(gx / 2), int(gy / 2) - 34, None, line) if len(said) == 0 else
@@ -424,6 +435,11 @@ def draw_room(app, s, arranging=False, show=None):
         see_off(app, s)
     else:
         art.doorman(s, 356, 330)
+    hail = app.hail.saying(app.tick) if app.screen is app.home and not show else None
+    if hail and hail[0] == "doorman":
+        bubble(s, 366, 326, words=hail[1])
+    elif hail and hail[0] == "barista" and data["staff"] == "npc":
+        bubble(s, 320, 66, words=hail[1])
     return sitting
 
 
@@ -515,6 +531,9 @@ class CafeScreen(View):
         if name == "display":
             self.app.screen = DisplayScreen(self.app, self)
             return
+        if name == "journal":
+            self.app.screen = journal_screen.JournalScreen(self.app, self)
+            return
         if name == "cheats":
             self.app.screen = CheatsScreen(self.app, self)
             return
@@ -558,7 +577,7 @@ class CafeScreen(View):
             rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
             text(s, 556 - art.width(label) - 6, 384, label, GOLD)
             if (not app.scene and app.screen is app.home and not app.floor.entering     # not behind a menu, mid-nod
-                    and not app.antics.out("doorman")):                             # or in mid-air
+                    and not app.antics.out("doorman") and not app.hail.saying(app.tick)):                             # or in mid-air
                 if art.HD:          # beside the doorman, clear of the people waiting
                     sx, sy = hd.project(1.05, 2.0, .05)
                     says(s, int(sx / 2) + 22, int(sy / 2) - 30, "HEY. WE GOT COMPANY.", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
@@ -577,6 +596,7 @@ class CafeScreen(View):
             sparkle(s, app.tick)
         if art.HD:                      # the classic look has its key guide there; the clock still opens it
             self.button(566, 164, 70, "DATES", BTN, "calendar")
+            self.button(566, 194, 70, "JOURNAL", BTN, "journal")
         self.button(566, 236, 70, "DISPLAY", BTN, "display")
         if steam.offered() and not backup.is_child(app.me):
             self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
@@ -1543,6 +1563,9 @@ class DisplayScreen(View):
             self.app.screen = self.back
         elif name == "mode":
             self.app.set_display(arg)
+        elif name == "minimize":
+            self.app.screen = self.back
+            self.app.to_tray()
 
     def press(self, button):
         if button == "a":
@@ -1554,17 +1577,20 @@ class DisplayScreen(View):
         self.back.draw(s)
         self.s, self.buttons = s, []
         dim_behind(self.app, s)
-        rect(s, 140, 60, 360, 280, CREAM, INK)
-        text(s, 156, 76, "DISPLAY", WOOD)
-        rect(s, 156, 90, 328, 2, GOLD)
+        rect(s, 140, 40, 360, 334, CREAM, INK)
+        text(s, 156, 56, "DISPLAY", WOOD)
+        rect(s, 156, 70, 328, 2, GOLD)
         for n, (mode, label, about) in enumerate(self.MODES):
-            y = 104 + n * 54
+            y = 82 + n * 52
             on = self.app.display_mode == mode
             self.button(156, y, 328, label, TEAL if on else BTN, "mode", mode)
             center(s, 320, y + 28, about, WOOD)
-        center(s, 320, 272, "IN STEAM'S GAME MODE,", ROSE)
-        center(s, 320, 286, "STEAM DECIDES THE SCREEN.", ROSE)
-        self.button(278, 304, 84, "CLOSE", WOOD, "close")
+        center(s, 320, 246, "IN STEAM'S GAME MODE,", ROSE)
+        center(s, 320, 260, "STEAM DECIDES THE SCREEN.", ROSE)
+        if self.app.can_minimize():
+            self.button(156, 278, 328, "MINIMIZE TO TRAY", WOOD, "minimize")
+            center(s, 320, 307, "STILL RUNNING. OPEN IT FROM THE TRAY ICON.", WOOD)
+        self.button(278, 334, 84, "CLOSE", WOOD, "close")
 
 
 class PluginsScreen(View):

@@ -99,6 +99,10 @@ art.handheld(s, 6, 18, art.TEAL)
 s.fill(art.WHITE, (11, 7, 9, 9)); s.fill(art.INK, (20, 9, 3, 4))
 pygame.image.save(pygame.transform.scale(s, (256, 256)), sys.argv[2])
 ICON
+# Compile everything now. The finished app cannot write to itself, so without this Python would
+# compile the whole program again at every single launch
 find AppDir -name __pycache__ -type d -prune -exec rm -rf {} +
+"$tools/bin/python3" -m compileall -q -j0 --invalidation-mode unchecked-hash -s AppDir -p / \
+  AppDir/app AppDir/python/lib/python3.12 >/dev/null
 ARCH="$arch" ./appimagetool --appimage-extract-and-run --no-appstream \
   --runtime-file "runtime-$arch" AppDir "$out/Deckpass-$arch.AppImage"

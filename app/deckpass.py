@@ -48,7 +48,9 @@ from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from wardrobe import WardrobeScreen  # noqa: E402
 from roam import RoamScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
+import boss  # noqa: E402
 import state  # noqa: E402
+import traylink  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance, write_json  # noqa: E402
 
@@ -94,6 +96,12 @@ class App:
     def __init__(self, folder, windowed=False, demo=False):
         folder = Path(folder)
         self.demo = demo
+        self.notes = folder                 # where the tray and the cafe leave each other notes
+        self.in_tray, self.noted_window = False, 0.0
+        self.told_tray = (0.0, None)
+        self.rain_channel, self.quiet = None, False
+        self.hail = boss.Hail()
+        traylink.cafe_gone(folder)          # nothing left over from last time
         # the demo keeps its own cafe, so it never touches the real one
         self.root = folder / "demo" if demo else folder
         self.plugins, self.restart = plugins.Plugins(self), False
@@ -138,7 +146,7 @@ class App:
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
         if self.sound_ok:
             self.rain = rain_sound()
-            self.rain.play(loops=-1)
+            self.rain_channel = self.rain.play(loops=-1)
         pygame.key.stop_text_input()
         # opening the cafe ends a pause; Game Mode has no tray to resume from
         (self.root / "paused").unlink(missing_ok=True)
@@ -223,9 +231,74 @@ class App:
         except OSError:
             self.say("COULD NOT SAVE")
 
+    # ---- the tray ------------------------------------------------------------
+    def can_minimize(self):
+        """Steam's Game Mode has one screen and no tray or taskbar, so there is nothing to offer."""
+        return os.environ.get("XDG_CURRENT_DESKTOP") != "gamescope" and not os.environ.get("SteamGamepadUI")
+
+    def to_tray(self):
+        """Carry on out of sight. Without a tray icon to come back from, the taskbar instead."""
+        try:
+            window = pygame.Window.from_display_module()
+            if traylink.tray_there(self.notes):
+                window.hide()
+                self.in_tray = True
+            else:
+                window.minimize()
+        except (AttributeError, pygame.error) as e:
+            print(f"minimize: {e}", file=sys.stderr)
+            return
+        self.noted_window = 0.0             # tell the tray straight away
+
+    def from_tray(self, windowed=False):
+        if self.in_tray or self.hidden:
+            self.hail.expect(back=True)
+        self.in_tray = self.hidden = self.behind_another = False
+        try:
+            window = pygame.Window.from_display_module()
+            window.show()
+            window.restore()
+            if windowed and self.display_mode != "windowed":
+                self.display_mode = "windowed"      # for now: the saved choice is not changed
+                self.open_window()
+            self.window = pygame.display.get_surface()
+            pygame.Window.from_display_module().focus()
+        except (AttributeError, pygame.error) as e:
+            print(f"window: {e}", file=sys.stderr)
+        self.noted_window = 0.0
+
+    def hush(self):
+        """Pause or resume the music and rain, from the tray."""
+        self.quiet = not self.quiet
+        self.player.hush(self.quiet)
+        if self.rain_channel:
+            self.rain_channel.pause() if self.quiet else self.rain_channel.unpause()
+
+    def mind_the_tray(self):
+        now = time.monotonic()
+        if now - self.noted_window < .5:
+            return
+        self.noted_window = now
+        what = traylink.asked(self.notes)
+        if what == "close":
+            self.running = False
+        elif what == "tray":
+            self.to_tray()
+        elif what in ("show", "window"):
+            self.from_tray(what == "window")
+        elif what == "sound":
+            self.hush()
+        if self.in_tray and not traylink.tray_there(self.notes):
+            self.from_tray()                # the icon has gone: never leave anyone with no way back
+        told = (self.in_tray, self.quiet)
+        if told != self.told_tray[1] or now - self.told_tray[0] > 2 or self.noted_window != now:
+            self.told_tray = (now, told)
+            traylink.cafe_says(self.notes, *told)
+
     # ---- profiles ------------------------------------------------------------
     def open_profile(self, pid):
         """Load one person's save: their cafe, visitors, settings and music."""
+        self.hail.expect()
         self.profile, self.folder = pid, family.folder_of(self.root, pid)
         self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
@@ -261,6 +334,7 @@ class App:
             self.save_guests()
         self.visit = None           # [start, last seen] of a child's play time
         self.player = Player(self.data, Library(self.folder), self.sound_ok)
+        self.player.quiet = self.quiet
         if self.sound_ok:
             self.player.lofi()
             self.volume()
@@ -323,12 +397,23 @@ class App:
                                unlock=passed, prompt=prompt)
         pygame.key.start_text_input()
 
-    def write_note(self, then):
-        """The keyboard, for one line of text."""
+    def current_game(self):
+        """(app id, name) of the game last played, for a new journal entry to start on."""
+        played = self.data["played"]
+        if not played:
+            return "", ""
+        name = played[max(played)]
+        return next((appid for appid, n in games.installed() if n == name), ""), name
+
+    def write_note(self, then, title="WHAT'S THE PLAN?", limit=plans.LONGEST, start=""):
+        """The keyboard, for a line of text."""
         self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.cancel_keyboard, trusted=True)
         self.screens.on_note = then
         self.screens.step = "note"
+        self.screens.note_title, self.screens.note_limit = title, limit
         self.screens.open_keyboard("note")
+        self.screens.entry = "".join(c for c in start if c in art.FONT)[:limit]
+        self.screens.shift = not self.screens.entry
         pygame.key.start_text_input()
 
     def remind(self):
@@ -508,7 +593,7 @@ class App:
         except (pygame.error, OSError) as e:
             print("card picture:", e, file=sys.stderr)
         if not self.demo:
-            service.sync(self.me.data["done"] and self.me.data["passing"] != "off")
+            service.request(self.me.data["done"] and self.me.data["passing"] != "off")
         self.checked = 0
 
     def passing_state(self):
@@ -966,7 +1051,12 @@ class App:
         self.heard[what] = (source, now)
         return True
 
+    CONTROLS = (pygame.KEYDOWN, pygame.TEXTINPUT, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION,
+                pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP, pygame.CONTROLLERAXISMOTION)
+
     def handle(self, event):
+        if self.in_tray and event.type in self.CONTROLS:
+            return                          # put away: a pad in another game must not play the cafe
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.CONTROLLERDEVICEADDED:
@@ -1059,12 +1149,16 @@ class App:
     # ---- running ------------------------------------------------------------
     def update(self, dt):
         self.tick += 1
+        self.mind_the_tray()
+        self.hail.update(self.tick, self.screen is self.home and not self.screens and self.chosen
+                         and not (self.hidden or self.in_tray))
         self.player.update()
         self.effects()
         self.note_game()
         self.remind()
-        self.repeat_held(dt)
-        self.count_time()
+        if not self.in_tray:                # nobody is at the controls, or playing
+            self.repeat_held(dt)
+            self.count_time()
         if self.data["cheats"] and not self.cheats_allowed():
             self.data["cheats"] = {}        # a parent took them away
         self.simulate(dt)
@@ -1195,6 +1289,8 @@ class App:
         if kind in (pygame.WINDOWMINIMIZED, pygame.WINDOWHIDDEN):
             self.hidden = True
         elif kind in (pygame.WINDOWRESTORED, pygame.WINDOWSHOWN, pygame.WINDOWEXPOSED, pygame.WINDOWFOCUSGAINED):
+            if self.hidden and kind in (pygame.WINDOWRESTORED, pygame.WINDOWSHOWN):
+                self.hail.expect(back=True)
             self.hidden = False
         if kind == pygame.WINDOWFOCUSLOST:
             self.behind_another = True
@@ -1203,7 +1299,7 @@ class App:
 
     def frame_rate(self):
         """Full speed for someone looking; less for a window in the background; little for one unseen."""
-        return 5 if self.hidden else 15 if self.behind_another else 30
+        return 5 if self.hidden or self.in_tray else 15 if self.behind_another else 30
 
     def run(self, frames=None):
         clock = pygame.time.Clock()
@@ -1214,7 +1310,7 @@ class App:
                 self.watch_window(event.type)
                 self.handle(event)
             self.update(dt)
-            if not self.hidden:             # nothing to paint for a window nobody can see
+            if not self.hidden and not self.in_tray:        # nothing to paint for a window nobody can see
                 self.draw()
             n += 1
         self.leave()
@@ -1239,12 +1335,14 @@ def main():
         try:        # two cafes open at once would overwrite each other's saves
             lock = single_instance(data_dir(), "cafe.lock")
         except SystemExit:
+            traylink.ask(data_dir(), "window" if args.windowed else "show")      # it may be in the tray
             print("Deckpass is already open", file=sys.stderr)
             return
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
         app.run(frames=10 if args.smoke else None)
         if app.restart:     # same process and lock, so nothing else can slip in
+            service.settle()
             pygame.quit()
             os.execv(sys.executable, [sys.executable, *sys.argv])
     except Exception:
@@ -1255,8 +1353,10 @@ def main():
             pass
         raise
     finally:
+        pygame.display.quit()           # the window goes at once; tidying up happens unseen
         service.stop_child()
         if lock:
+            traylink.cafe_gone(data_dir())
             lock.close()
     if args.smoke:
         print("smoke ok: sound", app.sound_ok, "music folder", bool(MUSIC))

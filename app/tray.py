@@ -16,10 +16,12 @@ from dbus_fast.service import ServiceInterface, dbus_property, method, signal
 
 from store import read_json
 import awards
+import traylink
 
 WATCHER = "org.kde.StatusNotifierWatcher"
 ITEM_PATH, MENU_PATH = "/StatusNotifierItem", "/MenuBar"
 STATUS, VISITORS, OPEN, PAUSE, QUIT, BLUETOOTH, LIGHT, SOUND = 1, 2, 3, 4, 5, 6, 7, 8
+WINDOW, HIDE, MUSIC, CLOSE = 9, 10, 11, 12
 
 CUP = ["......................",
        "......s....s..........",
@@ -138,9 +140,14 @@ class Menu(ServiceInterface):
         self.tray, self.revision = tray, 1
 
     def entries(self):
-        status, visitors, paused, _, radio, _ = self.tray.shown
+        status, visitors, paused, _, radio, _, window = self.tray.shown
+        hidden, quiet = window or (False, False)
         light = "🟢 Bluetooth is on" if radio else "🔴 Bluetooth is off"
         return {LIGHT: (light, False), STATUS: (status, False), VISITORS: (visitors, False), OPEN: ("Open Deckpass", True),
+                WINDOW: ("Open in a window", True),
+                HIDE: ("Minimize to tray", window is not None and not hidden),
+                MUSIC: ("Play cafe sounds" if quiet else "Pause cafe sounds", window is not None),
+                CLOSE: ("Close the cafe", window is not None),
                 PAUSE: ("Resume passing" if paused else "Pause passing", True),
                 BLUETOOTH: ("Turn Bluetooth on for me", True),
                 SOUND: ("Notification sound", True),
@@ -244,8 +251,10 @@ class Tray:
         except OSError:
             waiting = 0
         visitors = {0: "No new visitors", 1: "1 visitor waiting"}.get(waiting, f"{waiting} visitors waiting")
+        cafe = traylink.cafe(self.folder)
+        window = None if cafe is None else (cafe.get("hidden") is True, cafe.get("quiet") is True)
         return status, visitors, paused, (self.folder / "bluetooth-on").exists(), saved.get("bluetooth") is True, \
-            awards.sound_on(self.folder)
+            awards.sound_on(self.folder), window
 
     def refresh(self):
         now = self.read()
@@ -261,6 +270,10 @@ class Tray:
     def clicked(self, number):
         if number == OPEN:
             self.open_cafe()
+        elif number == WINDOW:
+            self.open_cafe(window=True)
+        elif number in (HIDE, MUSIC, CLOSE):
+            traylink.ask(self.folder, {HIDE: "tray", MUSIC: "sound", CLOSE: "close"}[number])
         elif number == PAUSE:
             flag = self.folder / "paused"
             flag.unlink() if flag.exists() else flag.touch()
@@ -277,10 +290,16 @@ class Tray:
             awards.switch_sound(self.folder)
             self.refresh()
         elif number == QUIT:
+            window = traylink.cafe(self.folder)
+            if window and window.get("hidden"):
+                traylink.ask(self.folder, "show")       # without the icon there would be no way back
             self.on_quit()
 
-    def open_cafe(self):
-        command = open_command()
+    def open_cafe(self, window=False):
+        if traylink.cafe(self.folder):              # already open: just bring it back
+            traylink.ask(self.folder, "window" if window else "show")
+            return
+        command = open_command() + (["--windowed"] if window else [])
         try:
             # its own unit, so restarting the helper never closes your cafe
             if shutil.which("systemd-run") and subprocess.run(
@@ -320,7 +339,7 @@ class Tray:
                                        signature="s", body=[WATCHER]))
         return None if reply.message_type == MessageType.ERROR else reply.body[0]
 
-    async def run(self, interval=3):
+    async def run(self, interval=2):
         """Show the icon whenever a tray exists, including one that appears later."""
         try:
             bus = await MessageBus(bus_type=BusType.SESSION).connect()
@@ -341,6 +360,8 @@ class Tray:
                                            interface=WATCHER, member="RegisterStatusNotifierItem",
                                            signature="s", body=[name]))
                 known = owner
+                if owner:
+                    traylink.tray_says(self.folder)     # the cafe only hides while this is true
                 self.refresh()
             except Exception as e:  # the icon must never stop the passing
                 print(f"tray: {type(e).__name__}: {e}", flush=True)

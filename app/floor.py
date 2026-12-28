@@ -26,6 +26,7 @@ SERVES = ["HERE YOU GO! ENJOY!", "MADE WITH CARE!", "CAREFUL, IT'S WARM!"]
 CHEER = ["HAVE A LOVELY STAY!", "SO HAPPY YOU'RE HERE!", "NEED ANYTHING? JUST ASK!", "WHAT A COZY DAY!",
          "DON'T MIND THOSE TWO!"]
 YOU = "you"                 # the player, when they take a chair
+BOSS = {"ask": ["WHAT CAN I GET YOU, BOSS?", "HI BOSS! HUNGRY?"], "serve": ["HERE YOU GO, BOSS!", "MADE WITH CARE, BOSS!"], "thanked": ["THANKS, BOSS! YOU MADE MY DAY!"]}
 PATIENT = FPS * 10          # how long she waits to hear how you liked it
 SWEET = ["AW, YOU'RE SO SWEET!", "YOU MADE MY DAY!", "ANY TIME! I MEAN IT!"]
 STILL = {"thanked": 1.8, "ask": 1.6, "order": 1.8, "tell": 1.4, "grumble": 1.6, "make": 2.6, "hand": 1.0, "serve": 1.6}
@@ -360,6 +361,9 @@ class Floor:
             return {}
         item, person, phase = job["item"], job["person"], job["phase"]
         kind = random.Random(f"manners {person} {item}")          # the same words all through one order
+        boss = BOSS.get(phase) if person == YOU and phase in ("ask", "serve", "thanked") else None
+        if boss:
+            return {"waitress": ("heart" if phase == "thanked" else None, kind.choice(boss))}
         if phase == "thanked":
             return {"waitress": ("heart", kind.choice(SWEET))}
         if phase == "hand" and self.now - job["since"] > STILL["hand"] * FPS / self.pace / 2:

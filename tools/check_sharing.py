@@ -3,7 +3,7 @@ import datetime as dt, json, shutil, sys, tempfile
 from pathlib import Path
 APP = Path(__file__).resolve().parent.parent / "app"
 sys.path.insert(0, str(APP))
-import card, me as profile, passing, plans, state
+import card, journal, me as profile, passing, plans, state
 from store import write_json
 
 root = Path(tempfile.mkdtemp()); home = root / "home"; home.mkdir()
@@ -13,18 +13,20 @@ saved = state.cleaned({})
 saved["played"] = {"2026-12-28": "SECRETGAME"}; saved["track_games"] = True
 write_json(root / "cafe.json", saved)
 plans.add(root, dt.datetime(2027, 1, 2, 14, 0), "SECRETPLAN WITH JOHN")
+entry = journal.new("99", "SECRETJOURNALGAME"); entry["text"] = "SECRETNOTE STUCK AT THE BRIDGE"; entry["mark"] = "moment"
+journal.save(root, entry)
 h = passing.Helper.__new__(passing.Helper)
 h.folder, h.root, h.home, h.me = root, root, home, profile.Me(root)
 h.key = card.load_key(root / "key"); h.id = card.id_for(card.public_bytes(h.key))
 h.build_card()
 body = json.loads(h.card[64:])
 text = h.card[64:].decode()
-for secret in ("SECRETPLAN", "JOHN", "SECRETGAME", "2027-01-02", "2026-12-28", "14:00"):
+for secret in ("SECRETNOTE", "SECRETJOURNALGAME", "BRIDGE", "SECRETPLAN", "JOHN", "SECRETGAME", "2027-01-02", "2026-12-28", "14:00"):
     assert secret not in text, secret
 assert set(body) <= {"v", "key", "name", "status", "picture", "last", "fav", "most", "device", "os", "bring", "look", "cafe"}, set(body)
 assert "cafe" in body and set(body["cafe"]) == {"p", "s", "c", "g"}
 source = (APP / "passing.py").read_text()
 build = "\n".join(line.split("#")[0] for line in source[source.index("def build_card"):source.index("def header")].splitlines())
-assert "plans" not in build and '["played"]' not in build
+assert "journal" not in build and "plans" not in build and '["played"]' not in build
 shutil.rmtree(root)
 print("sharing rules hold: card fields", sorted(body))

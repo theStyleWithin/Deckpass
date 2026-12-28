@@ -66,7 +66,7 @@ class Screens(View):
 
     def limit(self):
         if self.typing == "note":
-            return 34
+            return self.note_limit
         return {"name": profile.NAME_MAX, "status": profile.STATUS_MAX,
                 "cafe": profile.CAFE_MAX, "pin": 4}[self.typing]
 
@@ -608,14 +608,25 @@ class Screens(View):
     def draw_keyboard(self):
         s = self.s
         self.panel(72, 30, 496, 92)
-        title = {"note": "WHAT'S THE PLAN?", "name": "NAME", "status": "STATUS", "cafe": "CAFE NAME",
+        title = {"note": getattr(self, "note_title", ""), "name": "NAME", "status": "STATUS", "cafe": "CAFE NAME",
                  "pin": self.prompt or "PARENT PIN"}[self.typing]
         text(s, 90, 44, title, ROSE)
         center(s, 520, 44, f"{len(self.entry)}/{self.limit()}", WOOD)
         rect(s, 90, 62, 460, 44, WHITE, INK)
         shown = "*" * len(self.entry) if self.typing == "pin" else self.entry
         k = 4 if art.width(shown + "_", 4) <= 436 else 2      # double size when it fits
-        text(s, 102, 84 - 5 * k // 2, shown + "_", k=k)
+        if art.width(shown + "_", 2) <= 436:
+            text(s, 102, 84 - 5 * k // 2, shown + "_", k=k)
+        else:                       # a long note: over three lines
+            whole = shown + "_"
+            lines = []
+            while len(whole) > 54:
+                cut = whole.rfind(" ", 0, 55)
+                cut = cut if cut > 0 else 54
+                lines.append(whole[:cut])
+                whole = whole[cut:].lstrip(" ")
+            for n, line in enumerate((lines + [whole])[-3:]):
+                text(s, 102, 68 + n * 13, line)
         if self.external:
             center(s, 320, 180, "TYPING FROM YOUR KEYBOARD.", CREAM)
             center(s, 320, 204, "ENTER: DONE   ESC: CANCEL", CREAM)
