@@ -4,7 +4,7 @@ StreetPass, revived for PC gamers on the Steam Deck.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. There is no public download yet.** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test release, 0.1.0. [Download it here](https://github.com/theStyleWithin/Deckpass/releases/tag/v0.1.0).** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -94,11 +94,14 @@ Play time is recorded **on your device only**, for parents to check on their chi
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
-**Jump to:** [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
+**Jump to:** [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
 
 ### The cafe
 
 ![The cafe](docs/screens/cafe.png)
+![The waitress welcomes the boss back](docs/screens/boss.png)
+
+You are the boss here. As you open the cafe or come back to it, the cat girl, the barista and the doorman each greet you their own way, by your computer's clock. Young players get it too: everyone should know what it feels like to be the one in charge for a day, whether it is real or not.
 
 ### Table service
 
@@ -171,6 +174,18 @@ Select the clock or **DATES**. Every effect has its own ON/OFF switch, and the 1
 ![The calendar](docs/screens/calendar.png)
 ![A plan on the calendar](docs/screens/plans.png)
 
+### Game journal
+
+Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in your games you want to remember, and to note where you are stuck so you can come back to it.
+
+- **Tag each entry with a game** from your installed Steam games, or type a name for anything else, then filter the journal by game.
+- **Mark it MOMENT or STUCK** and show just your memories, or just what you still need to get past.
+- **Add a PNG screenshot** from your Pictures, Screenshots or Downloads folder and view it full size. Deckpass keeps its own copy and never changes the original. Steam saves JPG by default: turn on its uncompressed screenshot copy and point it at your Pictures folder.
+- **Never shared over Bluetooth**, the same as the calendar. A backup carries your entries, and as many screenshots as fit (about 40 MB, newest first).
+
+![The game journal](docs/screens/journal.png)
+![An entry with a screenshot](docs/screens/journal-entry.png)
+
 ### Make it yours
 
 Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.
@@ -180,6 +195,7 @@ Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, a
 ![Trying on wings and a crown](docs/screens/closet.png)
 ![Music player](docs/screens/music.png)
 ![The cheats screen](docs/screens/cheats.png)
+![Display options and minimize to tray](docs/screens/display.png)
 
 ### Setup and family
 
@@ -198,8 +214,9 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 
 ## What's in it
 
-- **Light on your device:** the download is about 44 MB, and the cafe draws at half rate while another window has your attention.
+- **Light on your device:** the download is about 49 MB, and the cafe draws at half rate while another window has your attention.
 - **A living calendar:** day and night, seasons and holidays by your computer's date, each switchable, plus game-night reminders that are never shared.
+- **A game journal** with PNG screenshots, tagged by game, for the moments you want to keep and the places you got stuck.
 - **Sit, order and let off steam** in the camera views.
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
@@ -231,6 +248,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
 - **Music:** original lofi tracks, or your own music, played from where it already is.
+- **Runs from the tray (desktop mode):** **Minimize to tray** (on the tray icon, or under `DISPLAY`) puts the window away while the cafe carries on; **Open Deckpass** or **Open in a window** brings it back. While passing is off there is no tray icon, so it minimizes to the taskbar instead.
 - **Tray icon (desktop mode):** a light shows whether Bluetooth is on, it can switch Bluetooth on for you if you allow it, it can switch the notification sound off, and a notification counts the day's visitors.
 - **Controllers:** Steam Deck and controller controls on every screen, plus touch, mouse and keyboard.
 
@@ -269,7 +287,14 @@ The ROG Ally and Legion Go support expects Linux, such as SteamOS or Bazzite. Th
 
 Issues are public, so leave out names, addresses and anything else private.
 
-There's no download yet. To try it now, build it from the [`claude/cafe-app` branch](https://github.com/theStyleWithin/Deckpass/tree/claude/cafe-app) with `app/build_appimage.sh`.
+## Download
+
+Get it from the [0.1.0 release](https://github.com/theStyleWithin/Deckpass/releases/tag/v0.1.0):
+
+- **Steam Deck and Linux PCs:** `Deckpass-x86_64.AppImage`
+- **ARM handhelds (experimental):** `Deckpass-aarch64.AppImage`
+
+Allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh`.
 
 ## Good to know
 
