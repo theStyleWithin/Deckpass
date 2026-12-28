@@ -147,9 +147,13 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 
 The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
 
+### Dimming the lights
+
+The button above the left column (**FULL**, **SOFT**, **LOW**, **DUSK**, **CANDLES**) turns the chandelier and lamps down a step at a time, until only the candles on the tables light the room. It applies to the main screen and while walking about, and is remembered.
+
 ### The kitchen
 
-Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
+Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. **ARRANGE** (top right) lets you move the fridge, oven, stove, sink and prep island (the chef follows them), add decorations bought with the cafe's coins, recolour or store them, and buy new wall tiles and floors. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
 
 ### Throwing and breaking things
 

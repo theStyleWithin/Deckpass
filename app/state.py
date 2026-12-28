@@ -138,7 +138,7 @@ def default_state():
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
-            "wallet": 0, "takings": 0, "payday": "", "books": {}}
+            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}}
 
 
 def bounds(kind):

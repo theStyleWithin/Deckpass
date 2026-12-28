@@ -9,6 +9,7 @@ import math
 import random
 
 import art
+import dimmer
 import avatar
 import awards
 import backup
@@ -113,6 +114,7 @@ def draw_room_hd(app, s, spread, show=None):
         from kitchen import doorway
         hd.place(scene, (("doorway",), lambda: doorway("KITCHEN")), -3.3, .2, hd.ZB - .12, 29)
     heads = []                      # (x, y, emote, words) on the menu canvas, drawn last
+    candles = []                    # (x, y, flicker) of each table's flame
     job = app.floor.job if not show else None
     sour = {}                       # the face the one at the counter pulls when handed an order
     if job and job["phase"] == "grumble":
@@ -289,6 +291,7 @@ def draw_room_hd(app, s, spread, show=None):
         flicker = .85 + .15 * ((tick // 3 + i * 5) % 7) / 6
         candle_y = top - 9 * per / 30
         hd.glow(scene, sx + 3, candle_y, 54, (255, 150, 60), flicker)
+        candles.append((sx + 3, candle_y, flicker))
         scene.fill((150, 110, 60), (round(sx - 8), round(candle_y), 22, 1), special_flags=pygame.BLEND_RGB_ADD)
         hd.stand(scene, *hd.treat(i % 3), sx + (.4 if i % 2 else -.45) * per, top + .34 * per, per / 28)
         there = [side for side in (-1, 1) if (i, side) in occupants
@@ -347,7 +350,16 @@ def draw_room_hd(app, s, spread, show=None):
                               (int(gx / 2), int(gy / 2) - 34, "bang", None))
     if goof:
         talk_heads += goof.draw(scene, tick)
-    hd.finish(scene, tick, styles)
+    dim = 0 if show else dimmer.level(app.cafe.data)
+    hd.finish(scene, tick, styles, dimmer.LAMP[dim])
+    if dim:                         # turn the room down, then let the candles have their say
+        scene.fill(dimmer.tint(dim), special_flags=pygame.BLEND_RGB_MULT)
+        k = dimmer.CANDLE[dim]
+        for x, y, flicker in candles:
+            hd.glow(scene, x, y, 92, (255, 148, 56), flicker * k)
+            hd.glow(scene, x, y, 30, (255, 190, 96), flicker * k)
+            scene.fill((255, 214, 130), (round(x) - 3, round(y) - 4, 6, 9))
+            scene.fill((255, 250, 214), (round(x) - 1, round(y) - 1, 3, 5))
     if app.screen is app.home and not app.screens:       # nothing peeking round a menu
         sign = hd.sign_box()
         speaking = [h for h in heads if h[3] and not sign.colliderect(
@@ -662,6 +674,8 @@ class CafeScreen(View):
         if hd.available():
             at = (566, 104, 70) if art.HD else (4, 206, 70)     # the classic look keeps its key guide there
             self.button(*at, "HD: ON" if art.HD else "HD: OFF", BTN, "look", h=22)
+            if art.HD:          # the chandelier's dimmer
+                self.button(4, 150, 70, dimmer.NAMES[dimmer.level(self.app.cafe.data)], GOLD, "dim", h=22, ink=INK)
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")

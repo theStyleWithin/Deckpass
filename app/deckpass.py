@@ -31,9 +31,11 @@ import calendar_screen  # noqa: E402
 import chef  # noqa: E402
 import clock  # noqa: E402
 import day_screen  # noqa: E402
+import dimmer  # noqa: E402
 import plans  # noqa: E402
 import punch  # noqa: E402
 import hd  # noqa: E402
+import kitchen_layout  # noqa: E402
 import pads  # noqa: E402
 import pat  # noqa: E402
 import payroll  # noqa: E402
@@ -564,6 +566,10 @@ class App:
             self.screen = LayoutScreen(self, self.screen)
         elif name == "demo" and self.demo:
             self.add_demo_visitor()
+        elif name == "dim":
+            self.cafe.data["dim"] = (dimmer.level(self.cafe.data) + 1) % len(dimmer.NAMES)
+            self.say(f"LIGHTS: {dimmer.NAMES[self.cafe.data['dim']]}")
+            self.save()
         elif name == "look":
             self.data["look"] = "classic" if self.data["look"] == "hd" else "hd"
             art.HD = self.hd_on()
@@ -789,7 +795,7 @@ class App:
             self.floor.step(self.floor_clock, self.chairs())
             roam = self.screen if isinstance(self.screen, RoamScreen) else None
             if not (chef.KEY in self.brawl.hurt or roam and chef.KEY in roam.bonked):
-                self.chef.step(self.floor.pace)
+                self.chef.step(self.floor.pace, kitchen_layout.of(self.cafe.data)["spots"])
 
     # ---- recipes and passport --------------------------------------------------
     def jar(self):

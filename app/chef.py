@@ -6,6 +6,8 @@ starts each round nearly sold out and fills a shelf-full at a time.
 """
 import math
 
+import kitchen_layout
+
 KEY = "staffchef"           # counts as "other staff" on the activity page
 FULL = 6                    # steps of stock in the case
 SOLD_DOWN = 1               # what is left by the time the next batch is ready
@@ -15,13 +17,13 @@ KITCHEN_DOOR = (545.0, 72.0)            # the way out, in the kitchen
 CAFE_DOOR = (254.0, 62.0)               # and where that comes out, behind the counter
 CASE = (366.0, 70.0)
 
-# (room, where, job, frames spent, what they say about it)
+# (room, where, job, frames spent, what they say about it); where: a station and a step from it
 ROUTINE = [
-    ("kitchen", (112.0, 104.0), "gather", 110, "FLOUR... EGGS... BUTTER."),
-    ("kitchen", (268.0, 228.0), "knead", 170, "KNEAD, FOLD, KNEAD."),
-    ("kitchen", (200.0, 108.0), "bake", 220, "INTO THE OVEN YOU GO."),
-    ("kitchen", (330.0, 108.0), "cook", 160, "EGGS SIZZLING!"),
-    ("kitchen", (392.0, 228.0), "plate", 110, "LOOKING GOOD."),
+    ("kitchen", ("fridge", 17, 28), "gather", 110, "FLOUR... EGGS... BUTTER."),
+    ("kitchen", ("island", -82, -24), "knead", 170, "KNEAD, FOLD, KNEAD."),
+    ("kitchen", ("oven", 0, 32), "bake", 220, "INTO THE OVEN YOU GO."),
+    ("kitchen", ("stove", 0, 32), "cook", 160, "EGGS SIZZLING!"),
+    ("kitchen", ("island", 42, -24), "plate", 110, "LOOKING GOOD."),
     ("kitchen", KITCHEN_DOOR, "out", 1, ""),
     ("cafe", CASE, "stock", 45 * (FULL - SOLD_DOWN) + 30, "FRESH FROM THE OVEN!"),
     ("cafe", CAFE_DOOR, "back", 1, ""),
@@ -36,6 +38,15 @@ class Chef:
         self.x, self.z = 320.0, 140.0
         self.stock = SOLD_DOWN          # how full the case is
         self.tray = []                  # what is plated or being carried
+        self.spots = kitchen_layout.HOME
+
+    def target(self):
+        where = ROUTINE[self.stop][1]
+        if len(where) == 2:
+            return where
+        station, dx, dz = where
+        x, z = self.spots[station]
+        return float(x + dx), float(z + dz)
 
     @property
     def job(self):
@@ -43,7 +54,7 @@ class Chef:
 
     @property
     def walking(self):
-        return math.dist((self.x, self.z), ROUTINE[self.stop][1]) > 1
+        return math.dist((self.x, self.z), self.target()) > 1
 
     @property
     def carrying(self):
@@ -52,8 +63,10 @@ class Chef:
     def words(self):
         return "" if self.walking else ROUTINE[self.stop][4]
 
-    def step(self, pace=1):
-        _, at, job, frames, _ = ROUTINE[self.stop]
+    def step(self, pace=1, spots=None):
+        self.spots = spots or self.spots
+        _, _, job, frames, _ = ROUTINE[self.stop]
+        at = self.target()
         far = math.dist((self.x, self.z), at)
         if far > 1:
             move = min(far, PACE * pace)

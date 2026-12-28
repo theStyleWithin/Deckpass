@@ -549,13 +549,14 @@ def counter_things(s, styles, level, name, things=(), stock=None):
     s.blit(board, (640 - board.get_width() // 2, round(top)))
 
 
-def finish(s, tick, styles):
+def finish(s, tick, styles, bright=1.0):
     """The chandelier, sparkles, dust, rain outside and darkened corners, over everything."""
     lamp = LAMPS[styles["lights"]]
-    glow(s, 640, 70, 230, lamp, .45)
+    if bright:
+        glow(s, 640, 70, 230, lamp, .45 * bright)
     s.blit(*layer("chandelier"))
-    for n, (x, y) in enumerate(CHANDELIER):
-        twinkle = .75 + .25 * math.sin(tick / 7 + n * 2)
+    for n, (x, y) in enumerate(CHANDELIER if bright else ()):
+        twinkle = (.75 + .25 * math.sin(tick / 7 + n * 2)) * bright
         glow(s, x, y, 24, lamp, twinkle)
         s.fill((255, 240, 200), (x - round(14 * twinkle), y, round(28 * twinkle), 1), special_flags=pygame.BLEND_RGB_ADD)
         s.fill((150, 130, 100), (x, y - round(9 * twinkle), 1, round(18 * twinkle)), special_flags=pygame.BLEND_RGB_ADD)

@@ -15,6 +15,7 @@ import avatar
 import awards
 import bakecase
 import chef
+import dimmer
 import bonk
 import clock
 import daylight
@@ -1419,6 +1420,7 @@ class RoamScreen(View):
         self.weather(s)
         self.ground(s)
         self.shards(s, True)
+        dim = 0 if self.shown else dimmer.level(self.app.cafe.data)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
@@ -1441,8 +1443,15 @@ class RoamScreen(View):
             if state.ITEMS[p["kind"]][6] == "tables":
                 self.glow(s, p["x"], p["y"], 38, 26, (110, 66, 22))
         for x, z in ((180, 170), (460, 170), (320, 300)):
-            self.glow(s, x, z, TALL - 20, 50, tuple(c * 2 // 5 for c in lamp))
+            self.glow(s, x, z, TALL - 20, 50, tuple(int(c * .4 * dimmer.LAMP[dim]) for c in lamp))
         self.sunbeams(s)
+        if dim:                         # turned down: only the table candles stay warm
+            s.fill(dimmer.tint(dim), special_flags=pygame.BLEND_RGB_MULT)
+            k = dimmer.CANDLE[dim]
+            for n, p in enumerate(p for p in pieces if state.ITEMS[p["kind"]][6] == "tables"):
+                flicker = k * (.85 + .15 * ((self.app.tick // 3 + n * 5) % 7) / 6)
+                self.glow(s, p["x"], p["y"], 40, 46, tuple(int(c * flicker) for c in (150, 84, 30)))
+                self.glow(s, p["x"], p["y"], 40, 11, tuple(int(c * flicker) for c in (255, 196, 100)))
         self.shards(s, False)
         self.patting_hand(s)
         self.fist(s)
