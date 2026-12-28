@@ -153,7 +153,7 @@ While walking about, the sticks (or WASD) move and turn you, and the **D-pad** p
 
 ### Customer mode
 
-**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and order. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
 
 ### Head pats
 

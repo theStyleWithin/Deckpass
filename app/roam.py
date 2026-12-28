@@ -21,6 +21,7 @@ import floor
 import hd
 import hop
 import looks
+import menucard
 import pat
 import punch
 import state
@@ -131,6 +132,7 @@ class RoamScreen(View):
         self.height = 110.0                     # of the free camera
         self.customer = customer and not guest
         self.since = 0                          # frames since you walked in
+        self.card = True                        # a customer's menu card is in your hands, not on the table
         app.floor.visiting = self.customer
         self.walked, self.moving, self.toward = 0, False, False
         self.drag = self.pressed = None
@@ -436,6 +438,7 @@ class RoamScreen(View):
         self.brawl.release(self.floor(), self.app.chairs())
         self.app.my_seat = n
         self.hopper.reset()
+        self.card = True
         self.seat = x, z, side
         self.x, self.z, self.moving, self.focus = x, z + 3, False, 3
         self.yaw, self.horizon = self.face(), 62.0 if self.mode == "third" else 170.0
@@ -446,6 +449,11 @@ class RoamScreen(View):
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
         self.app.stand_up()
         self.x, self.z = self.around(x + side * 16, z + 30)
+
+    def holding_card(self):
+        """Is the menu card up? Only a customer, sat down, with nothing on the way."""
+        return bool(self.customer and self.card and self.seat and not self.mmm and not self.ordered()
+                    and not self.app.floor.waiting_on_you() and floor.YOU not in self.app.floor.served)
 
     def ordered(self):
         """What you are waiting for, or None."""
@@ -495,6 +503,9 @@ class RoamScreen(View):
             pass
         elif floor.YOU in service.served:
             out.append(("ENJOY IT", GOLD, "enjoy", None, 245, H - 52, 150))
+        elif not self.mmm and self.customer:
+            if not self.card:
+                out.append(("MENU", GOLD, "card", None, 245, H - 52, 150))
         elif not self.mmm:
             for n, item in enumerate(MENU):
                 out.append((item, WOOD, "order", item, 12 + n % 4 * 155, H - 78 + n // 4 * 27, 150))
@@ -534,7 +545,9 @@ class RoamScreen(View):
             self.picking, self.focus = True, 2 if len(self.buttons) > 2 else 0
 
     def act(self, name, arg=None):
-        if name == "pat":
+        if name == "card":
+            self.card, self.focus = not self.card, 3
+        elif name == "pat":
             self.pet()
         elif name == "sit":
             self.sit()
@@ -1156,6 +1169,9 @@ class RoamScreen(View):
                 hint = "PICK AND PRESS A, OR CLICK   B OR ESC: STAND UP"
         for label, colour, name, arg, x, y, w in self.seat_buttons():
             self.button(x, y, w, label, colour, name, arg, ink=INK if colour == GOLD else WHITE)
+        if self.holding_card():
+            menucard.draw(self, s, self.app.me.cafe_name())
+            self.button(245, 340, 150, "PUT IT DOWN", BTN, "card", h=22)
         offer = tuple(b[1:] for b in self.buttons[3:]) if self.seat else ()
         if offer != self.offer:                         # new choices: start on the first of them
             self.offer, self.focus = offer, 3
