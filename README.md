@@ -31,18 +31,20 @@ Deckpass lets your child's device swap a small "profile card" with other players
 3. Select **`SAVE + LOCK`**. If you skip this, nothing is saved.
 4. Select **`SETUP`** and check the nickname, picture, status and games, as above.
 
-**Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked.
+**Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked. If you don't need the `PARENT` button, you can hide it afterwards: `SETUP`, then `NEXT` to **who will play**, then `PARENT BUTTON`. Parent accounts and child mode always show it.
 
 ### A profile for each child
 
 One device can hold a profile for each person, each with its own cafe, visitors and card.
 
-1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too. (Already set up? Select `SETUP`, then `NEXT` until you reach **who will play**.)
+1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too. (Already set up? Select `SETUP`, then `NEXT` until you reach **who will play**, then select `PARENT OR GUARDIAN`.)
 2. Open **`FAMILY`** on the cafe screen and select **`ADD A CHILD`**. Child mode is on for that profile.
 3. To let another parent or guardian help, select **`ADD A PARENT`**. They get their own PIN.
 4. When the game opens it asks **who's playing**. A child can open their own profile, but needs a parent's PIN to get into anyone else's.
 
 **Play time:** `FAMILY`, then `PLAY TIME`, shows how long your child had Deckpass open. It does not count other games. Your child is told that a grown-up can see it.
+
+**Simulated passing (optional):** want your child's cafe to have visitors without meeting strangers' cards first? Open that account's parental controls (`FAMILY`, then `SETTINGS`, or `PARENT` for your own or a child-mode device) and turn on `SIMULATED PASSING`. Up to 3 pretend visitors a day arrive while the game is open, with made-up names and family-friendly game names from a fixed list. They are labelled `SIMULATED`, only the account you switch it on for gets them, and they count for coins, stamps and achievements. It does not turn real passing off: use `PASSING: OFF` if you want only pretend visitors. Turning it off stops new ones; those already seated stay.
 
 **Child settings:** `FAMILY`, then `SETTINGS`. **Removing a child:** `FAMILY`, `PLAY TIME`, then `REMOVE PROFILE` twice. This deletes their cafe too. Adult and parent profiles can't be removed in the game yet.
 
@@ -125,6 +127,7 @@ Screenshots from the current development build in its HD look, running in demo m
 
 **First-time setup**
 ![Picture, name, status, cafe name, device and OS](docs/screens/setup-you.png)
+![Making the little figure that visits other cafes](docs/screens/avatar.png)
 ![The built-in keyboard](docs/screens/keyboard.png)
 ![Choosing which games to show](docs/screens/setup-games.png)
 
@@ -141,8 +144,13 @@ Screenshots from the current development build in its HD look, running in demo m
 
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
+- **Make your visitor:** build the little pixel person that walks into other people's cafes (skin, hair, eyes, clothes and an extra). In `SETUP`, select `MY VISITOR`. Your profile picture stays too.
+- **Display:** fullscreen, windowed or borderless, under `DISPLAY`. In Steam's Game Mode, Steam decides the screen.
 - **Profile cards:** your own picture and name, a short status, last game played, favorites and what you've played most lately.
-- **Show off your rig, lightly:** your card can say what you play on (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and your OS. No graphics card, processor or memory details. Each can be hidden, and parents can lock both.
+- **Show off your rig, lightly:** your card can say what you play on (Steam Deck, Steam Machine, Steam Frame, ROG Ally, Legion Go, AYN Thor or PC) and your OS. No graphics card, processor or memory details. Each can be hidden, and parents can lock both.
+- **Add to Steam:** when you run the AppImage, `ADD TO STEAM` puts Deckpass in your Steam library. (Do this from desktop mode on a Steam Deck.) Keep the AppImage where it is afterwards, because the shortcut points to it.
+- **Backup:** `BACKUP` exports your profile, or all adult profiles, to one `.deckpass` file in Downloads and imports it on another device (put the file in Downloads there). The cafe, guest book and settings go with it. Child profiles are never included, and other adults' PIN-locked profiles are exported from inside each one. **Keep the file private:** it lets whoever has it pass as you. Use it on one device at a time.
+- **Simulated passing:** a parent can switch on pretend, family-friendly visitors for chosen accounts. See [Parents: read this first](#parents-read-this-first).
 - **A gate for visitors:** newcomers wait outside until you greet them or let everyone in. A doorman of our own turns blocked people away, and they never learn about it.
 - **Private by default:** every game starts hidden. You choose what people can see.
 - **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
@@ -161,7 +169,7 @@ No mascot, and no Mii's. Want them? Fork it and make your own.
 
 ## Plugins, mods and your own fork
 
-There are no official plugins yet: it's an open slot. `PLUGINS` in the cafe lists what you add, and nothing runs until you switch it on. A plugin can do anything on your device that you can, so only add ones you trust. **Children's profiles reject plugins.** A mod is different, because it changes the game itself: check what a modded build does before a child plays it.
+There are no official mods or plugins yet: they're open slots. `MODS` and `PLUGINS` in the cafe list what you add, and nothing runs until you switch it on. A mod changes how the game plays; a plugin adds something. Either can do anything on your device that you can, so only add ones you trust. **Children's profiles reject both.** A fork with changed code is different: check such a build before a child plays it.
 
 **No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/claude/cafe-app/plugins) to an AI development agent. It has a ready prompt.
 
@@ -175,6 +183,8 @@ I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpa
 |---|---|
 | Linux PC (x86_64) | I can test this |
 | Steam Deck | I can test this |
+| Steam Machine | Fitted for it from published details, including 4K screens, **needs testers** |
+| Steam Frame | The ARM build is the one to try, on its flat screen. Not a VR game. **Experimental, needs testers** |
 | ROG Ally, including the Ally X and Xbox Ally | Fitted for it, **needs testers** |
 | Legion Go, including the Go 2 and Go S | Fitted for it, **needs testers** |
 | AYN Thor, running Linux such as ROCKNIX (not Android) | Experimental build, **needs testers** |
