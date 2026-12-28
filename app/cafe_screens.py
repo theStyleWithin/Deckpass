@@ -635,7 +635,7 @@ class CafeScreen(View):
         # an adult with no child to look after may put the parent button away (in setup)
         put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
         if art.HD:                      # down the right, clear of the family buttons
-            self.button(566, 104, 70, "CAMERA", BTN, "roam")
+            self.button(4, 206, 70, "CAMERA", BTN, "roam", h=22)          # together with CUSTOMER
             self.button(566, 134, 70, "CLOSET", BTN, "wardrobe")
             self.button(4, 232, 70, "CUSTOMER", TEAL, "customer", h=22)     # come in as a guest would
         else:
@@ -651,7 +651,8 @@ class CafeScreen(View):
         if len(family.profiles(app.root)) > 1:
             self.button(4, 178, 70, "SWITCH", TEAL, "switch")
         if hd.available():
-            self.button(4, 206, 70, "HD: ON" if art.HD else "HD: OFF", BTN, "look", h=22)
+            at = (566, 104, 70) if art.HD else (4, 206, 70)     # the classic look keeps its key guide there
+            self.button(*at, "HD: ON" if art.HD else "HD: OFF", BTN, "look", h=22)
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
