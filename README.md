@@ -4,7 +4,7 @@ StreetPass, revived for PC gamers on the Steam Deck.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. There is no public download yet.** The game is playable and has had a first try on a Steam Deck. The newest features, including family profiles and the latest fixes, have not been checked on real hardware yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test version. There is no public download yet.** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -94,125 +94,113 @@ Play time is recorded **on your device only**, for parents to check on their chi
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
-**The cafe**
+**Jump to:** [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
+
+### The cafe
+
 ![The cafe](docs/screens/cafe.png)
 
-**The gate, where newcomers wait to be greeted**
-![Visitors waiting at the gate](docs/screens/gate.png)
+### Table service
 
-**Say hello: their picture starts blurred**
-![Greeting a visitor](docs/screens/greet.png)
-
-**The doorman turns blocked people away**
-![The doorman](docs/screens/doorman.png)
-
-**Table service**
 ![The waitress takes an order and the barista grumbles](docs/screens/table-service.png)
 
-**Walking around your cafe**
-![Third person](docs/screens/camera.png)
-![Free camera](docs/screens/free-camera.png)
+### A gift a day, and a shine
 
-**The closet**
-![Trying on wings and a crown](docs/screens/closet.png)
+Select **GIFT** once a day for 30 coins (60 on holidays). **POLISH 40** spends 40 coins to make the cafe sparkle, with each sale earning one coin more until midnight. It is optional: nothing wears out if you skip it.
 
-**The doorman has been levitated**
-![The doorman dangling above the tables](docs/screens/lifted.png)
+![The gift and polish buttons beside your coins](docs/screens/gift.png)
 
-**More to buy than you need**
-![The catalogue](docs/screens/catalogue.png)
+### Visitors and the gate
 
-**Cheats, if you want them**
-![The cheats screen](docs/screens/cheats.png)
+Newcomers wait at the gate until you say hello. Their picture starts blurred, and the doorman turns blocked people away.
 
-**A visitor's profile card**
+![Visitors waiting at the gate](docs/screens/gate.png)
+![Greeting a visitor](docs/screens/greet.png)
+![The doorman](docs/screens/doorman.png)
+
+### Profile cards
+
+Open a visitor's card, and look round their cafe if they chose to share it.
+
 ![Profile card](docs/screens/card.png)
-
-**Look round their cafe, if they chose to share it**
 ![Another player's cafe](docs/screens/their-cafe.png)
 
-**The guest book**
+### The guest book
+
 ![Guest book](docs/screens/guest-book.png)
-
-**Recipe swap**
 ![Recipes](docs/screens/recipes.png)
-
-**Cafe passport**
 ![Passport](docs/screens/passport.png)
-
-**Achievements**
 ![Achievements](docs/screens/awards.png)
 
-**Arrange and decorate it your way**
+### Walk around, sit and order
+
+Walk around in third or first person, or fly the free camera. Walk up to a free chair and sit down (X, or click **SIT DOWN**), pick from the menu, and the cat girl brings it to you. Then **THANK HER**, or punch her. You get your order either way.
+
+![Third person](docs/screens/camera.png)
+![Free camera](docs/screens/free-camera.png)
+![Ordering at your own table](docs/screens/order.png)
+
+### Letting off steam
+
+Press A or click to punch whoever is in front of you. Left and right take turns; L1/R1 (Q/E) pick a hand, and holding A keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
+
+**For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
+
+![A punch lands on the doorman](docs/screens/punching.png)
+![The doorman dangling above the tables](docs/screens/lifted.png)
+![The activity page keeps score](docs/screens/activity.png)
+
+### Day, night and seasons
+
+The windows follow your computer's clock: sunrise, a bright day, an orange sunset and night, with sunlight slanting across the room while the sun is up. The seasons follow your date and your half of the world: snow in winter, petals in spring, fireflies on summer evenings, falling leaves and rain in autumn. Holidays bring string lights in December, fireworks for New Year, bats for Halloween and hearts for Valentine's.
+
+There are seasonal outfits in the CLOSET and a **SEASON** shelf in the catalogue, available all year, and eleven original lofi tracks. With **BY SEASON** on (in MUSIC) the cafe picks the track for the season or holiday.
+
+![Daytime in the cafe](docs/screens/daytime.png)
+![Snow outside in winter](docs/screens/winter.png)
+![The SEASON shelf in the catalogue](docs/screens/season.png)
+
+### Calendar and game nights
+
+Select the clock or **DATES**. Every effect has its own ON/OFF switch, and the 12 or 24 hour clock lives there too.
+
+- **Plan your game nights:** pick a day, set the time and write a line such as *PLAY PALWORLD WITH JOHN*. You get a system notification and the chime, also with the cafe closed while passing is on. Steam's Game Mode may not show desktop notifications, so there you may only hear the chime.
+- **Game diary:** each day is marked with the one Steam game you played most recently that day. Switch it off with **GAMES ON CALENDAR** and the calendar keeps working.
+- **Never shared over Bluetooth:** plans, times and your game diary stay on your device. See [what is and is not shared](docs/SHARING.md).
+
+![The calendar](docs/screens/calendar.png)
+![A plan on the calendar](docs/screens/plans.png)
+
+### Make it yours
+
+Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.
+
 ![Arrange mode](docs/screens/arrange.png)
-
-**Your own music or cafe lofi**
+![The catalogue](docs/screens/catalogue.png)
+![Trying on wings and a crown](docs/screens/closet.png)
 ![Music player](docs/screens/music.png)
+![The cheats screen](docs/screens/cheats.png)
 
-**First-time setup**
+### Setup and family
+
+Every game starts hidden. When you show one that looks violent or adult, Deckpass suggests keeping it hidden. It goes by the game's name, so it can miss some, and the choice stays yours.
+
 ![Picture, name, status, cafe name, device and OS](docs/screens/setup-you.png)
 ![Making the little figure that visits other cafes](docs/screens/avatar.png)
 ![The built-in keyboard](docs/screens/keyboard.png)
-![Choosing which games to show](docs/screens/setup-games.png)
-
-**Back up your profiles**
+![Choosing which games to show, with a nudge about violent ones](docs/screens/setup-games.png)
 ![Export and import](docs/screens/backup.png)
-
-**Parental controls**
 ![Parental controls](docs/screens/parents.png)
-
-**Family profiles and play time**
 ![Ticking parent or guardian](docs/screens/parent-tick.png)
 ![Who's playing](docs/screens/who-is-playing.png)
 ![Your family](docs/screens/family.png)
 ![A child's play time](docs/screens/play-time.png)
 
-### Day, night, seasons and the time
-
-The windows follow your computer's clock: sunrise, a bright day, an orange sunset and a rainy night, with sunlight slanting across the room while the sun is up. The seasons follow your date (and your half of the world): snow in winter, petals in spring, fireflies on summer evenings and falling leaves and rain in autumn. A small clock shows your system time.
-
-![Daytime in the cafe](docs/screens/daytime.png)
-
-![Snow outside in winter](docs/screens/winter.png)
-
-**Dress up for the season:** the CLOSET has hats and outfits for winter, spring, summer and autumn, and the cafe catalogue has a **SEASON** shelf with snowmen, pine trees, parasols, a gelato cart, pumpkins, a scarecrow and more. Everything is available all year.
-
-![The SEASON shelf in the catalogue](docs/screens/season.png)
-
-**A calendar that runs it all:** select the clock or **DATES** to see the month with its seasons and holidays. The cafe applies them by itself: string lights in December, fireworks outside for New Year, bats for Halloween, hearts for Valentine's. Every effect (day and night, sunlight, seasons, holiday decor, music by date) has its own ON/OFF switch, and the 12 or 24 hour choice lives there too.
-
-**Plan your game nights:** pick a day, set the time and write a line such as *PLAY PALWORLD WITH JOHN*. At that time you get a system notification and the chime, also with the cafe closed while passing is on. Steam's Game Mode may not show desktop notifications, so there you may only hear the chime.
-
-**Your calendar is never shared over Bluetooth.** Plans, notes, reminder times and your game diary stay on your device. The card other players receive has no part of the calendar in it. See [what is and is not shared](docs/SHARING.md).
-
-![A plan on the calendar](docs/screens/plans.png)
-
-**Your game diary:** the calendar marks each day with the one Steam game you played most recently that day; select a day to see its name. It stays on your device, blocked games are never written down, and **GAMES ON CALENDAR** switches it off while the calendar keeps working.
-
-![The calendar](docs/screens/calendar.png)
-
-**A gift a day, and a shine:** select **GIFT** once a day for 30 coins (60 on holidays). **POLISH** spends 40 coins to make the cafe sparkle, with each sale earning one coin more until midnight. It is optional: nothing wears out if you skip it.
-
-**A nudge about sharing:** when you show a game that looks violent or adult, Deckpass suggests keeping it hidden. It goes by the game's name, so it can miss some, and the choice stays yours.
-
-**Music for the time of year:** eleven original lofi tracks made with code. With **BY SEASON** on (in MUSIC), the cafe plays the season's track, and switches for the December holidays, New Year, Valentine's and Halloween. Pick any track yourself and it stays on your choice.
-
-### Sit down and order
-
-In third or first person, walk up to a free chair and take a seat (X, or click **SIT DOWN**). Pick something from the menu and the cat girl brings it to you. Then **THANK HER**, or punch her. You get your order either way.
-
-![Ordering at your own table](docs/screens/order.png)
-
-### Letting off steam
-
-Press A or click to punch whoever is in front of you. Left and right take turns; L1/R1 (Q/E) pick a hand, and holding A keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt.
-
-The guest book's **ACTIVITY** page keeps score: who you punched, with which hand, what you ordered and how often you thanked her.
-
-**For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
-
 ## What's in it
 
+- **Light on your device:** the download is about 44 MB, and the cafe draws at half rate while another window has your attention.
+- **A living calendar:** day and night, seasons and holidays by your computer's date, each switchable, plus game-night reminders that are never shared.
+- **Sit, order and let off steam** in the camera views.
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
 - **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
@@ -287,7 +275,7 @@ There's no download yet. To try it now, build it from the [`claude/cafe-app` bra
 
 - **Trying it alone:** start it with `--demo` to get pretend visitors. The demo keeps its own save, so your real cafe isn't touched.
 - **Background service:** passing is on by default, so finishing setup adds a small service under your user. See [Removing Deckpass](#removing-deckpass).
-- **Not there yet:** cafe upkeep costs, and non-Steam games in setup.
+- **Not there yet:** non-Steam games, in setup and in the game diary.
 
 ## Removing Deckpass
 
