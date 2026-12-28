@@ -6,6 +6,8 @@ import pygame
 import art
 import family
 import playtime
+from cafe_screens import antics_table
+from state import Cafe
 from art import (BTN, CREAM, DARK, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, text)
 from cafe_screens import dim_behind
 from guests import Guests
@@ -153,6 +155,8 @@ class TimeScreen(FamilyView):
     def act(self, name, arg=None):
         if name == "back":
             self.app.screen = self.back
+        elif name == "activity":
+            self.app.screen = ActivityScreen(self.app, self.pid, self)
         elif name == "remove":
             if not self.sure:
                 self.sure = True
@@ -196,5 +200,36 @@ class TimeScreen(FamilyView):
         text(s, 62, 278, f"NEW VISITORS AT THEIR GATE: {waiting}")
         text(s, 62, 306, "KEPT ON THIS DEVICE FOR 30 DAYS.", WOOD)
         self.button(62, 340, 82, "BACK", WOOD, "back")
+        self.button(152, 340, 140, "ACTIVITY", TEAL, "activity")
         self.button(378, 340, 196, "SURE? PRESS AGAIN" if self.sure else "REMOVE PROFILE", ROSE, "remove")
+        self.outline()
+
+
+class ActivityScreen(FamilyView):
+    """What a child got up to in the cafe, beside how long they played."""
+
+    def __init__(self, app, pid, back):
+        super().__init__(app)
+        self.pid, self.back = pid, back
+        self.name = plain(family.open_me(app.root, pid).data["name"], 16)
+        self.counts = Cafe(family.folder_of(app.root, pid) / "cafe.json").data["antics"]
+
+    def act(self, name, arg=None):
+        if name == "back":
+            self.app.screen = self.back
+
+    def press(self, button):
+        if button == "b":
+            self.act("back")
+        else:
+            View.press(self, button)
+
+    def draw(self, s):
+        self.panel(s, 44, 8, 552, 372)
+        text(s, 62, 22, f"{self.name}: CAFE ACTIVITY")
+        rect(s, 62, 42, 512, 2, GOLD)
+        antics_table(s, self.counts, 60)
+        text(s, 62, 278, "PICKING PEOPLE UP IS A HARMLESS GAG.", WOOD)
+        text(s, 62, 306, "KEPT ON THIS DEVICE ONLY.", WOOD)
+        self.button(62, 340, 82, "BACK", WOOD, "back")
         self.outline()

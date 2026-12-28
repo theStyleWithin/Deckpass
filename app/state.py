@@ -113,6 +113,11 @@ OLD_START = [{"kind": "oak", "x": x, "y": y, "paint": 0}
              for y in (128, 218, 308) for x in (142, 240, 400, 498)] + PLANTS
 
 
+# what the activity page counts, and about whom
+DEEDS = ("picked", "dropped")
+WHO = ("doorman", "waitress", "barista", "staff", "guest")
+
+
 def default_state():
     pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in TABLE_SPOTS]
     pieces += [dict(p) for p in PLANTS]
@@ -120,7 +125,7 @@ def default_state():
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False}
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}}
 
 
 def bounds(kind):
@@ -163,6 +168,8 @@ def cleaned(saved):
         data["pieces"] = default_state()["pieces"]
         data["stored"]["oak"] = data["stored"].get("oak", 0) + 4 if type(data["stored"].get("oak", 0)) is int else 4
     data["coins"] = max(0, data["coins"])
+    data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
+                      for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
     if data["pad"] not in ("auto", "deck", "xbox", "playstation", "nintendo", "keyboard"):
         data["pad"] = "auto"
     data["counter"] = max(0, min(len(COUNTER), data["counter"]))
@@ -351,6 +358,12 @@ class Cafe:
     # ---- money, and cheating with it ----------------------------------------
     def cheat(self, name):
         return bool(self.data["cheats"].get(name))
+
+    def antic(self, what, key):
+        """Count someone being picked up or dropped, for the activity page. Kept on this device."""
+        who = key if key in WHO else "staff" if key.startswith("staff") else "guest"
+        counts = self.data["antics"].setdefault(what, {})
+        counts[who] = counts.get(who, 0) + 1
 
     def affords(self, cost):
         return self.cheat("free") or self.cheat("infinite") or cost <= self.data["coins"]

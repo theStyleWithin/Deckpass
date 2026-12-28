@@ -90,6 +90,17 @@ def draw_room_hd(app, s, spread, show=None):
     s.fill((0, 0, 0, 0))
     art.behind = scene
     hd.room(scene, tick, styles)
+    goof = app.antics if not show and spread == hd.WIDE else None
+    if goof:
+        goof.people = {k: v for k, v in goof.people.items() if goof.out(k)}
+
+    def lifted(key, kind, look, how, x, y, z, per_px):
+        """Record someone standing at a room point. True if they are not there just now."""
+        if not goof:
+            return False
+        sx, foot = hd.project(x, y, z)
+        return goof.note(key, kind, look, how, sx, foot, hd.per_unit(y, z) / per_px)
+
     heads = []                      # (x, y, emote, words) on the menu canvas, drawn last
     job = app.floor.job if not show else None
     sour = {}                       # the face the one at the counter pulls when handed an order
@@ -103,12 +114,15 @@ def draw_room_hd(app, s, spread, show=None):
         drift = math.sin(tick / 140)
         pose = dict({"arm": 1 if tick % 120 < 50 else 0}, **d["pose"])
         pose.update(sour)
-        hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, **pose), -1.5 + .45 * drift, .45, 10.45, 24)
+        if not lifted("barista", "staff", hd.BARISTA, {"apron": hd.APRON}, -1.5 + .45 * drift, .45, 10.45, 24):
+            hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, **pose), -1.5 + .45 * drift, .45, 10.45, 24)
     else:
         for n, (x, g) in enumerate(zip(hd.STAFF_X, app.staff()[:3])):
             d = life.doing(g["id"], tick)
             pose = dict(d["pose"], **(sour if n == 0 else {}))
-            hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON, **pose), x, .45, 10.45, 24)
+            if not lifted("barista" if n == 0 else f"staff{n}", "staff", avatar.of(g), {"apron": hd.APRON},
+                          x, .45, 10.45, 24):
+                hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON, **pose), x, .45, 10.45, 24)
     hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()))
     seats = [] if show else cafe.seats()
     sitting = app.sitting(len(seats)) if not show else {}
@@ -126,6 +140,10 @@ def draw_room_hd(app, s, spread, show=None):
             z, sx = hd.depth_of(y), hd.across(x, spread)
             per = hd.per_unit(0, z)
             foot = hd.project(0, 0, z)[1] - (3 if step == 1 else 0)
+            who = key or "waitress"
+            if goof and goof.note(who, "walker", look, {k: v for k, v in pose.items() if k in ("apron", "cat")},
+                                  sx, foot, per / 27):
+                return
             hd.shadow(scene, sx, z, .9)
             hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
             if carry:               # on a tray, held out
@@ -141,9 +159,13 @@ def draw_room_hd(app, s, spread, show=None):
         return y, draw
 
     movers, up = [], set()
+    if goof:                        # in the air or flat on the floor: not in their chair
+        up |= {g["id"] for g in sitting.values() if goof.out(g["id"])}
     if service:
         for g in sitting.values():
             at = service.guest_at(g["id"])
+            if goof and goof.out(g["id"]):
+                continue
             if service.outside(g["id"]):
                 up.add(g["id"])                 # not through the door yet
             elif at:
@@ -217,6 +239,8 @@ def draw_room_hd(app, s, spread, show=None):
                     d.update(say=talk[1] if speaking else None, emote=None if speaking else talk[2],
                              pose={"mood": ("talk" if tick // 5 % 2 else "") if speaking else "happy"})
                 seat = hd.project(0, .46, z + .1)[1] - d["lift"] * 2
+                if goof:
+                    goof.note(g["id"], "seat", avatar.of(g), {}, cx, seat, hd.per_unit(.46, z) / 27)
                 hd.stand(scene, *hd.figure(avatar.of(g), sit=True, device=holding and not d["pose"].get("arm"),
                                            **d["pose"]), cx, seat, hd.per_unit(.46, z) / 27)
                 if g["id"] in said:
@@ -244,7 +268,7 @@ def draw_room_hd(app, s, spread, show=None):
             hd.steam(scene, sx + there[0] * .48 * per, top - .1 * per, tick, i * 3)
     while movers:
         movers.pop(0)[1]()
-    if "barista" in said:           # hard at work behind the counter
+    if "barista" in said and not (goof and goof.out("barista")):     # hard at work behind the counter
         staff = [] if data["staff"] == "npc" else app.staff()
         bx, by = hd.project(hd.STAFF_X[0] if staff else -1.5, 2.1, 10.45)
         if service.job["phase"] == "make":
@@ -258,6 +282,8 @@ def draw_room_hd(app, s, spread, show=None):
     for n, g in reversed(list(enumerate(waiting[:8]))):
         x, y, z = hd.WAITING[n]
         hop = .12 if (tick + n * 23) % 150 < 8 else 0              # keen to come in
+        if lifted(g["id"], "gate", avatar.of(g), {}, x, y, z, 27):
+            continue
         hd.shadow(scene, hd.project(x, y, z)[0], z, .9)
         hd.place(scene, hd.figure(avatar.of(g), device=n % 3 == 1, mood="happy" if hop else ""), x, y + hop, z, 27)
     if show:
@@ -267,16 +293,20 @@ def draw_room_hd(app, s, spread, show=None):
     else:
         hd.shadow(scene, hd.project(1.05, 0, .05)[0], .05, 1.1)
         beat = tick % 420               # arms folded, glaring; now and then he leans in
-        greeting = bool(service and service.entering)       # someone welcomed is coming in: a silent nod
+        greeting = bool(service and set(service.entering) - service.returning)   # welcomed in: a silent nod
         lean = .1 if beat < 24 and not greeting else 0
         nod = 2 if greeting and app.floor_clock // 7 % 2 else 0
-        hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True, nod=nod),
-                 1.05, lean if beat // 6 % 2 else 0, .05, 24)
-        if lively and not greeting and not app.guests.at_gate() and 210 <= beat < 290:
+        away = lifted("doorman", "staff", hd.DOORMAN, {"cap": hd.DOORMAN_CAP}, 1.05, 0, .05, 24)
+        if not away:
+            hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True, nod=nod),
+                     1.05, lean if beat // 6 % 2 else 0, .05, 24)
+        if lively and not away and not greeting and not app.guests.at_gate() and 210 <= beat < 290:
             gx, gy = hd.project(1.05, 2.0, .05)
             line = GLARES[tick // 420 % len(GLARES)]
             talk_heads.append((int(gx / 2), int(gy / 2) - 34, None, line) if len(said) == 0 else
                               (int(gx / 2), int(gy / 2) - 34, "bang", None))
+    if goof:
+        talk_heads += goof.draw(scene, tick)
     hd.finish(scene, tick, styles)
     if app.screen is app.home and not app.screens:       # nothing peeking round a menu
         sign = hd.sign_box()
@@ -418,6 +448,7 @@ class CafeScreen(View):
     def __init__(self, app):
         super().__init__()
         self.app = app
+        self.pressed = None         # where a press on a person began
 
     steam_sent = False
 
@@ -431,6 +462,23 @@ class CafeScreen(View):
         self.steam_sent = result == "sent"
         self.app.say({"sent": "SENT TO STEAM. LOOK IN YOUR LIBRARY", "no steam": "STEAM WAS NOT FOUND",
                       "failed": "COULD NOT ADD IT"}[result])
+
+    # a press on a person waits: let go at once for their card, hold to lift them off the floor
+    def tap(self, pos):
+        app, i = self.app, self.at(pos)
+        name = self.buttons[i][1] if i is not None else None
+        if art.HD and name in (None, "card", "greet") and app.antics.down(pos, app.tick):
+            self.pressed = pos
+            return
+        View.tap(self, pos)
+
+    def hover(self, pos):
+        if not self.app.antics.motion(pos, self.app.floor, self.app.tick):
+            View.hover(self, pos)
+
+    def release(self):
+        if self.app.antics.up(self.app.tick) == "click":
+            View.tap(self, self.pressed)
 
     def act(self, name, arg=None):
         if name == "steam":
@@ -484,7 +532,8 @@ class CafeScreen(View):
             label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
             rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
             text(s, 556 - art.width(label) - 6, 384, label, GOLD)
-            if not app.scene and app.screen is app.home and not app.floor.entering:    # not behind a menu, or mid-nod
+            if (not app.scene and app.screen is app.home and not app.floor.entering     # not behind a menu, mid-nod
+                    and not app.antics.out("doorman")):                             # or in mid-air
                 if art.HD:          # beside the doorman, clear of the people waiting
                     sx, sy = hd.project(1.05, 2.0, .05)
                     says(s, int(sx / 2) + 22, int(sy / 2) - 30, "HEY. WE GOT COMPANY.", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
@@ -1154,7 +1203,8 @@ class CardScreen(View):
 
 class BookScreen(View):
     ROWS = 7
-    TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"), ("awards", "AWARDS"))
+    TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"), ("awards", "AWARDS"),
+            ("activity", "ACTIVITY"))
 
     def __init__(self, app, back):
         super().__init__()
@@ -1203,7 +1253,7 @@ class BookScreen(View):
         people = app.everyone()
         x = 116
         for key, label in self.TABS:
-            w = art.width(label) + 28
+            w = art.width(label) + 18
             self.button(x, 34, w, label, TEAL if self.tab == key else WOOD, "tab", key)
             x += w + 6
         if self.tab != "guests":
@@ -1278,6 +1328,14 @@ class BookScreen(View):
         loud = awards.sound_on(self.app.root)
         self.button(290, 344, 134, f"SOUND: {'ON' if loud else 'OFF'}", TEAL if loud else BTN, "sound")
 
+    def draw_activity(self, s):
+        text(s, 116, 66, "CAFE SHENANIGANS", WOOD)
+        rect(s, 116, 80, 408, 2, GOLD)
+        antics_table(s, self.app.cafe.data["antics"], 92)
+        text(s, 116, 282, "HOLD ON ANYONE IN THE HD CAFE", WOOD)
+        text(s, 116, 298, "TO PICK THEM UP.", WOOD)
+        text(s, 116, 326, "KEPT ON THIS DEVICE ONLY.", WOOD)
+
     def draw_passport(self, s):
         got = self.app.data["stamps"]
         text(s, 116, 66, f"{len(got)} OF {len(recipes.STAMPS)} STAMPS", WOOD)
@@ -1290,6 +1348,27 @@ class BookScreen(View):
             center(s, x + 48, y + 22, first, color)
             center(s, x + 48, y + 40, second, color)
         text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
+
+
+ANTIC_NAMES = (("doorman", "THE DOORMAN"), ("waitress", "THE CAT GIRL"), ("barista", "THE BARISTA"),
+               ("staff", "OTHER STAFF"), ("guest", "GUESTS"))
+
+
+def antics_table(s, counts, y):
+    """Who has been picked up and dropped, and how often."""
+    picked, dropped = counts.get("picked", {}), counts.get("dropped", {})
+
+    def row(at, name, one, two, ink):
+        text(s, 128, at, name, ink)
+        for x, value in ((360, one), (480, two)):
+            center(s, x, at, str(value) if isinstance(value, str) or value < 100000 else "LOTS", ink)
+
+    row(y, "", "PICKED UP", "DROPPED", TEAL)
+    for n, (who, name) in enumerate(ANTIC_NAMES):
+        rect(s, 116, y + 16 + n * 24, 408, 21, WHITE, INK)
+        row(y + 22 + n * 24, name, picked.get(who, 0), dropped.get(who, 0), INK)
+    rect(s, 116, y + 138, 408, 23, (250, 210, 130), INK)
+    row(y + 145, "ALL TOGETHER", sum(picked.values()), sum(dropped.values()), INK)
 
 
 class BackupScreen(View):

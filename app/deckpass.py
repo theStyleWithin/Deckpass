@@ -20,6 +20,7 @@ import art  # noqa: E402
 import awards  # noqa: E402
 import backup  # noqa: E402
 import floor  # noqa: E402
+import antics  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
 import plugins  # noqa: E402
@@ -233,6 +234,7 @@ class App:
         self.pictures = {}          # decoded guest pictures
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
+        self.antics = antics.Antics()                       # who the player is dangling
         self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
         self.demo_next = len(self.guests.all)
         self.simulate_in = simulate.FIRST_AFTER
@@ -534,6 +536,19 @@ class App:
         seats = self.cafe.seats()
         return {g["id"]: (self.cafe.pieces[seats[n][0]]["x"] + seats[n][1] * 36, self.cafe.pieces[seats[n][0]]["y"])
                 for n, g in self.sitting(len(seats)).items()}
+
+    def goof_about(self):
+        """Lifting people works only with the painted cafe in view; anything else puts them back."""
+        if self.hd_on() and self.chosen and not self.screens and self.screen is self.home:
+            self.antics.step(self.floor, self.chairs(), self.tick)
+        elif self.antics.held or self.antics.loose or self.antics.press:
+            self.antics.clear()
+            self.floor.held.clear()
+        if self.antics.did:
+            for what, key in self.antics.did:
+                self.cafe.antic(what, key)
+            self.antics.did.clear()
+            self.cafe.save()
 
     def serve_tables(self):
         """Service goes on while the cafe is in view, and waits while a menu is open."""
@@ -921,6 +936,7 @@ class App:
             self.data["cheats"] = {}        # a parent took them away
         self.simulate(dt)
         self.serve_tables()
+        self.goof_about()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
         if self.tick % 120 == 0:

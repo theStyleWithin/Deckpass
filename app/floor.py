@@ -107,6 +107,35 @@ class Floor:
         self.trip = None        # someone who got up: {"person", "phase", "since", "chair"}
         self.turn = 0           # which errand slot has been used
         self.served = {}        # person -> what was brought to them
+        self.held = set()       # picked up by the player
+        self.returning = set()  # walking back after being put down (not newcomers)
+
+    def lift(self, key):
+        """The player picks someone up: the floor forgets where they were going."""
+        self.held.add(key)
+        self.walkers.pop(key, None)
+        self.entering.pop(key, None)
+        self.returning.discard(key)
+        if self.trip and self.trip["person"] == key:
+            self.trip = None
+
+    def put(self, key, point, chair):
+        """Set down at a game point. True if the floor will walk them back from there."""
+        self.held.discard(key)
+        if key == "waitress":
+            self.waitress = point
+            job = self.job
+            if job:                 # go back to where she was needed and carry on
+                again = {"ask": "go", "order": "go", "tell": "back", "grumble": "back", "make": "back",
+                         "hand": "back", "serve": "bring"}.get(job["phase"], job["phase"])
+                self._begin(again, self.now, job["chair"])
+            return True
+        if chair is None:
+            return False
+        self.entering[key] = self.now
+        self.returning.add(key)
+        self.walkers[key] = Walker(between(point, chair), GUEST_SPEED * self.pace)
+        return True
 
     def arrive(self, person, visit, tick):
         """The doorman let them in."""
@@ -117,6 +146,7 @@ class Floor:
             self.trip = None
         last = max(self.entering.values(), default=tick - FPS)
         self.entering[person] = max(tick, last + FPS * 2 // 3)      # one after another
+        self.returning.discard(person)
         self.queue.append((person, visit))
         self.served.pop(person, None)
 
@@ -172,7 +202,7 @@ class Floor:
                 break
 
     def _walk(self):
-        bodies = {"waitress": self.waitress}
+        bodies = {} if "waitress" in self.held else {"waitress": self.waitress}
         bodies.update({k: w.at for k, w in self.walkers.items()})
         order = sorted(self.walkers, key=lambda k: k != "waitress")      # she has right of way
         for n, key in enumerate(order):
@@ -203,6 +233,7 @@ class Floor:
         """Move things on. chairs: {person: (x, y)} of everyone who has a seat."""
         self.now = tick
         for person in [p for p in self.entering if p not in chairs]:
+            self.returning.discard(person)
             del self.entering[person]
             self.walkers.pop(person, None)
         for person in [p for p in self.entering if p in self.walkers]:
@@ -211,10 +242,15 @@ class Floor:
                 self.walkers[person] = Walker(between(w.at, chairs[person]), GUEST_SPEED * self.pace)
         self._door(tick, chairs)
         self.queue = [(p, v) for p, v in self.queue if p in chairs]
+        job = self.job
+        if "waitress" in self.held or job and job["person"] in self.held:
+            job and job.update(since=job["since"] + 1)         # she waits for them to be put down
+            self._walk()
+            return self._arrivals(tick, chairs, serving=False)
         if self.job and self.job["person"] not in chairs:
             self.job = None             # they left: nothing to bring
             self.walkers.pop("waitress", None)
-        if not self.job and self.queue and self.queue[0][0] not in self.entering:
+        if not self.job and self.queue and self.queue[0][0] not in self.entering and self.queue[0][0] not in self.held:
             person, visit = self.queue.pop(0)
             self.job = {"person": person, "item": choice(person, visit), "chair": chairs[person]}
             self._begin("go", tick, chairs[person])
@@ -234,14 +270,15 @@ class Floor:
             self.trip = None
         if not self.trip and tick // ERRAND_EVERY > self.turn:      # let people settle in first
             self.turn = tick // ERRAND_EVERY
-            free = sorted(p for p in chairs if p not in self.busy() and p not in self.entering)
+            free = sorted(p for p in chairs if p not in self.busy() and p not in self.entering and p not in self.held)
             if free:
                 person = random.Random(f"errand {self.turn}").choice(free)
                 self.send_errand(person, chairs[person], tick)
 
-    def _arrivals(self, tick, chairs):
+    def _arrivals(self, tick, chairs, serving=True):
         for person in [p for p in self.entering if p in self.walkers and self.walkers[p].done]:
             del self.entering[person], self.walkers[person]     # sat down
+            self.returning.discard(person)
         t = self.trip
         if t:
             person, w = t["person"], self.walkers[t["person"]]
@@ -259,7 +296,7 @@ class Floor:
         if arrived:
             del self.walkers["waitress"]
         job = self.job
-        if not job:
+        if not job or not serving:
             return
         phase = job["phase"]
         if phase in ("go", "bring") and chairs[job["person"]] != job["chair"]:

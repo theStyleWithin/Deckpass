@@ -49,6 +49,7 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
   layers in `assets/hd`. The game itself only needs pygame. Without those pictures it uses the classic look.
 - `awards.py` holds the achievements and their chime, which is made in code.
 - `looks.py` is the figure's choices (carried in the card), `avatar.py` draws them; the maker is in setup.
+- `antics.py  lifting people off the floor with the mouse, and dropping them
 - `floor.py` is table service: newcomers walk in, the waitress takes the order to the counter and brings it back.
 - `furniture.py` draws the newer tables, plants, decorations and counter things.
 - `life.py` is what the little people do: moods, chats and errands. All their lines are in it.
