@@ -35,6 +35,7 @@ import punch  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
 import pat  # noqa: E402
+import payroll  # noqa: E402
 import plugins  # noqa: E402
 import simulate  # noqa: E402
 import service  # noqa: E402
@@ -1210,11 +1211,22 @@ class App:
         elif self.turned and self.screen is self.home:
             self.turned, self.scene = self.turned - 1, SCENE
         seated = min(len(self.guests.all) - len(self.guests.at_gate()), len(self.cafe.seats()))
+        self.pay_day()
         self.sales += dt * seated / SALE_EVERY
         if self.sales >= 1:
             earned = int(self.sales)
             self.sales -= earned
             self.data["coins"] += earned * self.cafe.sale_value()
+            self.data["takings"] += earned * self.cafe.sale_value()
+            self.save()
+
+    def pay_day(self):
+        """Once a week the staff are paid, and then you are."""
+        before = self.data["payday"]
+        slip = payroll.payday(self.data)
+        if slip:
+            self.news.append(f"PAYDAY! STAFF {slip['wages']}, YOU {slip['salary']}")
+        if self.data["payday"] != before:
             self.save()
 
     def hd_on(self):

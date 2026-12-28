@@ -1,6 +1,7 @@
 """The menu card you are handed as a customer: a picture, a name and a line about each thing.
 
-No prices: nothing in Deckpass costs real money. The special of the day changes with the date.
+Prices are play coins from your own wallet; nothing in Deckpass costs real money. The special of
+the day changes with the date, and is a coin off.
 """
 import datetime
 import random
@@ -9,6 +10,7 @@ import pygame
 
 import art
 import floor
+import payroll
 from art import CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, text
 
 ITEMS = {
@@ -79,7 +81,7 @@ def icon(item):
     return s
 
 
-def draw(view, s, name):
+def draw(view, s, name, wallet):
     """The card itself. view.button and view.spot make its parts pressable."""
     today = special()
     rect(s, 100, 66, 440, 308, (252, 240, 214), INK)
@@ -98,6 +100,10 @@ def draw(view, s, name):
             text(s, x + 44, y + (8 if item == today else 15), item, INK)
             if item == today:
                 text(s, x + 44, y + 23, "TODAY'S SPECIAL", ROSE)
+            cost = str(payroll.price(item, today))
+            text(s, x + 198 - art.width(cost), y + (8 if item == today else 15), cost, INK if payroll.price(item, today) <= wallet else WOOD)
             view.spot((x, y, 206, 38), "order", item)
     pointed = view.buttons[view.focus] if first <= view.focus < len(view.buttons) else None
-    center(s, 320, 304, ITEMS[pointed[2]] if pointed else "TAKE YOUR TIME.", WOOD)
+    center(s, 320, 300, ITEMS[pointed[2]] if pointed else "TAKE YOUR TIME.", WOOD)
+    broke = pointed and payroll.price(pointed[2], today) > wallet
+    center(s, 320, 318, "SHORT? THIS ONE IS ON THE HOUSE." if broke else f"YOUR WALLET: {wallet} COINS", ROSE if broke else INK)

@@ -137,7 +137,8 @@ def default_state():
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": ""}
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
+            "wallet": 0, "takings": 0, "payday": "", "books": {}}
 
 
 def bounds(kind):
@@ -180,6 +181,8 @@ def cleaned(saved):
         data["pieces"] = default_state()["pieces"]
         data["stored"]["oak"] = data["stored"].get("oak", 0) + 4 if type(data["stored"].get("oak", 0)) is int else 4
     data["coins"] = max(0, data["coins"])
+    data["wallet"], data["takings"] = max(0, data["wallet"]), max(0, data["takings"])
+    data["books"] = data["books"] if all(isinstance(data["books"].get(k), int) for k in ("takings", "wages", "salary")) else {}
     data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
                       for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
     data["seasonal"] = data["seasonal"] is not False

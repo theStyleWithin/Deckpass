@@ -24,6 +24,7 @@ import hop
 import looks
 import menucard
 import pat
+import payroll
 import punch
 import state
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
@@ -39,6 +40,7 @@ COUNTER_Z, COUNTER_X, COUNTER_HIGH = 92, (240, 400), 40
 TURN = math.radians(1.5)        # the floor is turned in steps this big
 MODES = (("third", "THIRD PERSON"), ("first", "FIRST PERSON"), ("free", "FREE CAMERA"))
 MENU = floor.DRINKS + floor.PASTRIES
+GOODBYE = 120                   # frames of being waved off
 SIT_REACH = 60                  # how near a free chair before you can take it
 SEATED_EYES = 46
 SEATED_BEHIND, SEATED_UP = 235, 138
@@ -133,6 +135,8 @@ class RoamScreen(View):
         self.height = 110.0                     # of the free camera
         self.customer = customer and not guest
         self.since = 0                          # frames since you walked in
+        self.leaving, self.parting = 0, ""      # frames into the goodbye, and what she says
+        self.paid, self.eaten = True, None      # your order settled, and what you finished
         self.left, self.chew, self.meal = eat.MOUTHFULS, 0, None    # mouthfuls to go, reaction showing
         self.card = True                        # a customer's menu card is in your hands, not on the table
         app.floor.visiting = self.customer
@@ -216,6 +220,14 @@ class RoamScreen(View):
         if self.seat:                           # you can look around, not wander off
             forward = side = rise = 0
         self.since += 1
+        if self.leaving:                        # stood at the door, being waved off
+            self.leaving += 1
+            forward = side = turn = tilt = rise = 0
+            if self.leaving > GOODBYE:
+                self.depart()
+                return
+        if self.seat and not self.paid and floor.YOU in self.app.floor.served:
+            self.settle()
         self.chew = max(0, self.chew - 1)
         self.mmm = max(0, self.mmm - 1)
         self.yaw = (self.yaw + turn * SWING) % math.tau
@@ -468,7 +480,37 @@ class RoamScreen(View):
             self.boings["eat", sip].play()
         if self.left <= 0:                      # all gone
             del app.floor.served[floor.YOU]
-            self.mmm, self.card = 90, False
+            self.mmm, self.card, self.eaten = 90, False, item
+
+    def settle(self):
+        """Your order has arrived: pay for it from your own wallet."""
+        app = self.app
+        item = app.floor.served[floor.YOU]
+        self.paid = True
+        cost = payroll.price(item, menucard.special())
+        if app.cafe.cheat("free") or app.cafe.cheat("infinite"):
+            return
+        got = payroll.spend(app.cafe.data, cost)
+        app.say(f"YOU PAID {got} COINS" if got else "THIS ONE IS ON THE HOUSE")
+        app.cafe.save()
+
+    # ---- the goodbye ---------------------------------------------------------
+    def head_out(self):
+        """Get up and go: from the door, she waves you off."""
+        if self.seat:
+            self.stand()
+        self.brawl.release(self.floor(), self.app.chairs())
+        self.petting, self.picking, self.leaving = None, False, 1
+        self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, 345.0, 0.0, 175.0, 70.0
+        lines = ["BYE-BYE! COME AGAIN SOON!", "SEE YOU! SAFE TRAVELS!", "COME BACK SOON, OKAY?",
+                 "THANKS FOR VISITING! NYA~"]
+        if self.eaten:
+            lines = [f"HOPE YOU LIKED THE {self.eaten}!", f"THE {self.eaten} SUITS YOU. BYE!"] + lines[:2]
+        self.parting = random.choice(lines)
+
+    def depart(self):
+        self.app.floor.visiting = False
+        self.app.screen = self.back
 
     def holding_card(self):
         """Is the menu card up? Only a customer, sat down, with nothing on the way."""
@@ -503,6 +545,8 @@ class RoamScreen(View):
 
     def seat_buttons(self):
         """(label, colour, action, argument, x, y, width) for where you are just now."""
+        if self.leaving:
+            return []
         if not self.seat:
             key = "Y" if self.nintendo() else "X"           # the left button, by its own name
             offers = []
@@ -578,6 +622,7 @@ class RoamScreen(View):
             self.stand()
         elif name == "order" and self.seat:
             self.left, self.chew = eat.MOUTHFULS, 0
+            self.paid = not self.customer
             self.app.floor.order(floor.YOU, arg, self.app.floor_clock)
             self.tally("ordered")
             self.focus = 3
@@ -590,6 +635,10 @@ class RoamScreen(View):
         elif name == "enjoy" and floor.YOU in self.app.floor.served:
             del self.app.floor.served[floor.YOU]
             self.mmm, self.focus = 60, 3
+        elif name == "back" and self.leaving:
+            self.depart()
+        elif name == "back" and self.customer and self.floor():
+            self.head_out()
         elif name == "back":
             if self.seat:
                 self.stand()
@@ -599,7 +648,10 @@ class RoamScreen(View):
             self.cycle()
 
     def press(self, button):
-        if button == "b" and self.seat:
+        if self.leaving:
+            if button in ("a", "b", "start"):
+                self.depart()
+        elif button == "b" and self.seat:
             self.stand()
         elif button == "b" and self.picking and not self.nintendo():
             self.picking = False
@@ -789,6 +841,8 @@ class RoamScreen(View):
                     how = dict(how, mood="wow" if ago < 10 else mood)
             if key == "waitress" and self.petting:
                 how = dict(how, mood=pat.face(self.petting[1], self.petting[0]), step=0, back=False)
+            if key == "waitress" and self.leaving:          # waving you off
+                how = dict(how, arm=self.app.tick // 6 % 2, mood="happy", step=0, back=False)
             body = part(hd.figure(look, **how), 27, up=up)
             if key:
                 folk[key]["top"] = up + body[3]             # where the top of their head is
@@ -860,6 +914,8 @@ class RoamScreen(View):
 
         if service:
             x, z = service.waitress
+            if self.leaving:                    # she comes down the aisle to see you off
+                x, z = 320.0, 215.0
             person(x, z, hd.WAITRESS, key="waitress", apron=hd.WAITRESS_APRON, cat=hd.CAT, step=1 + tick // 4 % 2 if service.walking() else 0,
                    arm=1 if service.carrying() else 0, mood="closed" if tick % 130 < 4 else "sweet",
                    back=self.away("waitress", x, z) and service.walking())
@@ -1160,13 +1216,19 @@ class RoamScreen(View):
         scene.blit(*hd.layer("vignette"))
         s.fill((0, 0, 0, 0))
         art.behind = scene
+        if self.leaving:                        # only the goodbyes now
+            at = self.project(320.0, 215.0, 68)
+            x, y = (at[0], at[1]) if at else (320, 160)
+            bubble(s, int(clamp(x, 120, W - 120)), int(clamp(y, 80, H - 110)), None, self.parting)
+            bubble(s, 470, H - 40, None, "DOORMAN: MIND THE STEP.")
+            says = []
         for x, z, up, emote, words in says[:4]:
             at = self.project(x, z, up)
             if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
                 bubble(s, int(at[0]), int(clamp(at[1], 40, H - 60)), emote, words)
         name = dict(MODES)[self.mode]
         self.button(8, 8, 172, name, TEAL, "view")
-        self.button(W - 172, 8, 164, "BACK" if self.guest else "BACK TO CAFE", ROSE, "back")
+        self.button(W - 172, 8, 164, "BACK" if self.guest else "HEAD OUT" if self.customer else "BACK TO CAFE", ROSE, "back")
         if self.customer and self.seat and self.mode != "third" and (self.mmm or self.chew and self.left > 0):
             # your own thoughts would be behind the lens in these views, so they go just over the table
             bubble(s, 320, 244, None, "MMM, DELICIOUS!" if self.mmm else eat.words(self.meal, self.left))
@@ -1191,6 +1253,8 @@ class RoamScreen(View):
             hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   +: BACK"
         if self.mode == "free":
             hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   B OR ESC: BACK"
+        if self.leaving:
+            hint = "SEE YOU SOON!   B OR ESC: GO NOW"
         if self.picking:
             hint = "D-PAD: CHOOSE   A: PRESS IT   MOVE TO CARRY ON"
         if self.seat:
@@ -1204,7 +1268,7 @@ class RoamScreen(View):
         for label, colour, name, arg, x, y, w in self.seat_buttons():
             self.button(x, y, w, label, colour, name, arg, ink=INK if colour == GOLD else WHITE)
         if self.holding_card():
-            menucard.draw(self, s, self.app.me.cafe_name())
+            menucard.draw(self, s, self.app.me.cafe_name(), self.app.cafe.data["wallet"])
             self.button(245, 340, 150, "PUT IT DOWN", BTN, "card", h=22)
         offer = tuple(b[1:] for b in self.buttons[3:]) if self.seat else ()
         if offer != self.offer:                         # new choices: start on the first of them

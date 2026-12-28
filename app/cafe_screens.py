@@ -20,6 +20,7 @@ import hd
 import life
 import looks
 import pat
+import payroll
 import recipes
 import steam
 import report
@@ -1416,8 +1417,15 @@ class BookScreen(View):
         text(s, 116, 66, "CAFE SHENANIGANS", WOOD)
         rect(s, 116, 80, 408, 2, GOLD)
         antics_table(s, self.app.cafe.data["antics"], 92)
-        text(s, 116, 300, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
-        text(s, 116, 326, "KEPT ON THIS DEVICE ONLY.", WOOD)
+        text(s, 116, 298, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
+        data = self.app.cafe.data           # the books, left of the close button
+        last = data["books"]
+        rect(s, 116, 312, 320, 58, (250, 210, 130), INK)
+        text(s, 124, 319, f"TAKINGS {data['takings']}   YOUR WALLET {data['wallet']}", INK)
+        slip = f"PAYDAY: MADE {last['takings']} STAFF {last['wages']} YOU {last['salary']}" if last else \
+            f"PAYDAY IS WEEKLY: STAFF {payroll.WAGE} EACH"
+        text(s, 124, 336, slip[:39], TEAL)
+        text(s, 124, 354, "KEPT ON THIS DEVICE ONLY.", WOOD)
 
     def draw_passport(self, s):
         got = self.app.data["stamps"]

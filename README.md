@@ -153,7 +153,11 @@ While walking about, the sticks (or WASD) move and turn you, and the **D-pad** p
 
 ### Customer mode
 
-**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, take it in four sips or bites: the cup drains, or the bake loses a bite each time. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. **HEAD OUT** gets you waved off at the door. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+
+### Payday
+
+All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress and the doorman are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **ACTIVITY** page.
 
 ### Head pats
 
