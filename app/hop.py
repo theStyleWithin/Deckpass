@@ -10,7 +10,7 @@ TABLE_TOP, COUNTER_TOP = 33, 40
 TOP_SPEED, SPEED_UP, SLOW_DOWN, AIR = 5.4, 1.1, 1.5, .55    # a frame; AIR is how much you can steer in a jump
 RUNNING = 45                    # frames of running before the faster pace
 SPRINT = 7.0
-JUMPS = (11.0, 12.2, 13.6)      # each jump made straight after the last goes higher
+JUMPS = (11.4, 12.6, 14.0)      # each jump made straight after the last goes higher
 GRAVITY_RISING, GRAVITY_LET_GO, GRAVITY_FALLING = .8, 2.2, 1.45
 ALWAYS_RISE = 3                 # frames that lift fully, so the shortest tap still clears a table
 COYOTE = 4                      # frames after walking off an edge when you may still jump
@@ -34,6 +34,11 @@ class Hopper:
 
     def press(self):
         self.asked = 0
+
+    def bounce(self, holding):
+        """Off somebody's head: up again, higher if you are holding the button."""
+        self.rise, self.air = 12.0 if holding else 8.0, True
+        self.aloft, self.asked, self.since_ground, self.since_land, self.squash = 0, 99, 99, 99, 0
 
     def steer(self, dx, dz):
         """Pick up speed towards (dx, dz), each -1 to 1; slide to a stop when let go."""
@@ -77,6 +82,17 @@ class Hopper:
         else:
             self.up = ground
         return event
+
+
+def squeak(rate=44100, channels=2):
+    """The sound of a bounced head: a quick falling squeak."""
+    out, phase, long = array.array("h"), 0.0, int(rate * .12)
+    for n in range(long):
+        t = n / long
+        phase += (760 - 480 * t) / rate
+        wave = math.sin(math.tau * phase + 1.6 * math.sin(math.tau * phase * .5))
+        out.extend([int(wave * min(1, n / (rate * .004)) * (1 - t) ** 1.4 * 4000)] * channels)
+    return out
 
 
 def boing(count=0, rate=44100, channels=2):

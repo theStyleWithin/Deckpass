@@ -13,6 +13,7 @@ import pygame
 import art
 import avatar
 import awards
+import bonk
 import clock
 import daylight
 import floor
@@ -141,6 +142,7 @@ class RoamScreen(View):
         self.thud = None
         self.hopper = hop.Hopper()
         self.boings = {}
+        self.bonked = {}                        # key -> [frames ago, times in a row, what they say]
         self.room, self.room_of = None, None
         self.picture = pygame.Surface((W, H))
         self.glows = {}
@@ -232,6 +234,10 @@ class RoamScreen(View):
         self.held_for = self.held_for + 1 if self.armed else 0
         if self.held_for > punch.REPEAT:
             self.throw()                        # hold it down and keep swinging
+        for key, state_ in list(self.bonked.items()):
+            state_[0] += 1
+            if state_[0] >= bonk.LASTS:
+                del self.bonked[key]
         hit = self.brawl.step(self.folk, self.floor(), {} if self.guest else self.app.chairs())
         if hit:
             self.smack(hit)
@@ -271,10 +277,43 @@ class RoamScreen(View):
         if not open_to(x, z):
             z, body.vz = self.z, 0.0
         ground = max([high for high, over in ledges if over(x, z) and body.up >= high - hop.STEP], default=0)
+        was = body.up
         if body.step(ground, self.jumping()) == "jump":
             self.bounce()
+        if body.air and body.rise < 0 and self.app.punching_allowed():
+            self.stomp(x, z, was)
         self.moving = math.hypot(body.vx, body.vz) > .5
         return x, z
+
+    def stomp(self, x, z, was):
+        """Did your feet just come down on somebody's head?"""
+        body = self.hopper
+        for key, who in self.folk.items():
+            top = who.get("top")
+            if not top or key in self.brawl.hurt or math.hypot(who["x"] - x, who["z"] - z) > bonk.REACH:
+                continue
+            ago, times, _ = self.bonked.get(key, (bonk.LASTS, 0, None))
+            if ago < bonk.AGAIN or not was >= top - 3 >= body.up - 3:
+                continue
+            times = times + 1 if ago < bonk.LASTS else 1
+            self.bonked[key] = [0, times, bonk.reaction(key, times)]
+            body.up = top
+            body.bounce(self.jumping())
+            # tip off to the side you came down on, so nobody is a pogo stick unless you steer back
+            ax, az = x - who["x"], z - who["z"]
+            far = math.hypot(ax, az)
+            ax, az = (ax / far, az / far) if far > 1 else (0.0, 1.0)
+            body.vx, body.vz = ax * 7, az * 7
+            self.squeak()
+            return
+
+    def squeak(self):
+        app = self.app
+        if app.sound_ok and awards.sound_on(app.root):
+            if "squeak" not in self.boings:
+                freq, _, channels = pygame.mixer.get_init()
+                self.boings["squeak"] = pygame.mixer.Sound(buffer=hop.squeak(freq, channels).tobytes())
+            self.boings["squeak"].play()
 
     def jumping(self):
         """Is the jump button being held down?"""
@@ -635,7 +674,17 @@ class RoamScreen(View):
                 if self.brawl.shock and not self.brawl.shock % 40 < 8:
                     startled.append((key, x, z))
                     how = dict(how, mood="wow")
-            out.append((x, z, [part(hd.figure(look, **how), 27, up=up)]))
+                if key in self.bonked:
+                    ago, _, (_, _, mood) = self.bonked[key]
+                    how = dict(how, mood="wow" if ago < 10 else mood)
+            body = part(hd.figure(look, **how), 27, up=up)
+            if key:
+                folk[key]["top"] = up + body[3]             # where the top of their head is
+                if key in self.bonked:
+                    ago = self.bonked[key][0]
+                    image = bonk.squish(body[2], ago)
+                    body = body[0], up, image, body[3] * image.get_height() / body[2].get_height()
+            out.append((x, z, [body]))
 
         own = not self.shown
         service = app.floor if own and app.hd_on() else None
@@ -730,6 +779,14 @@ class RoamScreen(View):
                 says.append(DOORMAN_AT + (68, None, "WHAT? KEEP MOVING."))
             for n, g in enumerate(app.guests.at_gate()[:6]):
                 person(262 - n * 34, DOOR_GATE + 14, avatar.of(g), key=g["id"])
+        for key, (ago, _, (emote, words, _)) in self.bonked.items():
+            who = folk.get(key)
+            if who and key not in hurt:
+                says[:] = [line for line in says if (line[0], line[1]) != (who["x"], who["z"])]
+                if ago < 14:                            # seeing stars first, then the complaint
+                    says.insert(0, (who["x"], who["z"], who["top"] + 6, "spark", None))
+                else:
+                    says.insert(0, (who["x"], who["z"], who["top"] + 6, emote, words))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
             out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
@@ -846,7 +903,7 @@ class RoamScreen(View):
             return
         sx, foot, far = at
         mine = self.mode == "third" and (x, z) == (self.x, self.z)
-        clear = 110 if mine and not self.seat and self.someone_ahead() else 0     # see through yourself to who is there
+        clear = 110 if mine and not self.seat and not self.hopper.up and self.someone_ahead() else 0     # see through yourself to who is there
         scale = LENS / far
         shade = int(255 * clamp(1.22 - far / 620, .5, 1))
         width = parts[0][2].get_width() * parts[0][3] / parts[0][2].get_height() * scale
