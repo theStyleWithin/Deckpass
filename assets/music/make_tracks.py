@@ -1,4 +1,4 @@
-import numpy as np, lameenc, os
+import numpy as np, lameenc, os, sys
 SR=44100; rng=np.random.default_rng(11)
 here=os.path.dirname(os.path.abspath(__file__))
 def hz(m): return 440*2**((m-69)/12)
@@ -20,11 +20,19 @@ def snare():
     return (n*0.8+0.4*np.sin(2*np.pi*185*t))*np.exp(-t*18)
 def hat():
     t=T(0.08); n=rng.standard_normal(len(t)); return (n-lowpass(n,6000))*np.exp(-t*70)
+def bell(m,dur):
+    t=T(dur); f=hz(m)
+    s=sum(a*np.sin(2*np.pi*f*r*t)*np.exp(-t*d) for r,a,d in ((1,1,2.2),(2.76,.35,4),(5.4,.12,7)))
+    return s*np.minimum(1,t/0.004)*np.minimum(1,(dur-t)/0.08)
+def jingle():
+    t=T(0.14); n=rng.standard_normal(len(t))
+    return (n-lowpass(n,8000))*(0.5+0.5*np.abs(np.sin(2*np.pi*31*t)))*np.exp(-t*24)
 def add(mix,sound,at,gain):
     i=int(at*SR)%len(mix)
     idx=(i+np.arange(len(sound)))%len(mix)   # tails wrap, so the loop is seamless
     np.add.at(mix,idx,sound*gain)
-def track(name,bpm,chords,melody,rain,loops=2):
+def track(name,bpm,chords,melody,rain,loops=2,bells=False,sleigh=False):
+    if sys.argv[1:] and name not in sys.argv[1:]: return
     beat=60/bpm; bar=4*beat; n=len(chords)*2
     total=int(n*bar*SR)
     music=np.zeros(total); drums=np.zeros(total); low=np.zeros(total); lead=np.zeros(total)
@@ -41,7 +49,9 @@ def track(name,bpm,chords,melody,rain,loops=2):
             add(drums,hat(),s+i*beat/2+swing,0.05 if i%2 else 0.085)
         if b>=len(chords):
             for at,m,ln in melody[b%len(chords)]:
-                add(lead,keys(m,ln*beat),s+at*beat+0.02,0.13)
+                add(lead,(bell if bells else keys)(m,ln*beat),s+at*beat+0.02,0.09 if bells else 0.13)
+        if sleigh:
+            for i in range(4): add(drums,jingle(),s+i*beat,0.07)
     mix=lowpass(music,3200)+low+lowpass(drums,7000)+lowpass(lead,3800)
     crackle=np.zeros(total)
     for i in rng.integers(0,total-40,int(total/SR*9)):
@@ -67,3 +77,29 @@ track('morning-pour',86,
 track('last-table',66,
  [(33,[55,60,64,71]),(38,[53,57,60,64]),(43,[53,57,59,64]),(36,[52,55,59,64])],
  [[(1,76,2.5)],[(0,77,1),(2,74,2)],[(1,71,1),(2,69,2)],[(0,67,3.5)]],0.02)
+# one for each season
+track('first-snow',70,
+ [(36,[55,59,64,67]),(33,[55,60,64,69]),(41,[57,60,64,69]),(43,[55,59,62,65])],
+ [[(0,79,1.5),(2,76,1.5)],[(0.5,72,1),(2,76,2)],[(0,81,1),(1.5,77,1),(3,76,1)],[(0,74,3)]],0,bells=True)
+track('petal-walk',88,
+ [(43,[55,59,62,66]),(40,[55,59,62,64]),(36,[52,55,59,64]),(38,[54,57,60,64])],
+ [[(0,74,.75),(.75,78,.75),(1.5,79,1),(3,83,1)],[(0,79,1),(1.5,76,1),(3,71,1)],[(0,76,.75),(1,79,.75),(2,84,1.5)],[(0,81,1),(1.5,78,2)]],0)
+track('sunny-iced',92,
+ [(38,[57,61,64,66]),(43,[55,59,62,66]),(35,[54,57,61,64]),(45,[55,57,61,64])],
+ [[(0,78,.5),(.5,81,.5),(1.5,85,1),(3,81,.75)],[(0.5,83,1),(2,78,1.5)],[(0,76,.75),(.75,78,.75),(2.5,81,1)],[(0,80,1),(1.5,76,2)]],0)
+track('leaf-fall',72,
+ [(40,[55,59,62,67]),(36,[55,59,64,67]),(33,[55,60,64,67]),(35,[54,57,62,65])],
+ [[(0,71,2),(2.5,67,1)],[(0,72,1),(1.5,76,2)],[(0.5,69,1),(2,72,1.5)],[(0,66,1.5),(2,71,1.5)]],0.03)
+# and the holidays, with tunes of our own
+track('sleigh-lights',84,
+ [(41,[57,60,64,65]),(38,[57,60,62,65]),(46,[58,62,65,69]),(36,[58,60,64,67])],
+ [[(0,81,.75),(1,81,.75),(2,84,1),(3,81,1)],[(0,77,1),(1.5,74,.5),(2,77,2)],[(0,82,.75),(1,81,.75),(2,77,1.5)],[(0,79,1),(1,76,1),(2,72,2)]],0,bells=True,sleigh=True)
+track('pumpkin-hour',68,
+ [(38,[53,57,62,64]),(34,[53,58,62,65]),(43,[55,58,62,65]),(33,[55,57,61,64])],
+ [[(0,74,1),(1,77,.5),(1.5,76,.5),(2,69,1.5)],[(0,77,1),(2,74,1),(3,70,1)],[(0,70,.5),(.5,74,.5),(1,79,2)],[(0,73,1),(1.5,76,.5),(2,69,2)]],0.02,bells=True)
+track('new-year-sparks',90,
+ [(36,[52,55,59,62]),(40,[55,59,62,67]),(41,[57,60,64,67]),(43,[59,62,65,69])],
+ [[(0,72,.5),(.5,76,.5),(1,79,.5),(1.5,84,1.5)],[(0,83,1),(1.5,79,1),(3,76,1)],[(0,81,.5),(.5,84,.5),(1,88,2)],[(0,86,1),(1.5,83,.5),(2,79,2)]],0,bells=True)
+track('sweet-on-you',66,
+ [(39,[55,58,62,63]),(36,[55,58,60,63]),(44,[56,60,63,67]),(46,[56,58,62,65])],
+ [[(0,75,1.5),(2,79,1.5)],[(0.5,77,1),(2,75,1),(3,72,1)],[(0,80,1),(1.5,79,.5),(2,75,2)],[(0,74,1),(1,77,1),(2,70,2)]],0,bells=True)

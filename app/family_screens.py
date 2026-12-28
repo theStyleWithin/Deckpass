@@ -232,7 +232,7 @@ class ActivityScreen(FamilyView):
         text(s, 62, 22, f"{self.name}: CAFE ACTIVITY")
         rect(s, 62, 42, 512, 2, GOLD)
         antics_table(s, self.counts, 60)
-        text(s, 62, 278, "PICKING PEOPLE UP IS A HARMLESS GAG.", WOOD)
+        text(s, 62, 278, "IT IS ALL CARTOON SLAPSTICK.", WOOD)
         text(s, 62, 306, "KEPT ON THIS DEVICE ONLY.", WOOD)
         self.button(62, 340, 82, "BACK", WOOD, "back")
         self.outline()

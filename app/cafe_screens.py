@@ -6,10 +6,13 @@ import pygame
 import functools
 import math
 
+import random
+
 import art
 import avatar
 import awards
 import backup
+import clock
 import family
 import floor
 import frames
@@ -438,11 +441,32 @@ def see_off(app, s):
         art.bubble(s, x + 20, 326, "...AW.", x + 28, (90, 120, 170))
 
 
+def sparkle(s, tick):
+    """A freshly polished cafe: little glints that come and go."""
+    for n in range(9):
+        age = (tick + n * 11) % 48
+        if age < 16:
+            rng = random.Random((tick + n * 11) // 48 * 13 + n)
+            x, y, reach = rng.randint(90, 550), rng.randint(70, 320), 1 + min(age, 16 - age) // 2
+            s.fill((255, 246, 200), (x - reach, y, reach * 2 + 1, 1))
+            s.fill((255, 246, 200), (x, y - reach, 1, reach * 2 + 1))
+
+
 def coins(app, s, x, y):
     pygame.draw.ellipse(s, GOLD, (x, y, 10, 10))
     cafe = app.cafe
     words = "FREE" if cafe.cheat("free") else "LOTS" if cafe.cheat("infinite") else str(cafe.data["coins"])
     text(s, x + 14, y, words[:7], GOLD)
+
+
+def wall_clock(app, s, x, y, right=False):
+    """The computer's time. x is its middle, or its right edge. Returns the box it took."""
+    label = clock.text(clock.long_form(app.data["clock"]))
+    wide = art.width(label) + 14
+    left = x - wide if right else x - wide // 2
+    rect(s, left, y, wide, 19, (36, 20, 30), GOLD)
+    text(s, left + 7, y + 5, label, CREAM)
+    return pygame.Rect(left, y, wide, 19)
 
 
 class CafeScreen(View):
@@ -548,6 +572,15 @@ class CafeScreen(View):
             rect(s, 4, 3, 70, 22, (36, 20, 30), INK)
             rect(s, 4, 345, 70, 34, (36, 20, 30), INK)
         coins(app, s, 9 if art.HD else 8, 9 if art.HD else 8)
+        self.spot(wall_clock(app, s, 508, 3, right=True), "calendar")
+        if app.cafe.polished():
+            sparkle(s, app.tick)
+        else:
+            self.button(146, 4, 62, "POLISH", WOOD, "polish", h=16)
+        if app.cafe.gift_waiting():
+            self.button(82, 4, 58, "GIFT", ROSE, "gift", h=16)
+        if art.HD:                      # the classic look has its key guide there; the clock still opens it
+            self.button(566, 164, 70, "DATES", BTN, "calendar")
         self.button(566, 236, 70, "DISPLAY", BTN, "display")
         if steam.offered() and not backup.is_child(app.me):
             self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
@@ -561,9 +594,11 @@ class CafeScreen(View):
         d = app.me.data
         # an adult with no child to look after may put the parent button away (in setup)
         put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
-        self.button(4, 178, 70, "CLOSET", BTN, "wardrobe")
-        if art.HD:
-            self.button(4, 148, 70, "CAMERA", BTN, "roam")
+        if art.HD:                      # down the right, clear of the family buttons
+            self.button(566, 104, 70, "CAMERA", BTN, "roam")
+            self.button(566, 134, 70, "CLOSET", BTN, "wardrobe")
+        else:
+            self.button(4, 232, 70, "CLOSET", BTN, "wardrobe", h=22)
         top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))
                if not (put_away and b[1] == "parents")]
         for n, (label, name) in enumerate(top):
@@ -571,11 +606,11 @@ class CafeScreen(View):
         if app.demo:
             self.button(4, 124, 70, "+ DEMO", BTN, "demo")
         if app.me.data["role"] == "parent":
-            self.button(4, 154, 70, "FAMILY", ROSE, "family")
+            self.button(4, 150, 70, "FAMILY", ROSE, "family")
         if len(family.profiles(app.root)) > 1:
-            self.button(4, 184, 70, "SWITCH", TEAL, "switch")
+            self.button(4, 178, 70, "SWITCH", TEAL, "switch")
         if hd.available():
-            self.button(4, 214, 70, "HD: ON" if art.HD else "HD: OFF", BTN, "look")
+            self.button(4, 206, 70, "HD: ON" if art.HD else "HD: OFF", BTN, "look", h=22)
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
@@ -804,8 +839,8 @@ class ArrangeScreen(View):
         coins(app, s, 8, 6)
         for n, name in enumerate(CATEGORIES):
             picked = n == self.category
-            self.button(2, 21 + n * 26, 74, name.upper(), GOLD if picked else BTN, "category", n,
-                        h=24, ink=INK if picked else CREAM)
+            self.button(2, 21 + n * 23, 74, name.upper(), GOLD if picked else BTN, "category", n,
+                        h=22, ink=INK if picked else CREAM)
         a, _, x, y, l, r = pads.LABELS[app.pad_kind()]
         lines = []
         for button, what in ((a, "PICK"), (x, "STORE"), (y, "PAINT"), (f"{l}/{r}", "TABS")):
@@ -1338,8 +1373,7 @@ class BookScreen(View):
         text(s, 116, 66, "CAFE SHENANIGANS", WOOD)
         rect(s, 116, 80, 408, 2, GOLD)
         antics_table(s, self.app.cafe.data["antics"], 92)
-        text(s, 116, 282, "HOLD ON ANYONE IN THE HD CAFE", WOOD)
-        text(s, 116, 298, "TO PICK THEM UP.", WOOD)
+        text(s, 116, 300, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
         text(s, 116, 326, "KEPT ON THIS DEVICE ONLY.", WOOD)
 
     def draw_passport(self, s):
@@ -1361,20 +1395,23 @@ ANTIC_NAMES = (("doorman", "THE DOORMAN"), ("waitress", "THE CAT GIRL"), ("baris
 
 
 def antics_table(s, counts, y):
-    """Who has been picked up and dropped, and how often."""
-    picked, dropped = counts.get("picked", {}), counts.get("dropped", {})
+    """Who has been picked up, dropped and punched, with which hand, and what you ordered."""
+    picked, dropped, punched, left, right, ordered, thanked = (counts.get(deed, {}) for deed in state.DEEDS)
 
-    def row(at, name, one, two, ink):
+    def row(at, name, one, two, three, ink):
         text(s, 128, at, name, ink)
-        for x, value in ((360, one), (480, two)):
+        for x, value in ((300, one), (398, two), (484, three)):
             center(s, x, at, str(value) if isinstance(value, str) or value < 100000 else "LOTS", ink)
 
-    row(y, "", "PICKED UP", "DROPPED", TEAL)
+    row(y, "", "PICKED UP", "DROPPED", "PUNCHED", TEAL)
     for n, (who, name) in enumerate(ANTIC_NAMES):
         rect(s, 116, y + 16 + n * 24, 408, 21, WHITE, INK)
-        row(y + 22 + n * 24, name, picked.get(who, 0), dropped.get(who, 0), INK)
+        row(y + 22 + n * 24, name, picked.get(who, 0), dropped.get(who, 0), punched.get(who, 0), INK)
     rect(s, 116, y + 138, 408, 23, (250, 210, 130), INK)
-    row(y + 145, "ALL TOGETHER", sum(picked.values()), sum(dropped.values()), INK)
+    row(y + 145, "ALL TOGETHER", sum(picked.values()), sum(dropped.values()), sum(punched.values()), INK)
+    for x, label, deed, down in ((128, "LEFT HAND", left, 172), (340, "RIGHT HAND", right, 172),
+                                 (128, "ORDERS", ordered, 188), (340, "THANKED HER", thanked, 188)):
+        text(s, x, y + down, f"{label} {min(sum(deed.values()), 99999)}", TEAL)
 
 
 class BackupScreen(View):

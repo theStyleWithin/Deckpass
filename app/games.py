@@ -1,8 +1,22 @@
 """Names of installed Steam games, read from Steam's own files. Nothing is copied."""
 import re
+import time
 from pathlib import Path
 
 NOT_GAMES = ("Proton", "Steam Linux Runtime", "Steamworks")
+
+
+# Steam's files carry no age rating, so this goes by well-known names and tell-tale words. It only advises.
+MATURE = re.compile(r"\b(doom|darksiders|grand theft auto|gta|resident evil|mortal kombat|call of duty|counter-strike|"
+                    r"dead space|dead by daylight|diablo|elden ring|witcher|cyberpunk|hitman|far cry|mafia|postal|outlast|"
+                    r"silent hill|evil within|god of war|assassin's creed|borderlands|left 4 dead|dying light|hotline miami|"
+                    r"sniper elite|payday|rainbow six|battlefield|red dead|max payne|fallout|bioshock|wolfenstein|quake|"
+                    r"hentai|nsfw|sex|porn|erotic|nude|adult|gore|blood|bloody|zombies?|massacre|slaughter)\b", re.I)
+
+
+def looks_mature(name):
+    """Does this game look violent or adult? It will miss some, and may flag a harmless one."""
+    return bool(MATURE.search(name.replace("\u2019", "'")))
 
 
 def pairs(text, key):
@@ -76,6 +90,14 @@ def usage(home=None):
             except (OSError, KeyError, ValueError, TypeError, AttributeError):
                 continue
     return found
+
+
+def played_on(day, home=None):
+    """Names of the games Steam says were last started on that day ("2026-12-28"), latest first."""
+    names = dict(installed(home))
+    used = usage(home)
+    found = [a for a in names if used.get(a, (0, 0))[0] and time.strftime("%Y-%m-%d", time.localtime(used[a][0])) == day]
+    return [names[a] for a in sorted(found, key=lambda a: -used[a][0])]
 
 
 def card_games(shared, favorites, home=None):

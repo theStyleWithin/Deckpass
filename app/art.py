@@ -2,6 +2,8 @@
 import random
 import pygame
 
+import clock
+
 W, H = 640, 400
 INK = (38, 24, 30); CREAM = (244, 226, 190); WOOD = (132, 82, 52); WOOD_D = (98, 58, 42)
 WOOD_L = (170, 112, 68); WALL = (112, 70, 70); WALL_D = (92, 56, 62); GOLD = (240, 184, 80)
@@ -205,11 +207,22 @@ def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
     rect(s, 80, 66, 480, 5, WOOD_D)
     rng = random.Random(3)
     for x in (104, 454):
-        rect(s, x, 10, 82, 46, INK); rect(s, x + 2, 12, 78, 42, SKY)
-        for _ in range(40):
+        rect(s, x, 10, 82, 46, INK)
+        rect(s, x + 2, 12, 78, 42, {"night": SKY, "sunrise": (232, 164, 140), "day": (132, 196, 244),
+                                   "sunset": (214, 110, 108)}[clock.phase()])
+        season = clock.season()
+        for n in range(40 if season in ("autumn", "spring", "plain") else 24):
             a = rng.randint(x + 4, x + 77)
-            b = 12 + (rng.randint(0, 36) + tick // 2) % 36
-            pygame.draw.line(s, (130, 160, 205), (a, b), (a - 1, b + 4))
+            b = 12 + (rng.randint(0, 36) + tick // (2 if season in ("autumn", "spring", "plain") else 5)) % 36
+            if season == "winter":
+                s.fill((236, 244, 255), (a, b, 2, 2))
+            elif season == "summer":
+                if clock.phase() in ("night", "sunset") and (tick // 12 + n) % 4 == 0:
+                    s.fill((214, 250, 120), (a, b, 1, 1))
+            else:
+                pygame.draw.line(s, (130, 160, 205), (a, b), (a - 1, b + 4))
+        if season == "winter":
+            s.fill((226, 236, 255), (x + 2, 50, 78, 4))
         rect(s, x + 40, 12, 2, 42, INK); rect(s, x - 2, 56, 86, 3, WOOD_L)
         cloth = CURTAINS.get(styles.get("curtains", "red"))
         if cloth:
@@ -218,6 +231,9 @@ def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
                                                (edge + 10 * lean, 56), (edge, 56)])
                 s.fill(GOLD, (edge + (0 if lean > 0 else -7), 39, 7, 2))
             rect(s, x - 6, 6, 94, 3, GOLD, INK)
+    if clock.decorations():
+        import daylight
+        daylight.garland(s, [(x, 2) for x in range(80, 561, 96)], tick, clock.decorations(), size=2)
     # the sign shows capitals and grows for a longer name
     name = "".join(c if c in FONT else "?" for c in name.upper())
     sign = max(160, width(name) + 16)

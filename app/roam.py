@@ -6,16 +6,21 @@ furniture as flat pixel sprites standing in it. It draws with pygame alone.
 Places are game points, as the cafe uses them: x across (0 to 640), z towards the door.
 """
 import math
+import random
 
 import pygame
 
 import art
 import avatar
+import awards
+import clock
+import daylight
 import floor
 import hd
 import looks
+import punch
 import state
-from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, center, rect
+from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
 
 W, H = 640, 400                 # the picture, before it is doubled
@@ -27,11 +32,16 @@ FLOOR_DEEP = 520                # the floor runs on a little past the door
 COUNTER_Z, COUNTER_X, COUNTER_HIGH = 92, (240, 400), 40
 TURN = math.radians(1.5)        # the floor is turned in steps this big
 MODES = (("third", "THIRD PERSON"), ("first", "FIRST PERSON"), ("free", "FREE CAMERA"))
+MENU = floor.DRINKS + floor.PASTRIES
+SIT_REACH = 60                  # how near a free chair before you can take it
+SEATED_EYES = 46
+SEATED_BEHIND, SEATED_UP = 235, 138
 EYES = 58                       # how high you see from in first person
 PACE, SWING = 4.6, 0.065        # walking and turning, a frame
 DOORMAN_AT, DOOR_GATE = (376, 362), 396
 STAFF_AT = ((250, 76), (390, 76), (320, 70))
 BEHIND, UP = 170, 108           # where the camera follows you from in third person
+SHOULDER = 46                   # and how far to your right, so you do not hide what is ahead
 
 
 def clamp(v, low, high):
@@ -42,13 +52,21 @@ class Room:
     """The parts of the picture that only change when the cafe's look does."""
 
     def __init__(self, styles, pieces):
-        wall = hd.layer(f"wall_{styles['walls']}")[0].copy()
+        self.phase, self.season = clock.phase(), clock.season()
+        image, offset = daylight.wall(hd, styles["walls"], self.phase, self.season)
+        wall = image.copy()
         if styles.get("curtains", "none") != "none":
-            image, at = hd.layer(f"curtain_{styles['curtains']}")
-            wall.blit(image, at)
+            cloth, at = hd.layer(f"curtain_{styles['curtains']}")
+            wall.blit(cloth, at)
         high = wall.get_height()
         while high > 100 and sum(pygame.transform.average_color(wall, (0, high - 4, wall.get_width(), 4))[:3]) < 75:
             high -= 4                   # leave off the dark foot the counter normally hides
+        self.windows = []                       # (left, right, top, bottom) on the back wall, in the room
+        for x in daylight.WINDOWS:
+            a, b = daylight._pane(hd, x, *daylight.PANES[0]), daylight._pane(hd, x, *daylight.PANES[-1])
+            span = [X0 + (px - offset[0]) / wall.get_width() * (X1 - X0) for px in (a.x, b.right)]
+            rise = [TALL * (1 - (py - offset[1]) / high) for py in (a.y, b.bottom)]
+            self.windows.append((*span, *rise))
         wall = pygame.transform.smoothscale(wall.subsurface((0, 0, wall.get_width(), high)), (640, 200))
         self.walls = {}
         for name, shade in (("back", 255), ("left", 180), ("right", 160), ("front", 110)):
@@ -80,6 +98,12 @@ class Room:
                 for i in range(12, 0, -1):
                     pygame.draw.ellipse(glow, [int(c * (13 - i) / 16) for c in (70, 40, 14)],
                                         (p["x"] - i * 6, p["y"] - i * 4, i * 12, i * 8))
+        if self.phase != "night" and "sun" not in clock.off:        # where the sun lands
+            sun, lean = daylight.SKIES[self.phase][3], daylight.SKIES[self.phase][4]
+            for left, right, _, _ in self.windows:
+                pygame.draw.polygon(glow, [c * 3 // 5 for c in sun],
+                                    [(left + lean * 60, Z0 + 70), (right + lean * 60, Z0 + 70),
+                                     (right + lean * 110, Z0 + 190), (left + lean * 110, Z0 + 190)])
         plan.blit(glow, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         return plan
 
@@ -102,7 +126,17 @@ class RoamScreen(View):
         self.x, self.z, self.yaw, self.horizon = 320.0, 340.0, 0.0, 112.0
         self.height = 110.0                     # of the free camera
         self.walked, self.moving, self.toward = 0, False, False
-        self.drag = None
+        self.drag = self.pressed = None
+        self.folk = {}                          # who can be reached, from the last frame
+        self.free_chairs = []                   # [(seat number, x, z, side)]
+        self.seat = None                        # (x, z, side) of the chair you are in
+        self.offer = ()
+        self.held_for = 0                       # ticks the punch button has been down
+        self.mmm = 0                            # ticks left of enjoying your order
+        self.faced = False
+        self.brawl = app.brawl
+        self.brawl.clear()
+        self.thud = None
         self.room, self.room_of = None, None
         self.picture = pygame.Surface((W, H))
         self.glows = {}
@@ -135,9 +169,6 @@ class RoamScreen(View):
         return back
 
     # ---- controls ---------------------------------------------------------
-    def move(self, dx, dy):
-        """The D-pad and arrows walk you about (read in step), so they pick no buttons here."""
-
     def controls(self):
         """(forward, sideways, turn, look up or down, rise), each from -1 to 1."""
         keys = pygame.key.get_pressed()
@@ -161,20 +192,150 @@ class RoamScreen(View):
 
     def step(self):
         forward, side, turn, tilt, rise = self.controls()
+        if self.seat:                           # you can look around, not wander off
+            forward = side = rise = 0
+        self.mmm = max(0, self.mmm - 1)
         self.yaw = (self.yaw + turn * SWING) % math.tau
         self.horizon = clamp(self.horizon - tilt * 7, 20, 320)
         fx, fz = math.sin(self.yaw), -math.cos(self.yaw)
         dx, dz = fx * forward - fz * side, fz * forward + fx * side
         self.moving = bool(dx or dz)
         self.walked += self.moving
+        if self.seat and self.app.floor.waiting_on_you():
+            if not self.faced:
+                self.focus = 3
+            if not self.faced and self.mode == "first":         # turn to her as she arrives
+                wx, wz = self.app.floor.waitress
+                self.yaw = math.atan2(wx - self.x, self.z - wz) % math.tau
+            self.faced = True
+        elif self.faced:
+            self.faced = False
+            self.yaw = self.face()
         if forward:
             self.toward = forward < 0
         x, z = self.x + dx * PACE, self.z + dz * PACE
-        if self.mode == "free":
+        if self.seat:
+            x, z = self.x, self.z
+        elif self.mode == "free":
             self.height = clamp(self.height + rise * 3.5, 24, TALL - 8)
         else:
             x, z = self.around(x, z)
-        self.x, self.z = clamp(x, X0 + 14, X1 - 14), clamp(z, Z0 + 14, Z1 + 20)
+        if not self.seat:
+            self.x, self.z = clamp(x, X0 + 14, X1 - 14), clamp(z, Z0 + 14, Z1 + 20)
+        self.held_for = self.held_for + 1 if self.holding() else 0
+        if self.held_for > punch.REPEAT:
+            self.throw()                        # hold it down and keep swinging
+        hit = self.brawl.step(self.folk, self.floor(), {} if self.guest else self.app.chairs())
+        if hit:
+            self.smack(hit)
+
+    def floor(self):
+        """The cafe's service, when this is your own cafe."""
+        return None if self.guest or not self.app.hd_on() else self.app.floor
+
+    # ---- punching ---------------------------------------------------------
+    def may_punch(self):
+        return self.mode != "free" and not self.seat and self.app.punching_allowed()
+
+    def holding(self):
+        """Is a punch button being held down?"""
+        keys = pygame.key.get_pressed()
+        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or \
+            any(pad.get_button(pygame.CONTROLLER_BUTTON_A) for pad in self.app.pads.values())
+
+    def throw(self, hand=None):
+        if not self.may_punch():
+            return
+        yaw = self.camera()[3]
+        way = -1 if self.mode == "third" and self.toward else 1
+        self.brawl.throw(self.folk, self.x, self.z, (math.sin(yaw) * way, -math.cos(yaw) * way), hand)
+
+    def smack(self, key):
+        """A punch landed: the sound, and a mark on the activity page."""
+        app = self.app
+        app.cafe.antic("punched", key)
+        app.cafe.antic("left" if self.brawl.hand < 0 else "right", key)
+        app.cafe.save()
+        if app.sound_ok and awards.sound_on(app.root):
+            if self.thud is None:
+                freq, _, channels = pygame.mixer.get_init()
+                self.thud = pygame.mixer.Sound(buffer=punch.thwack(freq, channels).tobytes())
+            self.thud.play()
+
+    # ---- sitting down and ordering --------------------------------------------
+    def near_chair(self):
+        """The free chair you are standing by, or None."""
+        if self.seat or self.mode == "free" or not self.floor():
+            return None
+        best = min(self.free_chairs, key=lambda c: math.dist(c[1:3], (self.x, self.z)), default=None)
+        return best if best and math.dist(best[1:3], (self.x, self.z)) <= SIT_REACH else None
+
+    def face(self):
+        """Which way you look from your chair: up the room, turned a little to your table."""
+        return (-self.seat[2] * .55) % math.tau
+
+    def sit(self):
+        chair = self.near_chair()
+        if not chair:
+            return
+        n, x, z, side = chair
+        self.brawl.release(self.floor(), self.app.chairs())
+        self.app.my_seat = n
+        self.seat = x, z, side
+        self.x, self.z, self.moving, self.focus = x, z + 3, False, 3
+        self.yaw, self.horizon = self.face(), 62.0 if self.mode == "third" else 170.0
+
+    def stand(self):
+        x, z, side = self.seat
+        self.seat, self.mmm = None, 0
+        self.horizon = 112.0 if self.mode == "third" else 180.0
+        self.app.stand_up()
+        self.x, self.z = self.around(x + side * 16, z + 30)
+
+    def ordered(self):
+        """What you are waiting for, or None."""
+        service = self.app.floor
+        if floor.YOU in service.busy():
+            return service.wants.get(floor.YOU) or service.job["item"]
+        return None
+
+    def tally(self, what):
+        self.app.cafe.antic(what, "waitress")
+        self.app.cafe.save()
+
+    def thank(self):
+        if self.app.floor.waiting_on_you():
+            self.tally("thanked")
+            self.app.floor.delivered(thanked=True)
+
+    def clout(self):
+        """Punch the waitress at your table. Your order stays where she put it."""
+        if self.app.is_child() or not self.app.punching_allowed() or "waitress" not in self.folk:
+            return
+        who = self.folk["waitress"]
+        dx, dz = who["x"] - self.x, who["z"] - self.z
+        far = math.hypot(dx, dz) or 1
+        if self.brawl.hit(self.folk, "waitress", (dx / far, dz / far)):
+            self.app.floor.delivered()
+
+    def seat_buttons(self):
+        """(label, colour, action, argument, x, y, width) for where you are just now."""
+        if not self.seat:
+            return [("X: SIT DOWN", TEAL, "sit", None, 245, H - 52, 150)] if self.near_chair() else []
+        out = [("STAND UP", BTN, "stand", None, 8, 38, 108)]
+        service = self.app.floor
+        if service.waiting_on_you():
+            pair = [("THANK HER", TEAL, "thank")] + ([("PUNCH HER", ROSE, "clout")] if self.app.punching_allowed() and not self.app.is_child() else [])
+            for n, (label, colour, name) in enumerate(pair):
+                out.append((label, colour, name, None, 320 - len(pair) * 66 + n * 132 + 4, H - 52, 124))
+        elif self.ordered():
+            pass
+        elif floor.YOU in service.served:
+            out.append(("ENJOY IT", GOLD, "enjoy", None, 245, H - 52, 150))
+        elif not self.mmm:
+            for n, item in enumerate(MENU):
+                out.append((item, WOOD, "order", item, 12 + n % 4 * 155, H - 78 + n // 4 * 27, 150))
+        return out
 
     def around(self, x, z):
         """Where you end up: tables and the counter are walked round, not through."""
@@ -193,44 +354,90 @@ class RoamScreen(View):
         order = [key for key, _ in MODES]
         was, self.mode = self.mode, order[(order.index(self.mode) + 1) % len(order)]
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
+        if self.seat:
+            if self.mode == "free":             # a flying camera has no chair
+                self.stand()
+            else:
+                self.horizon = {"third": 62.0, "first": 170.0}[self.mode]
         if was == "free":                       # back on your feet, clear of the furniture
             self.x, self.z = self.around(self.x, self.z)
 
+    def move(self, dx, dy):
+        if self.seat:                           # the d-pad picks from the menu
+            View.move(self, dx, dy)
+
     def act(self, name, arg=None):
-        if name == "back":
+        if name == "sit":
+            self.sit()
+        elif name == "stand" and self.seat:
+            self.stand()
+        elif name == "order" and self.seat:
+            self.app.floor.order(floor.YOU, arg, self.app.floor_clock)
+            self.tally("ordered")
+            self.focus = 3
+        elif name == "thank":
+            self.thank()
+        elif name == "clout":
+            self.clout()
+        elif name == "enjoy" and floor.YOU in self.app.floor.served:
+            del self.app.floor.served[floor.YOU]
+            self.mmm, self.focus = 60, 3
+        elif name == "back":
+            if self.seat:
+                self.stand()
+            self.brawl.release(self.floor(), {} if self.guest else self.app.chairs())
             self.app.screen = self.back
         elif name == "view":
             self.cycle()
 
     def press(self, button):
-        if button in ("b", "start"):
+        if button == "b" and self.seat:
+            self.stand()
+        elif button in ("b", "start"):
             self.act("back")
-        elif button in ("a", "y", "x"):
+        elif button == "a" and self.seat:
+            if len(self.buttons) > 3 and self.focus >= 2:
+                View.press(self, "a")
+        elif button == "x" and self.near_chair():
+            self.sit()
+        elif button == "y" or button in ("a", "x") and self.mode == "free":
             self.act("view")
+        elif button in ("a", "x"):
+            self.throw()
+        elif button in ("l", "r"):              # that hand in particular
+            self.throw(-1 if button == "l" else 1)
 
     def tap(self, pos):
         if self.at(pos) is None:
-            self.drag = pos
+            self.drag = self.pressed = pos
         else:
             View.tap(self, pos)
 
     def hover(self, pos):
         if self.drag:
+            if math.dist(pos, self.pressed) < 5:
+                return
+            self.pressed = (-999, -999)         # it is a drag now
             self.yaw = (self.yaw - (pos[0] - self.drag[0]) * .008) % math.tau
             self.horizon = clamp(self.horizon + (pos[1] - self.drag[1]), 20, 320)
             self.drag = pos
 
     def release(self):
-        self.drag = None
+        if self.drag and self.pressed and math.dist(self.drag, self.pressed) < 5:
+            self.throw()                        # a click that did not drag
+        self.drag = self.pressed = None
 
     # ---- the camera -------------------------------------------------------
     def camera(self):
         """(x, z, height, yaw), with yaw the same steps the floor turns in."""
         yaw = round(self.yaw / TURN) * TURN
         fx, fz = math.sin(yaw), -math.cos(yaw)
-        if self.mode == "third":
-            return clamp(self.x - fx * BEHIND, X0 + 6, X1 - 6), clamp(self.z - fz * BEHIND, Z0 + 6, Z1 + 190), float(UP), yaw
-        return self.x, self.z, float(EYES) if self.mode == "first" else self.height, yaw
+        if self.mode == "third":                   # sat down, the camera stands further off
+            back, up = (SEATED_BEHIND, SEATED_UP) if self.seat else (BEHIND, UP)
+            return (clamp(self.x - fx * back - fz * SHOULDER, X0 + 6, X1 - 6),
+                    clamp(self.z - fz * back + fx * SHOULDER, Z0 + 6, Z1 + 190), float(up), yaw)
+        eyes = SEATED_EYES if self.seat else EYES
+        return self.x, self.z, float(eyes) if self.mode == "first" else self.height, yaw
 
     def project(self, x, z, up=0.0):
         """(screen x, screen y, how far) for a place in the room."""
@@ -337,7 +544,19 @@ class RoamScreen(View):
             image = hd.made(*sprite) if isinstance(sprite, tuple) else sprite
             return dx, up, image, image.get_height() / per * UNIT
 
-        def person(x, z, look, up=0, **how):
+        folk = self.folk = {}
+        hurt = self.brawl.hurt
+        startled = []
+
+        def person(x, z, look, up=0, key=None, **how):
+            if key:
+                keep = {k: v for k, v in how.items() if k in ("apron", "cap", "cat")}
+                folk[key] = {"x": x, "z": z, "look": look, "how": keep}
+                if key in hurt:
+                    return                      # drawn where the punch left them
+                if self.brawl.shock and not self.brawl.shock % 40 < 8:
+                    startled.append((key, x, z))
+                    how = dict(how, mood="wow")
             out.append((x, z, [part(hd.figure(look, **how), 27, up=up)]))
 
         own = not self.shown
@@ -349,13 +568,16 @@ class RoamScreen(View):
         occupants = {seats[n]: g for n, g in sitting.items()}
         busy = service.busy() if service else set()
 
+        self.free_chairs = []
+        number = {seat: n for n, seat in enumerate(seats)}
         for i, p in enumerate(pieces):
             kind = p["kind"]
             if kind in state.RUGS:
                 continue
             if state.ITEMS[kind][6] != "tables":
                 size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
-                        "telescope": 16}.get(kind, 17)
+                        "telescope": 16, "pine": 15, "parasol": 16, "scarecrow": 15, "surfboard": 17,
+                        "gelato": 16}.get(kind, 17)
                 out.append((p["x"], p["y"], [part(hd.decor(kind, p["paint"], styles["lights"]), size)]))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
@@ -364,11 +586,17 @@ class RoamScreen(View):
                 out.append((sx, p["y"] - 4, [part(hd.chair(art.CHAIRS[styles["chairs"]]), 21)]))
                 g = occupants.get((i, side))
                 if not g:
+                    if (i, side) in number and number[i, side] != app.my_seat:
+                        self.free_chairs.append((number[i, side], sx, p["y"] - 4, side))
+                    mine = self.seat and number.get((i, side)) == app.my_seat and service.served.get(floor.YOU)
+                    if mine:
+                        sprite = hd.treat(floor.PASTRIES.index(mine) % 3) if mine in floor.PASTRIES else hd.cup()
+                        parts.append(part(sprite, 28, side * 14, 33))
                     continue
                 up = service and (service.outside(g["id"]) or service.guest_at(g["id"]) or service.errand_at(g["id"]))
-                if up:
+                if up and g["id"] not in hurt:
                     continue
-                person(sx, p["y"] - 1, avatar.of(g), up=8, sit=True, device=int(g["id"][-1], 16) % 4 != 3,
+                person(sx, p["y"] - 1, avatar.of(g), up=8, key=g["id"], sit=True, device=int(g["id"][-1], 16) % 4 != 3,
                        mood="happy" if g["id"] in busy else "")
                 if g["id"] in said:
                     says.append((sx, p["y"], 68) + said[g["id"]])
@@ -380,25 +608,27 @@ class RoamScreen(View):
 
         # behind the counter
         if self.shown:
-            person(*STAFF_AT[0], avatar.of(self.guest), apron=hd.APRON, mood="happy")
+            person(*STAFF_AT[0], avatar.of(self.guest), key="barista", apron=hd.APRON, mood="happy")
         elif app.cafe.data["staff"] == "npc":
-            person(*STAFF_AT[0], hd.BARISTA, apron=hd.APRON, arm=1 if tick % 120 < 50 else 0)
+            person(*STAFF_AT[0], hd.BARISTA, key="barista", apron=hd.APRON, arm=1 if tick % 120 < 50 else 0)
         else:
-            for at, g in zip(STAFF_AT, app.staff()):
-                person(*at, avatar.of(g), apron=hd.APRON)
-        if "barista" in said:
+            for n, (at, g) in enumerate(zip(STAFF_AT, app.staff())):
+                person(*at, avatar.of(g), key=f"staff{n}" if n else "barista", apron=hd.APRON)
+        if "barista" in said and "barista" not in hurt:
             says.append(STAFF_AT[0] + (58,) + said["barista"])
 
         if service:
             x, z = service.waitress
-            person(x, z, hd.WAITRESS, apron=hd.WAITRESS_APRON, cat=hd.CAT, step=1 + tick // 4 % 2 if service.walking() else 0,
+            person(x, z, hd.WAITRESS, key="waitress", apron=hd.WAITRESS_APRON, cat=hd.CAT, step=1 + tick // 4 % 2 if service.walking() else 0,
                    arm=1 if service.carrying() else 0, mood="closed" if tick % 130 < 4 else "sweet",
                    back=self.away("waitress", x, z) and service.walking())
             item = service.carrying()
-            if item:
+            if item and "waitress" not in hurt:
                 sprite = hd.treat(floor.PASTRIES.index(item) % 3) if item in floor.PASTRIES else hd.cup()
                 out.append((x + 14, z + 1, [part(sprite, 26, up=26)]))
-            if "waitress" in said:
+            if "waitress" in hurt:
+                pass
+            elif "waitress" in said:
                 says.append((x, z, 68) + said["waitress"])
             elif not service.job and math.dist(near, (x, z)) < 90:
                 says.append((x, z, 68, None, floor.CHEER[tick // 150 % len(floor.CHEER)]))
@@ -406,27 +636,113 @@ class RoamScreen(View):
                 at = service.guest_at(g["id"])
                 errand = service.errand_at(g["id"])
                 if at:
-                    person(at[0], at[1], avatar.of(g), step=1 + tick // 5 % 2, mood="happy",
+                    person(at[0], at[1], avatar.of(g), key=g["id"], step=1 + tick // 5 % 2, mood="happy",
                            back=self.away(g["id"], at[0], at[1]))
                 elif errand:
-                    person(errand[0], errand[1], avatar.of(g), step=1 + tick // 5 % 2 if errand[2] else 0,
+                    person(errand[0], errand[1], avatar.of(g), key=g["id"], step=1 + tick // 5 % 2 if errand[2] else 0,
                            back=self.away(g["id"], errand[0], errand[1]) and errand[2])
                     if errand[3] or errand[4]:
                         says.append((errand[0], errand[1], 68, errand[3], errand[4]))
 
         if own:                             # the door, the doorman and whoever is waiting
             greeting = bool(service and set(service.entering) - service.returning)
-            person(*DOORMAN_AT, hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True,
+            person(*DOORMAN_AT, hd.DOORMAN, key="doorman", cap=hd.DOORMAN_CAP, mood="fierce", crossed=True,
                    nod=2 if greeting and tick // 7 % 2 else 0)
-            if not greeting and math.dist(near, DOORMAN_AT) < 80:
+            if "doorman" not in hurt and not greeting and math.dist(near, DOORMAN_AT) < 80:
                 says.append(DOORMAN_AT + (68, None, "WHAT? KEEP MOVING."))
             for n, g in enumerate(app.guests.at_gate()[:6]):
-                person(262 - n * 34, DOOR_GATE + 14, avatar.of(g))
-        if self.mode == "third":
+                person(262 - n * 34, DOOR_GATE + 14, avatar.of(g), key=g["id"])
+        for key, state_ in hurt.items():
+            image, up = self.pose(state_)
+            out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
+            phase = state_["phase"]
+            words = state_["cry"] if phase == "reel" else self.brawl.line(key, state_) if phase == "upset" else None
+            if words:
+                says.insert(0, (state_["x"], state_["z"], 70, None, words))
+        if self.brawl.shock:            # someone nearby has something to say about it
+            for key, x, z in startled:
+                if key in punch.STOP and self.brawl.shock < 30:
+                    says.append((x, z, 70, None, punch.STOP[key]))
+                else:
+                    says.append((x, z, 66, "bang", None))
+        if self.seat:
+            if self.mmm:
+                says.insert(0, (self.x, self.z, 66, "heart", "MMM, DELICIOUS!"))
+            elif floor.YOU in said:
+                says.insert(0, (self.x, self.z, 66) + said[floor.YOU])
+        if self.mode == "third" and self.seat:
+            person(self.x, self.z, self.me(), up=8, sit=True, back=True)
+        elif self.mode == "third":
             # the camera follows from behind, unless you are walking back towards it
             person(self.x, self.z, self.me(), step=1 + self.walked // 4 % 2 if self.moving else 0,
-                   back=not self.toward)
+                   arm=1 if self.brawl.swing is not None else 0, back=not self.toward)
         return out, says
+
+    def pose(self, s):
+        """(sprite, height off the floor) for someone who has been hit."""
+        who, t, phase = s["who"], s["t"], s["phase"]
+        look, how = who["look"], who["how"]
+        if phase == "reel":             # head snapped back, arms up
+            image = hd.made(*hd.figure(look, mood="wow", arm=1, **how))
+            return pygame.transform.rotate(image, (1 - t / punch.REEL) * 24 * (1 if s["push"][0] <= 0 else -1)), 0
+        if phase == "down":             # over, flat for a while, then pushing back up
+            image = hd.made(*hd.figure(look, sad=True, **how))
+            lean = min(1.0, t / 8, (punch.DOWN - t) / 10)
+            return pygame.transform.rotate(image, 90 * max(0.0, lean)), 0
+        if phase == "upset":            # a hand to the face, then squaring up or shrinking away
+            angry = who["how"].get("cap") or (who["how"].get("apron") and not who["how"].get("cat"))
+            image = hd.made(*hd.figure(look, arm=1 if t < 22 else 0, sad=t < 22 or not angry,
+                                       mood="fierce" if angry and t >= 22 else "", **how))
+            return image, 0
+        away = self.away(("hurt", id(who)), s["x"], s["z"])
+        return hd.made(*hd.figure(look, step=1 + self.app.tick // 5 % 2, back=away, **how)), 0
+
+    def fist(self, s):
+        """Your punch, and the flash where it lands."""
+        swing, hit = self.brawl.swing, self.brawl.impact
+        if swing is not None and self.mode != "free":
+            out = math.sin(math.pi * min(1.0, swing / punch.SWING))
+            skin = avatar.SKINS[self.me()["skin"]]
+            top = avatar.CLOTHES[self.me()["top"]]
+            side = self.brawl.hand              # which fist
+            if self.mode == "first":            # your own arm, up from the bottom of the view
+                hand = (W / 2 + side * (W * .24 - out * W * .22), H + 40 - out * H * .5)
+                shoulder = (W / 2 + side * W * .38, H + 70)
+                pygame.draw.line(s, INK, shoulder, hand, 42)
+                pygame.draw.line(s, top, shoulder, hand, 34)
+                size = 26 + out * 8
+            else:
+                at = self.project(self.x, self.z, 34)
+                if not at:
+                    return
+                way = -1 if self.toward else 1
+                hand = (at[0] + side * way * (26 - out * 14), at[1] - way * out * 46)
+                size = 9 + out * 4
+            box = pygame.Rect(0, 0, size * 1.5, size * 1.2)
+            box.center = hand
+            pygame.draw.rect(s, INK, box.inflate(6, 6), border_radius=int(size * .4))
+            pygame.draw.rect(s, skin, box, border_radius=int(size * .35))
+            for n in range(1, 4):
+                x = box.x + box.w * n / 4
+                pygame.draw.line(s, avatar.mul(skin, .7), (x, box.y + 2), (x, box.y + box.h * .5), 3)
+        eating = self.seat and self.mode == "first" and not self.app.floor.waiting_on_you()
+        if eating:                          # the edge of your own table
+            pygame.draw.ellipse(s, INK, (W // 2 - 190, H - 92, 380, 150))
+            pygame.draw.ellipse(s, (122, 72, 46), (W // 2 - 186, H - 89, 372, 144))
+            pygame.draw.ellipse(s, (150, 92, 56), (W // 2 - 164, H - 82, 328, 120))
+        dish = eating and self.app.floor.served.get(floor.YOU)
+        if dish:
+            sprite = hd.made(*(hd.treat(floor.PASTRIES.index(dish) % 3) if dish in floor.PASTRIES else hd.cup()))
+            big = pygame.transform.scale(sprite, (sprite.get_width() * 62 // sprite.get_height(), 62))
+            s.blit(big, big.get_rect(midbottom=(W // 2, H - 62)))
+        if hit:
+            at = self.project(hit[0], hit[1], 46)
+            if at:
+                size = min(90, LENS * 24 / max(40, at[2])) * (1 - hit[2] / 10)
+                for colour, k in ((INK, 1.2), ((255, 232, 110), 1.0), ((255, 255, 255), .5)):
+                    pygame.draw.polygon(s, colour, [(at[0] + math.cos(i * math.pi / 8) * size * k * (1 if i % 2 else .45),
+                                                     at[1] + math.sin(i * math.pi / 8) * size * k * (1 if i % 2 else .45))
+                                                    for i in range(16)])
 
     def put(self, s, x, z, parts):
         at = self.project(x, z)
@@ -435,6 +751,8 @@ class RoamScreen(View):
         if not at or at[2] < near or not -300 < at[0] < W + 300:
             return
         sx, foot, far = at
+        mine = self.mode == "third" and (x, z) == (self.x, self.z)
+        clear = 110 if mine and not self.seat and self.someone_ahead() else 0     # see through yourself to who is there
         scale = LENS / far
         shade = int(255 * clamp(1.22 - far / 620, .5, 1))
         width = parts[0][2].get_width() * parts[0][3] / parts[0][2].get_height() * scale
@@ -448,7 +766,57 @@ class RoamScreen(View):
                 continue
             big = pygame.transform.scale(image, (w, h))
             big.fill((shade, int(shade * .95), int(shade * .9)), special_flags=pygame.BLEND_RGB_MULT)
+            if clear:
+                big.set_alpha(clear)
             s.blit(big, (int(left), int(top)))
+
+    def weather(self, s):
+        """Snow, petals or leaves going past the back windows."""
+        season, rng = self.room.season, random.Random(5)
+        holiday = clock.decorations()
+        if holiday:
+            for n, (left, right, top, bottom) in enumerate(self.room.windows):
+                a, b = self.project(left, Z0 + 1, top), self.project(right, Z0 + 1, bottom)
+                if a and b and a[2] > 40:
+                    daylight.occasion(s, (a[0], a[1], b[0] - a[0], b[1] - a[1]), self.app.tick, holiday, self.room.phase, n)
+            line = [self.project(X0 + (X1 - X0) * i / 6, Z0 + 3, TALL - 14) for i in range(7)]
+            if all(line):
+                daylight.garland(s, [p[:2] for p in line], self.app.tick, holiday)
+        if season not in daylight.FALLING or season == "summer" and self.room.phase not in ("night", "sunset"):
+            return
+        for left, right, top, bottom in self.room.windows:
+            for x, down, colour in daylight.falls(rng, self.app.tick, left + 2, 0, right - left - 6, top - bottom,
+                                                  14 if season == "winter" else 6, season):
+                at = self.project(x, Z0 + 1, top - down)
+                if at and at[2] > 40:
+                    daylight.flake(s, at[0], at[1], colour, season, self.app.tick)
+
+    def sunbeams(self, s):
+        """Shafts from the windows down to the floor, when the sun is up."""
+        if self.room.phase == "night" or "sun" in clock.off:
+            return
+        sun, lean = daylight.SKIES[self.room.phase][3], daylight.SKIES[self.room.phase][4]
+        light = pygame.Surface((W // 4, H // 4))
+        for left, right, top, _ in self.room.windows:
+            ends = [self.project(left, Z0 + 2, top), self.project(right, Z0 + 2, top),
+                    self.project(right + lean * 110, Z0 + 190), self.project(left + lean * 110, Z0 + 190)]
+            if not all(ends):
+                continue
+            shaft = pygame.Surface(light.get_size())
+            pygame.draw.polygon(shaft, [c // 3 for c in sun], [(x / 4, y / 4) for x, y, _ in ends])
+            light.blit(shaft, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        s.blit(pygame.transform.smoothscale(light, (W, H)), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+
+    def someone_ahead(self):
+        """Is there somebody just in front of you, near enough to reach?"""
+        yaw = self.view[3]
+        way = -1 if self.toward else 1
+        fx, fz = math.sin(yaw) * way, -math.cos(yaw) * way
+        for who in self.folk.values():
+            far = math.hypot(who["x"] - self.x, who["z"] - self.z)
+            if far <= punch.REACH and ((who["x"] - self.x) * fx + (who["z"] - self.z) * fz) > far * .35:
+                return True
+        return False
 
     def clear_to(self):
         """How far from the third-person camera things start to show: most of the way to you."""
@@ -457,7 +825,7 @@ class RoamScreen(View):
 
     def render(self):
         pieces, styles, _, _ = self.cafe()
-        key = (styles["walls"], styles.get("curtains"), styles["floors"], styles["lights"],
+        key = (clock.phase(), clock.season(), "sun" in clock.off, styles["walls"], styles.get("curtains"), styles["floors"], styles["lights"],
                tuple((p["kind"], p["x"], p["y"], p["paint"]) for p in pieces))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces), key
@@ -466,6 +834,7 @@ class RoamScreen(View):
         s = self.picture
         s.fill((18, 10, 18))
         self.walls(s)
+        self.weather(s)
         self.ground(s)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
@@ -484,6 +853,10 @@ class RoamScreen(View):
                 self.glow(s, p["x"], p["y"], 38, 26, (110, 66, 22))
         for x, z in ((180, 170), (460, 170), (320, 300)):
             self.glow(s, x, z, TALL - 20, 50, tuple(c * 2 // 5 for c in lamp))
+        self.sunbeams(s)
+        self.fist(s)
+        if self.brawl.impact and self.brawl.impact[2] < 4:          # a jolt
+            s.scroll(5 if self.brawl.impact[2] % 2 else -5, 2)
         for band in (pygame.Rect(0, 0, W, 46), pygame.Rect(0, H - 34, W, 34)):     # soft edges, as a lens would
             piece = s.subsurface(band)
             small = pygame.transform.smoothscale(piece, (band.width // 3, band.height // 3))
@@ -511,9 +884,28 @@ class RoamScreen(View):
             label = "".join(c if c in art.FONT else "?" for c in f"{who}'S CAFE")
             rect(s, 320 - art.width(label) // 2 - 8, 8, art.width(label) + 16, 20, INK, GOLD)
             center(s, 320, 13, label, GOLD)
+        from cafe_screens import wall_clock
+        wall_clock(self.app, s, 320, 32 if self.guest else 8)
         hint = "MOVE: STICK OR WASD   TURN: DRAG   B OR ESC: BACK"
+        if self.may_punch():
+            hint = "MOVE: STICK OR WASD   PUNCH: A, L1, R1   B OR ESC: BACK"
         if self.mode == "free":
             hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   B OR ESC: BACK"
+        if self.seat:
+            waiting = self.ordered()
+            if self.app.floor.waiting_on_you():
+                hint = "HOW DO YOU THANK HER?   B OR ESC: STAND UP"
+            elif waiting:
+                hint = f"{waiting} IS ON ITS WAY   B OR ESC: STAND UP"
+            else:
+                hint = "PICK AND PRESS A, OR CLICK   B OR ESC: STAND UP"
+        for label, colour, name, arg, x, y, w in self.seat_buttons():
+            self.button(x, y, w, label, colour, name, arg, ink=INK if colour == GOLD else WHITE)
+        offer = tuple(b[1:] for b in self.buttons[3:]) if self.seat else ()
+        if offer != self.offer:                         # new choices: start on the first of them
+            self.offer, self.focus = offer, 3
+        if offer:
+            self.outline()
         rect(s, 320 - art.width(hint) // 2 - 8, H - 22, art.width(hint) + 16, 18, INK, BTN)
         center(s, 320, H - 17, hint, CREAM if art.width(hint) < 620 else WHITE)
         if self.drag:

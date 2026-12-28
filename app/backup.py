@@ -15,9 +15,9 @@ from me import Me
 from store import write_json
 
 SUFFIX = ".deckpass"
-NAMES = re.compile(r"(main|p[0-9]{1,3})/(profile\.json|cafe\.json|guests\.json|key|card\.jpg|picture\.png"
+NAMES = re.compile(r"(main|p[0-9]{1,3})/(profile\.json|plans\.json|cafe\.json|guests\.json|key|card\.jpg|picture\.png"
                    r"|pictures/[0-9a-f]{16}\.jpg)")
-PARTS = ("profile.json", "cafe.json", "guests.json", "key", "card.jpg", "picture.png")
+PARTS = ("plans.json", "profile.json", "cafe.json", "guests.json", "key", "card.jpg", "picture.png")
 MOST_FILES, MOST_ONE, MOST_ALL = 4000, 4_000_000, 60_000_000
 
 

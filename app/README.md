@@ -31,7 +31,6 @@ When someone passes, a system notification says **Deckpass received 1 visitor!**
 ## Limits
 
 - Setup lists installed Steam games only.
-- "Upkeep" costs from the design are not built.
 - A sleeping Deck can't pass.
 - The parent PIN locks setup. A forgotten one means deleting `~/.local/share/deckpass/profile.json`.
 - If something crashes, the reason is written to `~/.local/share/deckpass/error.log`.
@@ -52,6 +51,12 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
 - `wardrobe.py       buying clothes, looks and picture frames
 - `wear.py, frames.py  drawing them
 - `roam.py           first person, third person and free camera
+- `punch.py          punching in the camera views, and how people take it
+  day_screen.py     one day of the calendar: the game played and your plans
+  plans.py          plans and their reminders
+  clock.py          the system time, and what the sky is doing
+  calendar_screen.py the calendar and the switches for seasonal effects
+  daylight.py       day and night at the windows, and the sunlight
 - `antics.py  lifting people off the floor with the mouse, and dropping them
 - `floor.py` is table service: newcomers walk in, the waitress takes the order to the counter and brings it back.
 - `furniture.py` draws the newer tables, plants, decorations and counter things.

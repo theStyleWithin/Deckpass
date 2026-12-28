@@ -25,7 +25,10 @@ THANKS = ["THANK YOU SO MUCH!", "YOU'RE THE BEST!", "AW, THANKS A BUNCH!"]
 SERVES = ["HERE YOU GO! ENJOY!", "MADE WITH CARE!", "CAREFUL, IT'S WARM!"]
 CHEER = ["HAVE A LOVELY STAY!", "SO HAPPY YOU'RE HERE!", "NEED ANYTHING? JUST ASK!", "WHAT A COZY DAY!",
          "DON'T MIND THOSE TWO!"]
-STILL = {"ask": 1.6, "order": 1.8, "tell": 1.4, "grumble": 1.6, "make": 2.6, "hand": 1.0, "serve": 1.6}
+YOU = "you"                 # the player, when they take a chair
+PATIENT = FPS * 10          # how long she waits to hear how you liked it
+SWEET = ["AW, YOU'RE SO SWEET!", "YOU MADE MY DAY!", "ANY TIME! I MEAN IT!"]
+STILL = {"thanked": 1.8, "ask": 1.6, "order": 1.8, "tell": 1.4, "grumble": 1.6, "make": 2.6, "hand": 1.0, "serve": 1.6}
 NEXT = {"go": "ask", "ask": "order", "order": "back", "back": "tell", "tell": "grumble", "grumble": "make",
         "make": "hand", "hand": "bring", "bring": "serve"}
 WALKING = ("go", "back", "bring")
@@ -107,6 +110,7 @@ class Floor:
         self.trip = None        # someone who got up: {"person", "phase", "since", "chair"}
         self.turn = 0           # which errand slot has been used
         self.served = {}        # person -> what was brought to them
+        self.wants = {}         # person -> what they asked for, when they chose it themselves
         self.held = set()       # picked up by the player
         self.returning = set()  # walking back after being put down (not newcomers)
 
@@ -149,6 +153,34 @@ class Floor:
         self.returning.discard(person)
         self.queue.append((person, visit))
         self.served.pop(person, None)
+
+    def order(self, person, item, tick):
+        """Someone who chose from the menu goes to the front of the line."""
+        self.cancel(person)
+        self.wants[person] = item
+        self.queue.insert(0, (person, tick))
+
+    def cancel(self, person):
+        self.queue = [(p, v) for p, v in self.queue if p != person]
+        self.wants.pop(person, None)
+        self.served.pop(person, None)
+        if self.job and self.job["person"] == person:
+            self.job = None
+            self.walkers.pop("waitress", None)
+
+    def waiting_on_you(self):
+        """She has set your order down and is waiting to hear from you."""
+        return bool(self.job and self.job["person"] == YOU and self.job["phase"] == "serve")
+
+    def delivered(self, thanked=False):
+        """Your order is on the table, whatever you say to her next."""
+        if not self.waiting_on_you():
+            return
+        self.served[YOU] = self.job["item"]
+        if thanked:
+            self.job["phase"], self.job["since"] = "thanked", self.now
+        else:
+            self.job = None
 
     def busy(self):
         """Everyone whose order has not reached them yet."""
@@ -252,7 +284,8 @@ class Floor:
             self.walkers.pop("waitress", None)
         if not self.job and self.queue and self.queue[0][0] not in self.entering and self.queue[0][0] not in self.held:
             person, visit = self.queue.pop(0)
-            self.job = {"person": person, "item": choice(person, visit), "chair": chairs[person]}
+            self.job = {"person": person, "item": self.wants.pop(person, None) or choice(person, visit),
+                        "chair": chairs[person]}
             self._begin("go", tick, chairs[person])
         spot = PASS if self.trip else HOME          # out of the way of whoever is coming up to order
         if not self.job and self.waitress != spot:
@@ -270,7 +303,7 @@ class Floor:
             self.trip = None
         if not self.trip and tick // ERRAND_EVERY > self.turn:      # let people settle in first
             self.turn = tick // ERRAND_EVERY
-            free = sorted(p for p in chairs if p not in self.busy() and p not in self.entering and p not in self.held)
+            free = sorted(p for p in chairs if p not in self.busy() and p not in self.entering and p not in self.held and p != YOU)
             if free:
                 person = random.Random(f"errand {self.turn}").choice(free)
                 self.send_errand(person, chairs[person], tick)
@@ -302,9 +335,11 @@ class Floor:
         if phase in ("go", "bring") and chairs[job["person"]] != job["chair"]:
             return self._begin(phase, tick, chairs[job["person"]])      # the chair was moved
         done = arrived if phase in WALKING else tick - job["since"] >= STILL[phase] * FPS / self.pace
+        if phase == "serve" and job["person"] == YOU:
+            done = tick - job["since"] >= PATIENT
         if not done:
             return
-        if phase == "serve":
+        if phase in ("serve", "thanked"):
             self.served[job["person"]] = job["item"]
             self.job = None
         else:
@@ -325,6 +360,8 @@ class Floor:
             return {}
         item, person, phase = job["item"], job["person"], job["phase"]
         kind = random.Random(f"manners {person} {item}")          # the same words all through one order
+        if phase == "thanked":
+            return {"waitress": ("heart", kind.choice(SWEET))}
         if phase == "hand" and self.now - job["since"] > STILL["hand"] * FPS / self.pace / 2:
             return {"waitress": (None, kind.choice(THANKS))}
         return {"ask": {"waitress": (None, kind.choice(HELLOS))},

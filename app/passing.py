@@ -5,6 +5,7 @@ it says who it is, reads the peer's signed card in pieces and leaves it in the
 inbox for the cafe to pick up. No internet, no root.
 """
 import asyncio
+import datetime
 import hashlib
 import json
 import os
@@ -19,6 +20,9 @@ from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
 import state
+import awards
+import clock
+import plans
 import family
 import games
 import hardware
@@ -138,6 +142,7 @@ class Helper:
         return self.me.blocked_ids()
 
     def build_card(self):
+        # HARD RULE: nothing from the calendar (plans.json, or "played" in cafe.json) ever goes in the card
         d = self.me.data
         try:
             picture = (self.folder / "card.jpg").read_bytes()
@@ -432,6 +437,23 @@ class Helper:
             await asyncio.sleep(TICK)
 
 
+async def remind(folder_of):
+    """Calendar plans come due while the cafe is closed too."""
+    while True:
+        try:
+            folder = folder_of()
+            # a few seconds' grace, so an open cafe tells you itself, in the game too
+            for plan in plans.due(folder, datetime.datetime.now() - datetime.timedelta(seconds=15)):
+                if awards.sound_on(data_dir()):
+                    awards.ring(folder, again_after=0)
+                long = clock.long_form(read_json(folder / "cafe.json", {}).get("clock", "auto"))
+                when = clock.text(long, plans.moment(plan["at"]).timetuple())
+                awards.pop_up(f"{when}  {plan['text']}", "Deckpass reminder")
+        except Exception as e:      # a bad file must never stop the passing
+            print(f"reminder: {type(e).__name__}: {e}", flush=True)
+        await asyncio.sleep(20)
+
+
 async def serve():
     helper = None
     try:
@@ -440,7 +462,8 @@ async def serve():
         quit_asked = asyncio.Event()
         tray = Tray(helper, quit_asked.set)
         helper.on_visitor = tray.notify
-        tasks = [asyncio.ensure_future(helper.run()), asyncio.ensure_future(tray.run())]
+        tasks = [asyncio.ensure_future(helper.run()), asyncio.ensure_future(tray.run()),
+                 asyncio.ensure_future(remind(lambda: family.active_folder(data_dir())))]
         await quit_asked.wait()             # "Quit" in the tray menu
         for task in tasks:
             task.cancel()

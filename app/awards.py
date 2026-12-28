@@ -150,7 +150,7 @@ def ring(folder, again_after=20):
     return True
 
 
-def pop_up(text):
+def pop_up(text, title="Achievement unlocked"):
     """A system notification, sent on the side so the cafe never waits for it."""
     if os.environ.get("DECKPASS_NO_SERVICE"):
         return
@@ -164,7 +164,7 @@ def pop_up(text):
             await bus.call(Message(
                 destination="org.freedesktop.Notifications", path="/org/freedesktop/Notifications",
                 interface="org.freedesktop.Notifications", member="Notify", signature="susssasa{sv}i",
-                body=["Deckpass", 0, "", "Achievement unlocked", text, [],
+                body=["Deckpass", 0, "", title, text, [],
                       {"desktop-entry": Variant("s", "deckpass"), "suppress-sound": Variant("b", True)}, -1]))
         finally:
             bus.disconnect()

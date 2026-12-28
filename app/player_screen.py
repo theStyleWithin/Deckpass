@@ -6,7 +6,7 @@ import pygame
 import art
 import library as songs
 from art import GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, center, rect, text
-from player import REPEATS, TRACKS
+from player import REPEATS, SEASONAL, TRACKS
 from setup_screens import Screens
 
 ROWS = 5
@@ -24,6 +24,7 @@ class PlayerScreen(Screens):
         self.buttons, self.focus, self.note = [], 0, ""
         self.typing, self.external = None, False
         self.tab = "mine" if player.current else "lofi"
+        self.track_page = player.data["track"] % len(TRACKS) // ROWS
         self.view, self.page = "songs", 0       # songs, lists, pick, browse
         self.list_at = None                     # open playlist
         self.chosen = None                      # song the small buttons act on
@@ -60,7 +61,12 @@ class PlayerScreen(Screens):
             self.tab = arg
             self.show("songs")
         elif name == "lofi":
+            self.data["seasonal"] = False
             player.lofi(arg)
+        elif name == "seasonal":
+            player.follow(not self.data["seasonal"])
+        elif name == "trackpage":
+            self.track_page = (self.track_page + arg) % ((len(TRACKS) + ROWS - 1) // ROWS)
         elif name == "song":
             self.chosen = arg
             queue = [s["path"] for s in self.rows()]
@@ -204,10 +210,17 @@ class PlayerScreen(Screens):
         self.outline()
 
     def draw_lofi(self):
-        for n, name in enumerate(TRACKS):
+        first = self.track_page * ROWS
+        for n, name in enumerate(TRACKS[first:first + ROWS], first):
             playing = self.player.current is None and n == self.data["track"]
-            self.row(60 + n * 36, name.replace("-", " ").upper(), "CAFE LOFI",
-                     "PLAYING" if playing else "", "lofi", n, playing)
+            kind = next((when for when, track in SEASONAL.items() if track == name), None)
+            self.row(60 + (n - first) * 32, name.replace("-", " ").upper(),
+                     f"FOR {kind.upper()}" if kind else "CAFE LOFI", "PLAYING" if playing else "", "lofi", n, playing)
+        on = self.data["seasonal"]
+        self.button(62, 224, 250, "BY SEASON: ON" if on else "BY SEASON: OFF", TEAL if on else WOOD, "seasonal", h=20)
+        center(self.s, 420, 230, f"PAGE {self.track_page + 1}/{(len(TRACKS) + ROWS - 1) // ROWS}", WOOD)
+        self.button(500, 224, 30, "-", WOOD, "trackpage", -1, h=20)
+        self.button(544, 224, 30, "+", WOOD, "trackpage", 1, h=20)
 
     def draw_mine(self):
         s, lib = self.s, self.library

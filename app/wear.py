@@ -97,6 +97,26 @@ def outfit(s, kind, top, sit):
         s.fill(WHITE, (8, 25, 16, 2))
         for r in ((13, 29, 6, 1), (18, 30, 1, 2), (13, 32, 6, 1), (18, 33, 1, 2), (13, 35, 6, 1)):
             s.fill(WHITE, r)
+    elif kind == "SNOWFLAKE":
+        s.fill(WHITE, (15, 27, 2, 9)); s.fill(WHITE, (11, 31, 10, 2))
+        for x, y in ((12, 28), (19, 28), (12, 34), (19, 34)):
+            s.fill(WHITE, (x, y, 2, 2))
+        s.fill(WHITE, (8, 25, 16, 1))
+    elif kind == "BLOSSOM":
+        for x, y in ((11, 27), (20, 30), (13, 34), (21, 24)):
+            for dx, dy in ((0, -2), (2, 0), (0, 2), (-2, 0)):
+                s.fill((255, 186, 210), (x + dx, y + dy, 2, 2))
+            s.fill(GOLD, (x, y, 2, 2))
+    elif kind == "HAWAIIAN":
+        for x, y, c in ((10, 26, (255, 120, 90)), (19, 28, (255, 210, 80)), (13, 32, (90, 200, 150)), (20, 34, (255, 120, 90))):
+            P(s, c, [(x, y - 2), (x + 3, y + 1), (x, y + 3), (x - 2, y)])
+        L(s, WHITE, (12, 23), (16, 28), 2); L(s, WHITE, (20, 23), (16, 28), 2)
+    elif kind == "FLANNEL":
+        for x in (10, 16, 22):
+            s.fill(deep, (x, 24, 2, 12))
+        for y in (26, 31):
+            s.fill(deep, (8, y, 16, 2))
+        s.fill(WHITE, (15, 23, 1, 13))
     elif kind == "DOTS":
         for x, y in ((10, 27), (15, 30), (20, 27), (12, 34), (19, 34), (22, 31)):
             s.fill(WHITE, (x, y, 2, 2))
@@ -209,6 +229,45 @@ def hat(s, kind, accent, hair, skin):
         s.fill((40, 40, 56), (6, 6, 20, 4)); G(s, (190, 196, 210), (12, 6, 8, 4)); P(s, (40, 40, 56), [(25, 7), (31, 5), (28, 9), (31, 14)])
     elif kind == "TIARA":
         L(s, (220, 226, 244), (9, 7), (23, 7), 2); P(s, (220, 226, 244), [(12, 7), (16, 1), (20, 7)]); s.fill((236, 90, 160), (15, 4, 3, 3))
+    elif kind == "BOBBLE HAT":
+        G(s, accent, (6, 0, 20, 10), border_top_left_radius=9, border_top_right_radius=9); G(s, WHITE, (5, 7, 22, 4), border_radius=2)
+        C(s, WHITE, (16, 0), 4)
+    elif kind == "EARMUFFS":
+        pygame.draw.arc(s, (60, 50, 70), (6, 0, 20, 18), 0, 3.14, 2)
+        for x in (2, 23):
+            E(s, accent, (x, 9, 8, 11)); E(s, _shade(accent, 1.35), (x + 2, 11, 3, 4))
+    elif kind == "REINDEER":
+        for x, way in ((9, -1), (23, 1)):
+            L(s, (146, 98, 60), (x, 7), (x + way * 4, 0), 2); L(s, (146, 98, 60), (x + way * 2, 3), (x - way * 1, 0), 2)
+            L(s, (146, 98, 60), (x + way * 3, 2), (x + way * 7, 2), 2)
+        C(s, RED, (16, 17), 2)
+    elif kind == "FLOWER CROWN":
+        L(s, (90, 160, 70), (7, 6), (25, 6), 3)
+        for x, c in ((8, (255, 170, 200)), (13, (255, 240, 240)), (19, (255, 204, 90)), (24, (200, 150, 236))):
+            C(s, c, (x, 5), 3); s.fill(GOLD, (x, 4, 2, 2))
+    elif kind == "RAIN HAT":
+        G(s, (250, 206, 60), (8, 0, 16, 9), border_top_left_radius=8, border_top_right_radius=8)
+        P(s, (250, 206, 60), [(3, 11), (8, 6), (24, 6), (29, 11)]); s.fill((206, 160, 40), (8, 6, 16, 1))
+    elif kind == "SNORKEL":
+        s.fill((40, 40, 56), (6, 5, 20, 2))
+        for x in (9, 17):
+            G(s, (40, 40, 56), (x, 2, 7, 7), border_radius=3); G(s, (150, 220, 240), (x + 1, 3, 5, 5), border_radius=2)
+        L(s, (255, 140, 60), (27, 14), (27, 0), 3)
+    elif kind == "SUN HAT":
+        E(s, _shade(accent, 1.3), (0, 3, 32, 9)); E(s, accent, (8, -1, 16, 11)); s.fill(WHITE, (9, 6, 14, 2))
+    elif kind == "PUMPKIN":
+        for x in (6, 11, 17):
+            E(s, (236, 128, 40), (x, 0, 9, 11))
+        s.fill((90, 130, 60), (15, -1, 3, 4))
+        for x in (11, 19):
+            P(s, INK, [(x, 6), (x + 1, 3), (x + 3, 6)])
+    elif kind == "WITCH":
+        P(s, (52, 40, 68), [(8, 6), (16, -2), (21, -1), (19, 2), (24, 6)]); G(s, (40, 30, 54), (2, 5, 28, 4), border_radius=2)
+        s.fill((236, 128, 40), (9, 3, 14, 2))
+    elif kind == "LEAF CLIP":
+        for dx, c in ((0, (232, 134, 52)), (4, (196, 82, 44))):
+            P(s, c, [(19 + dx, 8), (21 + dx, 2), (25 + dx, 4), (23 + dx, 9)])
+        L(s, (120, 80, 40), (19, 10), (26, 4))
     elif kind == "STRAW HAT":
         E(s, (220, 184, 100), (2, 4, 28, 7)); G(s, (236, 204, 120), (8, 0, 16, 8), border_radius=4); s.fill(RED, (8, 5, 16, 2))
     elif kind == "VIKING":

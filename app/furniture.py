@@ -235,6 +235,81 @@ def decor(kind, paint, lamp):
         pygame.draw.line(s, (60, 50, 70), (21, 2), (26, 8), 4)
         for foot in (3, 14, 24):
             pygame.draw.line(s, (112, 76, 48), (13, 13), (foot, 37), 2)
+    elif kind == "snowman":
+        s = surf(24, 38); snow = (240, 246, 255); wool = tint or (196, 56, 64)
+        pygame.draw.ellipse(s, snow, (2, 20, 20, 17)); pygame.draw.ellipse(s, snow, (5, 8, 14, 15))
+        s.fill(wool, (5, 19, 14, 4)); s.fill(wool, (15, 22, 4, 7))
+        s.fill((50, 40, 50), (7, 2, 10, 7)); s.fill((50, 40, 50), (4, 8, 16, 2))
+        for x, y in ((9, 12), (14, 12), (11, 26), (11, 31)):
+            s.fill((40, 30, 40), (x, y, 2, 2))
+        pygame.draw.polygon(s, (240, 140, 50), [(11, 15), (20, 17), (11, 18)])
+    elif kind == "pine":
+        s = surf(32, 46); green = tint or (50, 116, 74)
+        s.fill((120, 80, 50), (14, 38, 4, 7))
+        for top, half in ((4, 8), (13, 11), (23, 14)):
+            pygame.draw.polygon(s, green, [(16, top), (16 + half, top + 17), (16 - half, top + 17)])
+        for n, (x, y) in enumerate(((12, 17), (20, 23), (9, 33), (17, 34), (23, 37), (16, 12))):
+            pygame.draw.circle(s, ((240, 80, 90), (250, 210, 90), (110, 180, 250))[n % 3], (x, y), 2)
+        pygame.draw.polygon(s, (255, 224, 110), [(16, 0), (18, 4), (16, 7), (14, 4)])
+    elif kind == "gifts":
+        s = surf(28, 26)
+        for x, y, w, h, c in ((1, 11, 15, 14, tint or (196, 56, 74)), (15, 15, 12, 10, (80, 130, 190)), (8, 3, 11, 9, (90, 160, 100))):
+            s.fill(c, (x, y, w, h)); s.fill((250, 222, 130), (x + w // 2 - 1, y, 2, h)); s.fill((250, 222, 130), (x, y + 2, w, 2))
+    elif kind == "eggs":
+        s = surf(24, 24)
+        pygame.draw.arc(s, (150, 104, 60), (4, 1, 16, 20), 0, math.pi, 2)
+        for x, y, c in ((4, 9, (255, 170, 200)), (10, 7, (170, 220, 250)), (15, 10, (250, 224, 120))):
+            pygame.draw.ellipse(s, c, (x, y, 6, 8)); s.fill((255, 255, 255), (x + 1, y + 3, 4, 1))
+        pygame.draw.polygon(s, tint or (176, 124, 72), [(2, 14), (21, 14), (18, 23), (5, 23)])
+    elif kind == "birdhouse":
+        s = surf(22, 44)
+        s.fill((120, 84, 54), (10, 20, 3, 23)); s.fill(tint or (236, 200, 160), (4, 9, 14, 13))
+        pygame.draw.polygon(s, (170, 74, 80), [(1, 11), (11, 1), (21, 11)]); pygame.draw.circle(s, (60, 36, 36), (11, 15), 3)
+        pygame.draw.ellipse(s, (110, 180, 240), (13, 4, 8, 6)); s.fill((250, 180, 60), (20, 6, 2, 1))
+    elif kind == "parasol":
+        s = surf(38, 44); cloth = tint or (236, 90, 90)
+        s.fill((220, 220, 226), (18, 12, 2, 31)); pygame.draw.ellipse(s, (90, 80, 90), (12, 40, 14, 4))
+        for n in range(6):
+            pygame.draw.polygon(s, cloth if n % 2 else (250, 244, 232), [(19, 2), (n * 6 + 1, 17), (n * 6 + 7, 17)])
+    elif kind == "surfboard":
+        s = surf(18, 46); board = tint or (80, 190, 200)
+        pygame.draw.ellipse(s, board, (2, 0, 14, 45)); s.fill((250, 244, 232), (8, 3, 2, 38))
+        pygame.draw.polygon(s, (250, 140, 80), [(3, 22), (15, 15), (15, 20), (3, 27)])
+    elif kind == "gelato":
+        s = surf(34, 38); body = tint or (236, 150, 170)
+        s.fill(body, (2, 18, 30, 13)); s.fill((250, 244, 232), (2, 18, 30, 3))
+        for x, c in ((5, (255, 200, 210)), (13, (190, 240, 200)), (21, (250, 224, 150))):
+            pygame.draw.circle(s, c, (x + 4, 16), 4)
+        s.fill((200, 200, 210), (16, 4, 2, 10)); pygame.draw.polygon(s, (110, 190, 220), [(5, 8), (17, 1), (29, 8)])
+        for x in (8, 26):
+            pygame.draw.circle(s, (60, 50, 60), (x, 32), 5); pygame.draw.circle(s, (200, 200, 210), (x, 32), 2)
+    elif kind == "pumpkins":
+        s = surf(30, 28); skin = tint or (236, 128, 40)
+        for x, y, w, h in ((1, 9, 20, 17), (17, 15, 12, 11)):
+            for k in (0, w // 4):
+                pygame.draw.ellipse(s, skin, (x + k, y, w - 2 * k, h))
+                pygame.draw.ellipse(s, avatar.mul(skin, .7), (x + k, y, w - 2 * k, h), 1)
+            s.fill((90, 130, 60), (x + w // 2 - 1, y - 3, 3, 4))
+        for x in (6, 13):
+            pygame.draw.polygon(s, (255, 230, 120), [(x, 17), (x + 2, 13), (x + 4, 17)])
+        s.fill((255, 230, 120), (7, 21, 9, 2))
+    elif kind == "scarecrow":
+        s = surf(32, 46); shirt = tint or (70, 100, 150)
+        s.fill((130, 90, 56), (15, 28, 3, 17)); s.fill(shirt, (3, 19, 26, 5)); s.fill(shirt, (10, 19, 13, 17))
+        for x in (0, 28):
+            s.fill((230, 196, 100), (x, 18, 4, 7))
+        pygame.draw.ellipse(s, (226, 186, 130), (10, 6, 13, 14))
+        pygame.draw.polygon(s, (150, 100, 56), [(6, 9), (12, 7), (13, 1), (20, 1), (21, 7), (27, 9)])
+        for x in (13, 18):
+            s.fill((50, 34, 30), (x, 12, 2, 2))
+        s.fill((150, 60, 50), (13, 17, 7, 1))
+    elif kind == "haybale":
+        s = surf(30, 24); hay = tint or (224, 186, 90)
+        s.fill(hay, (1, 6, 28, 17)); s.fill(avatar.mul(hay, 1.2), (1, 6, 28, 3))
+        for x in range(3, 28, 4):
+            s.fill(avatar.mul(hay, .75), (x, 10 + x % 3, 1, 9))
+        for x in (8, 20):
+            s.fill((150, 90, 50), (x, 6, 2, 17))
     elif kind in ("roundrug", "heartrug"):
         s = surf(80, 48)
         base = tint or ((128, 74, 130) if kind == "roundrug" else (200, 80, 110))

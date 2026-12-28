@@ -1,5 +1,8 @@
 """The cafe's saved layout and the rules for changing it. No drawing here."""
 import copy
+import time
+
+import clock
 import json
 import os
 from pathlib import Path
@@ -30,6 +33,13 @@ ITEMS = {
     "bear": ("PLUSH", 80, 11, 30, 72, 326, "decor"), "telescope": ("SCOPE", 150, 13, 36, 66, 320, "decor"),
     "jukebox": ("JUKEBOX", 150, 13, 40, 62, 316, "decor"), "shelf": ("BOOKS", 80, 24, 36, 62, 320, "decor"),
     "lamp": ("LAMP", 45, 8, 40, 62, 316, "decor"), "rug": ("RUG", 60, 40, 48, 76, 308, "decor"),
+    # for the time of year, though nobody minds a snowman in July
+    "snowman": ("SNOWMAN", 90, 11, 38, 62, 320, "season"), "pine": ("PINE", 160, 15, 44, 60, 314, "season"),
+    "gifts": ("GIFTS", 60, 13, 24, 78, 332, "season"), "eggs": ("EGGS", 50, 11, 24, 78, 332, "season"),
+    "birdhouse": ("BIRDIE", 70, 10, 42, 60, 314, "season"), "parasol": ("PARASOL", 90, 18, 42, 60, 314, "season"),
+    "surfboard": ("SURF", 100, 8, 44, 60, 314, "season"), "gelato": ("GELATO", 180, 16, 36, 66, 320, "season"),
+    "pumpkins": ("PUMPKIN", 60, 14, 26, 76, 330, "season"), "scarecrow": ("CROW", 120, 13, 44, 60, 314, "season"),
+    "haybale": ("HAY", 50, 14, 24, 78, 332, "season"),
 }
 # looks bought once: {group: [(key, title, price)]}; the first is free
 STYLES = {
@@ -52,8 +62,9 @@ GEAR = [("register", "TILL", 80), ("tipjar", "TIPS", 30), ("cakestand", "CAKES",
         ("bell", "BELL", 25), ("luckycat", "KITTY", 150), ("teapot", "TEAPOT", 60), ("cookies", "COOKIES", 50),
         ("candles", "CANDLES", 45), ("blender", "BLENDER", 110)]
 RUGS = ("rug", "roundrug", "heartrug")
+POLISH = 40          # coins for a day's shine
 CHEATS = ("free", "infinite", "sales", "turbo", "bigheads", "disco")     # the switches
-CATEGORIES = ["tables", "chairs", "floors", "walls", "curtains", "lights", "plants", "decor", "counter", "music"]
+CATEGORIES = ["tables", "chairs", "floors", "walls", "curtains", "lights", "plants", "decor", "counter", "season", "music"]
 COUNTER = [("COUNTER", 200), ("COUNTER", 500)]   # the two upgrades
 PAINTS = 10
 GRID = 16
@@ -115,7 +126,7 @@ OLD_START = [{"kind": "oak", "x": x, "y": y, "paint": 0}
 
 
 # what the activity page counts, and about whom
-DEEDS = ("picked", "dropped")
+DEEDS = ("picked", "dropped", "punched", "left", "right", "ordered", "thanked")
 WHO = ("doorman", "waitress", "barista", "staff", "guest")
 
 
@@ -126,7 +137,7 @@ def default_state():
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}}
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": ""}
 
 
 def bounds(kind):
@@ -171,6 +182,13 @@ def cleaned(saved):
     data["coins"] = max(0, data["coins"])
     data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
                       for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
+    data["seasonal"] = data["seasonal"] is not False
+    data["track_games"] = data["track_games"] is not False
+    # the calendar remembers one game a day, for a little over a year
+    data["played"] = dict(sorted((d, g[:60]) for d, g in data["played"].items() if isinstance(g, str) and len(d) == 10)[-400:])
+    data["effects_off"] = [e for e in ("daynight", "sun", "seasons", "holidays") if e in data["effects_off"]]
+    if data["clock"] not in ("auto", "12", "24"):
+        data["clock"] = "auto"
     if data["pad"] not in ("auto", "deck", "xbox", "playstation", "nintendo", "keyboard"):
         data["pad"] = "auto"
     data["counter"] = max(0, min(len(COUNTER), data["counter"]))
@@ -334,8 +352,39 @@ class Cafe:
         self.history.clear()
         return True
 
+    @staticmethod
+    def today():
+        return time.strftime("%Y-%m-%d", clock.now())
+
+    def gift_waiting(self):
+        # only a later day counts, so turning the clock back hands out nothing
+        return self.today() > self.data["gift_day"]
+
+    def take_gift(self):
+        """A few coins once a day, for opening the cafe. Twice as many on a holiday."""
+        if not self.gift_waiting():
+            return 0
+        coins = 60 if clock.holiday() else 30
+        self.data["gift_day"] = self.today()
+        self.data["coins"] += coins
+        return coins
+
+    def polished(self):
+        return self.data["polish_day"] == self.today()
+
+    def polish(self):
+        """Upkeep, if you feel like it: the cafe sparkles and each sale earns a coin more, until midnight.
+        Skipping it costs nothing and wears nothing out."""
+        if self.polished() or not self.affords(POLISH):
+            return False
+        self.pay(POLISH)
+        self.data["polish_day"] = self.today()
+        self.history.clear()
+        return True
+
     def sale_value(self):
         worth = 3 + self.data["counter"] + len(self.data["recipes"])     # each new dish adds a coin
+        worth += self.polished()
         return worth * 10 if self.cheat("sales") else worth
 
     def gear(self, key):
@@ -361,7 +410,7 @@ class Cafe:
         return bool(self.data["cheats"].get(name))
 
     def antic(self, what, key):
-        """Count someone being picked up or dropped, for the activity page. Kept on this device."""
+        """Count something done to or with someone, for the activity page. Kept on this device."""
         who = key if key in WHO else "staff" if key.startswith("staff") else "guest"
         counts = self.data["antics"].setdefault(what, {})
         counts[who] = counts.get(who, 0) + 1

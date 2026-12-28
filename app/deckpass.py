@@ -21,6 +21,11 @@ import awards  # noqa: E402
 import backup  # noqa: E402
 import floor  # noqa: E402
 import antics  # noqa: E402
+import calendar_screen  # noqa: E402
+import clock  # noqa: E402
+import day_screen  # noqa: E402
+import plans  # noqa: E402
+import punch  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
 import plugins  # noqa: E402
@@ -31,6 +36,7 @@ from cafe_screens import BackupScreen, ArrangeScreen, BookScreen, CafeScreen, Ca
 from guests import Guests, ordinal, seating  # noqa: E402
 import card  # noqa: E402
 import family  # noqa: E402
+import games  # noqa: E402
 import playtime  # noqa: E402
 import hardware  # noqa: E402
 import recipes  # noqa: E402
@@ -237,6 +243,10 @@ class App:
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
         self.antics = antics.Antics()                       # who the player is dangling
+        self.brawl = punch.Brawl()                          # who has just been punched
+        self.my_seat = None                                 # the chair you are sitting in
+        self.noted = -60.0                                  # when the calendar last looked for a game
+        self.reminded = -60.0                               # and for a plan that is due
         self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
         self.demo_next = len(self.guests.all)
         self.simulate_in = simulate.FIRST_AFTER
@@ -308,6 +318,29 @@ class App:
         self.screens = Screens(lock, pictures=[], game_list=[], on_done=self.cancel_keyboard,
                                unlock=passed, prompt=prompt)
         pygame.key.start_text_input()
+
+    def write_note(self, then):
+        """The keyboard, for one line of text."""
+        self.screens = Screens(self.me, pictures=[], game_list=[], on_done=self.cancel_keyboard, trusted=True)
+        self.screens.on_note = then
+        self.screens.step = "note"
+        self.screens.open_keyboard("note")
+        pygame.key.start_text_input()
+
+    def remind(self):
+        """Say when something on the calendar is due."""
+        if not self.chosen or time.monotonic() - self.reminded < 5:
+            return
+        self.reminded = time.monotonic()
+        try:
+            now = plans.due(self.folder)
+        except OSError:
+            return
+        for plan in now:
+            words = f"{day_screen.told_at(self, plans.moment(plan['at']))}  {plan['text']}"
+            self.news.append(f"PLAN: {day_screen.printable(plan['text'])}"[:44])
+            self.play_chime()
+            awards.pop_up(words, "Deckpass reminder")
 
     def ask_parent(self, then, prompt=None):
         self.ask(family.gatekeeper(self.root), then, prompt)
@@ -412,6 +445,19 @@ class App:
             self.screen = ArrangeScreen(self)
         elif name == "cafe":
             self.screen = self.home
+        elif name == "gift":
+            coins = self.cafe.take_gift()
+            if coins:
+                self.save()
+                self.say(f"TODAY'S GIFT: {coins} COINS!")
+        elif name == "polish":
+            if self.cafe.polish():
+                self.save()
+                self.say("ALL POLISHED AND SHINY UNTIL MIDNIGHT")
+            else:
+                self.say(f"A POLISH COSTS {state.POLISH} COINS")
+        elif name == "calendar":
+            self.screen = calendar_screen.CalendarScreen(self, self.screen)
         elif name == "music":
             self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
         elif name == "book":
@@ -497,7 +543,14 @@ class App:
 
     def sitting(self, seats):
         away = {g["id"] for g in self.staff() + self.guests.at_gate()}
-        return seating([g for g in self.everyone() if g["id"] not in away], seats)
+        there = seating([g for g in self.everyone() if g["id"] not in away], seats)
+        mine = self.my_seat
+        if mine is not None and mine in there:          # you have that chair: they take another
+            free = next((n for n in range(seats) if n != mine and n not in there), None)
+            moved = there.pop(mine)
+            if free is not None:
+                there[free] = moved
+        return there
 
     # ---- the gate -------------------------------------------------------------
     def needs_parent(self, g):
@@ -542,8 +595,34 @@ class App:
     def chairs(self):
         """{person: where their chair is}, for everyone who has one."""
         seats = self.cafe.seats()
-        return {g["id"]: (self.cafe.pieces[seats[n][0]]["x"] + seats[n][1] * 36, self.cafe.pieces[seats[n][0]]["y"])
-                for n, g in self.sitting(len(seats)).items()}
+
+        def at(n):
+            return self.cafe.pieces[seats[n][0]]["x"] + seats[n][1] * 36, self.cafe.pieces[seats[n][0]]["y"]
+        chairs = {g["id"]: at(n) for n, g in self.sitting(len(seats)).items()}
+        if self.my_seat is not None and self.my_seat < len(seats):
+            chairs[floor.YOU] = at(self.my_seat)
+        return chairs
+
+    def effects(self):
+        """Tell the clock which of the calendar's effects this person has switched off."""
+        clock.off = set(self.cafe.data["effects_off"])
+
+    def note_game(self, force=False):
+        """Put the game being played today on the calendar. One a day, the latest; never a blocked one."""
+        if not self.chosen or not self.me.data["done"] or not self.cafe.data["track_games"]:
+            return
+        if not force and time.monotonic() - self.noted < 60:
+            return
+        self.noted = time.monotonic()
+        day = playtime.date(time.time())
+        name = next((n for n in games.played_on(day) if not self.me.game_blocked(n)), None)
+        if name and self.cafe.data["played"].get(day) != name:
+            self.cafe.data["played"][day] = name
+            self.cafe.save()
+
+    def stand_up(self):
+        self.my_seat = None
+        self.floor.cancel(floor.YOU)
 
     def goof_about(self):
         """Lifting people works only with the painted cafe in view; anything else puts them back."""
@@ -552,6 +631,10 @@ class App:
         elif self.antics.held or self.antics.loose or self.antics.press:
             self.antics.clear()
             self.floor.held.clear()
+        if not isinstance(self.screen, RoamScreen) and self.my_seat is not None:
+            self.stand_up()
+        if not isinstance(self.screen, RoamScreen) and self.brawl.hurt:
+            self.brawl.release(self.floor, self.chairs())
         if self.antics.did:
             for what, key in self.antics.did:
                 self.cafe.antic(what, key)
@@ -643,6 +726,17 @@ class App:
         if not me["done"]:
             return False
         return me["cheats_ok"] or (me.get("role") != "child" and not me.get("child"))
+
+    def is_child(self):
+        me = self.me.data
+        return me.get("role") == "child" or bool(me.get("child"))
+
+    def punching_allowed(self):
+        """Grown-ups always; a child only if a parent said so."""
+        me = self.me.data
+        if not me["done"]:
+            return False
+        return me["punch_ok"] or (me.get("role") != "child" and not me.get("child"))
 
     def pretend_visitor(self):
         """One made-up visitor at the gate, from the game's own lists. False if there is nobody new."""
@@ -829,7 +923,8 @@ class App:
             pygame.CONTROLLER_BUTTON_DPAD_UP: (0, -1), pygame.CONTROLLER_BUTTON_DPAD_DOWN: (0, 1)}
     KEYS = {pygame.K_RETURN: "a", pygame.K_KP_ENTER: "a", pygame.K_ESCAPE: "b", pygame.K_x: "x",
             pygame.K_y: "y", pygame.K_q: "l", pygame.K_e: "r", pygame.K_TAB: "start",
-            pygame.K_g: "back", pygame.K_z: "ls", pygame.K_m: "rs"}
+            pygame.K_g: "back", pygame.K_z: "ls", pygame.K_m: "rs",
+            pygame.K_SPACE: "a"}
     ARROWS = {pygame.K_LEFT: (-1, 0), pygame.K_RIGHT: (1, 0), pygame.K_UP: (0, -1), pygame.K_DOWN: (0, 1)}
 
     def first_report(self, what, source):
@@ -939,6 +1034,9 @@ class App:
     def update(self, dt):
         self.tick += 1
         self.player.update()
+        self.effects()
+        self.note_game()
+        self.remind()
         self.repeat_held(dt)
         self.count_time()
         if self.data["cheats"] and not self.cheats_allowed():

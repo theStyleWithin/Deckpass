@@ -171,7 +171,9 @@ There is no server, so the app cannot promise that every card comes from a real 
 
 ## Later
 
-- A daily visitor or gift for opening the app. On the roadmap; contents not decided.
+- A daily gift for opening the app: built as coins once a day, more on holidays. **(proposed: the amounts)**
+- Upkeep: built as an optional polish that wears nothing out if skipped. **(proposed)**
+- The calendar is never shared: see [SHARING.md](SHARING.md).
 
 ## Open questions
 

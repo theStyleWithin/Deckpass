@@ -5,9 +5,22 @@ from pathlib import Path
 
 import pygame
 
+import clock
+
 HERE = Path(__file__).resolve().parent
 MUSIC = [p for p in (HERE / "music", HERE.parent / "assets" / "music") if p.is_dir()]
-TRACKS = ["rainy-window", "morning-pour", "last-table"]
+# the first three keep their places: a saved choice is a number in this list
+TRACKS = ["rainy-window", "morning-pour", "last-table", "first-snow", "petal-walk", "sunny-iced", "leaf-fall",
+          "sleigh-lights", "pumpkin-hour", "new-year-sparks", "sweet-on-you"]
+SEASONAL = {"winter": "first-snow", "spring": "petal-walk", "summer": "sunny-iced", "autumn": "leaf-fall",
+            "holidays": "sleigh-lights", "halloween": "pumpkin-hour", "new year": "new-year-sparks",
+            "valentine": "sweet-on-you"}
+
+
+def of_the_day():
+    """The number of the track for the holiday, or else the season."""
+    return TRACKS.index(SEASONAL[clock.holiday() or clock.true_season()])
+
 REPEATS = ("all", "one", "off")
 
 
@@ -32,6 +45,8 @@ class Player:
     def lofi(self, n=None):
         if n is not None:
             self.data["track"] = n
+        elif self.data.get("seasonal"):
+            self.data["track"] = of_the_day()
         self.current = None
         if MUSIC:
             self._start(MUSIC[0] / (TRACKS[self.data["track"] % len(TRACKS)] + ".mp3"), loops=-1)
@@ -47,6 +62,7 @@ class Player:
 
     def skip(self, step=1, finished=False):
         if self.current is None:
+            self.data["seasonal"] = False       # picking by hand turns the calendar off
             return self.lofi((self.data["track"] + step) % len(TRACKS))
         if finished and self.data["repeat"] == "one" and self.play(self.current):
             return
@@ -79,6 +95,14 @@ class Player:
         if self.current and not self.current.lower().endswith(".wav"):
             self._start(self.current, at=at)
 
+    def follow(self, on):
+        """Let the season and the holidays pick the track, or stop doing so."""
+        self.data["seasonal"] = on
+        if on:
+            self.lofi()
+
     def update(self):
+        if self.current is None and self.data.get("seasonal") and self.data["track"] != of_the_day():
+            self.lofi()                             # the date moved on while the cafe was open
         if self.ok and self.current and not self.paused and not pygame.mixer.music.get_busy():
             self.skip(finished=True)

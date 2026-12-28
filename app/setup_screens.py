@@ -61,10 +61,12 @@ class Screens(View):
     # ---- keyboard ---------------------------------------------------------
     def open_keyboard(self, field):
         self.typing, self.focus, self.external = field, 0, False
-        self.entry = "" if field == "pin" else self.d[field]
+        self.entry = "" if field in ("pin", "note") else self.d[field]
         self.shift, self.symbols = not self.entry, False
 
     def limit(self):
+        if self.typing == "note":
+            return 34
         return {"name": profile.NAME_MAX, "status": profile.STATUS_MAX,
                 "cafe": profile.CAFE_MAX, "pin": 4}[self.typing]
 
@@ -77,6 +79,12 @@ class Screens(View):
 
     def finish_typing(self, keep=True):
         field, value = self.typing, self.entry.strip()
+        if field == "note":                 # a line for the calendar, not part of the profile
+            if keep and value:
+                self.on_note(value)
+            self.typing = None
+            self.close()
+            return
         if field == "pin":
             if not keep:
                 self.typing, self.after, self.on_set = None, None, None
@@ -159,6 +167,8 @@ class Screens(View):
                     d["favorites"].remove(arg)
             else:
                 d["shared"].append(arg)
+                if games.looks_mature(dict(self.games).get(arg, "")):     # advice only: it stays your choice
+                    self.note = "LOOKS VIOLENT OR ADULT: BETTER KEPT HIDDEN"
         elif name == "favorite" and arg in d["shared"]:
             d["favorites"].remove(arg) if arg in d["favorites"] else d["favorites"].append(arg)
         elif name == "page":
@@ -207,6 +217,8 @@ class Screens(View):
                 d[arg] = not d[arg]
         elif name == "cheats_ok":           # a parent may let a child cheat; never use mods
             self.with_pin(lambda: d.update(cheats_ok=not d["cheats_ok"]))
+        elif name == "punch_ok":            # slapstick, but a parent's call for a child
+            self.with_pin(lambda: d.update(punch_ok=not d["punch_ok"]))
         elif name == "simulated":           # only a parent, and only for this account
             self.with_pin(lambda: d.update(simulated=not d["simulated"]))
         elif name == "mode":
@@ -525,9 +537,10 @@ class Screens(View):
             shown.append(("simulated", "SIMULATED PASSING", "PRETEND VISITORS, FAMILY GAMES"))
         if d["child"] or d["role"] == "child":
             shown.append(("cheats_ok", "ALLOW CHEATS", "BUILT-IN ONLY. NEVER MODS."))
+            shown.append(("punch_ok", "ALLOW PUNCHING", "CARTOON PUNCHES IN THE CAMERA VIEW"))
         for n, (key, label, _) in enumerate(shown):
-            own = key in ("child", "simulated", "cheats_ok")
-            y = 48 + n * 21
+            own = key in ("child", "simulated", "cheats_ok", "punch_ok")
+            y = 48 + n * (21 if len(shown) < 10 else 19)
             if key == "child":
                 rect(s, 58, y - 1, 520, 20, (250, 210, 130), INK)
             text(s, 68, y + 4, label)
@@ -595,7 +608,7 @@ class Screens(View):
     def draw_keyboard(self):
         s = self.s
         self.panel(72, 30, 496, 92)
-        title = {"name": "NAME", "status": "STATUS", "cafe": "CAFE NAME",
+        title = {"note": "WHAT'S THE PLAN?", "name": "NAME", "status": "STATUS", "cafe": "CAFE NAME",
                  "pin": self.prompt or "PARENT PIN"}[self.typing]
         text(s, 90, 44, title, ROSE)
         center(s, 520, 44, f"{len(self.entry)}/{self.limit()}", WOOD)

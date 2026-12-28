@@ -6,12 +6,15 @@ goes on its own 1280x800 surface; menus and words are drawn over it by the game.
 """
 import math
 import random
+import sys
 from pathlib import Path
 
 import pygame
 
 import art
 import avatar
+import clock
+import daylight
 import furniture
 from state import ITEMS, RUGS
 
@@ -487,19 +490,13 @@ def room(s, tick, styles):
     """The floor, walls and windows, with their lamps."""
     def back():                     # floor and wall never move, so join them once
         image = layer(f"floor_{styles['floors']}")[0].copy()
-        image.blit(*layer(f"wall_{styles['walls']}"))
+        image.blit(*daylight.wall(sys.modules[__name__], styles["walls"]))
         return image
 
-    s.blit(made(("back", styles["floors"], styles["walls"]), back), (0, 0))
-    rng = random.Random(3)          # rain running down the four windows
-    for x in (-9.5, -6.0, 4.2, 7.7):
-        left, top = project(x + .12, 3.65, ZB - .1)
-        right, foot = project(x + 1.98, 1.85, ZB - .1)
-        for _ in range(16):
-            px = rng.uniform(left, right)
-            py = top + (rng.uniform(0, foot - top) + tick * 3) % (foot - top - 9)
-            pygame.draw.line(s, (130, 170, 224), (px, py), (px - 3, py + 8), 1)
+    s.blit(made(("back", styles["floors"], styles["walls"], clock.phase(), clock.season()), back), (0, 0))
+    daylight.outside(sys.modules[__name__], s, tick)
     curtains(s, styles)
+    daylight.decorate(sys.modules[__name__], s, tick)
     lamp = LAMPS[styles["lights"]]
     for x in (-7.0, -3.55, 3.55, 7.0):
         def make():
@@ -546,10 +543,8 @@ def finish(s, tick, styles):
         dx = (rng.uniform(160, 1120) + math.sin(tick / 60 + n) * 18) % 1280
         dy = 60 + (rng.uniform(0, 600) + tick * rng.uniform(.16, .44)) % 600
         glow(s, dx, dy, rng.choice((4, 4, 6)), (255, 208, 140), .9)
-    for n in range(46):             # rain on the street
-        dx = rng.uniform(0, 1280)
-        dy = 690 + (rng.uniform(0, 100) + tick * 9) % 100
-        pygame.draw.line(s, (86, 104, 150), (dx, dy), (dx - 4, dy + 13), 1)
+    daylight.street(s, tick)
+    daylight.sun(sys.modules[__name__], s, tick)
     s.blit(*layer("vignette"))
 
 
@@ -570,4 +565,4 @@ def dim(styles):
         soft.fill((92, 80, 100), special_flags=pygame.BLEND_RGB_MULT)
         return soft
 
-    return made(("dim", tuple(sorted(styles.items()))), make)
+    return made(("dim", tuple(sorted(styles.items())), clock.phase(), clock.season()), make)
