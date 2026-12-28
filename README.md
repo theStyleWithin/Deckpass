@@ -109,6 +109,9 @@ Screenshots from the current development build in its HD look, running in demo m
 **Table service**
 ![The waitress takes an order and the barista grumbles](docs/screens/table-service.png)
 
+**The doorman has been levitated**
+![The doorman dangling above the tables](docs/screens/lifted.png)
+
 **More to buy than you need**
 ![The catalogue](docs/screens/catalogue.png)
 
@@ -162,6 +165,8 @@ Screenshots from the current development build in its HD look, running in demo m
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
 - **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
+- **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Purely for laughs: no real people were harmed in the making of this mindless mouse-dragging fun.
+- **Cafe activity:** the guest book's `ACTIVITY` page counts how often each character has been picked up and dropped. Parents can see a child's from the play time screen. It stays on this device.
 - **Make it yours:** 13 tables, 11 plants, 13 decorations, 10 chair colours, 10 floors, 10 walls, 7 curtain colours (or none), 8 lamp colours, 10 paints and 10 things for the counter, all bought with coins you earn in the game.
 - **Built-in cheats:** for people who don't care about gaming ethically. Free mode, infinite coins, big heads and more. A child's account only gets them if a parent allows it, and never gets mods or plugins.
 - **A doorman with attitude:** he glares, smirks and tells strangers they shall not pass.
