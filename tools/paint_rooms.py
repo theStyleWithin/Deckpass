@@ -196,7 +196,14 @@ XL, XR, ZF, ZB, TOP = -10.4, 10.4, -0.6, 12.0, 4.6
 
 WALLS = {"brick": ((74, 44, 68), (86, 52, 76), (102, 60, 80), (124, 74, 86), (222, 170, 96)),
          "navy": ((40, 48, 88), (50, 60, 102), (58, 70, 116), (78, 92, 140), (222, 196, 130)),
-         "sage": ((60, 82, 68), (70, 94, 78), (80, 108, 88), (102, 130, 102), (226, 208, 140))}
+         "sage": ((60, 82, 68), (70, 94, 78), (80, 108, 88), (102, 130, 102), (226, 208, 140)),
+         "plum": ((62, 40, 82), (74, 48, 96), (90, 58, 112), (118, 80, 138), (222, 180, 120)),
+         "teal": ((34, 70, 80), (42, 84, 94), (52, 98, 108), (72, 124, 132), (226, 200, 130)),
+         "blush": ((150, 96, 108), (164, 108, 120), (180, 122, 132), (206, 150, 156), (255, 226, 180)),
+         "cream": ((160, 140, 112), (174, 154, 124), (190, 170, 138), (210, 192, 158), (150, 100, 70)),
+         "clay": ((128, 66, 48), (142, 76, 56), (158, 88, 64), (184, 112, 80), (232, 190, 120)),
+         "forest": ((34, 60, 44), (42, 72, 52), (50, 84, 62), (72, 108, 80), (214, 180, 100)),
+         "coal": ((40, 38, 48), (50, 48, 60), (62, 58, 72), (86, 82, 98), (210, 170, 90))}
 rng = np.random.default_rng(7)
 
 
@@ -211,7 +218,14 @@ def checker(w, h, a, b, size=16):
 
 FLOORS = {"oak": lambda: planks(380, 240, (128, 80, 48), 8, 52),
           "walnut": lambda: planks(380, 240, (86, 54, 42), 8, 52),
-          "checker": lambda: checker(380, 240, (172, 140, 112), (80, 60, 62))}
+          "checker": lambda: checker(380, 240, (172, 140, 112), (80, 60, 62)),
+          "cherry": lambda: planks(380, 240, (122, 52, 42), 8, 52),
+          "ebony": lambda: planks(380, 240, (54, 40, 40), 8, 52),
+          "pale": lambda: planks(380, 240, (166, 128, 88), 8, 52),
+          "bluetile": lambda: checker(380, 240, (138, 164, 188), (66, 92, 134)),
+          "mono": lambda: checker(380, 240, (184, 180, 176), (46, 42, 52)),
+          "pinktile": lambda: checker(380, 240, (194, 150, 156), (126, 72, 94)),
+          "mint": lambda: checker(380, 240, (142, 172, 148), (70, 104, 90))}
 
 
 def reset():
@@ -393,23 +407,7 @@ def paint_wall(name):
             R(s, c, 1, 4, 5, 9); R(s, c, 2, 1, 3, 4); R(s, (255, 240, 210), 2, 5, 1, 5); R(s, (80, 46, 30), 2, 0, 3, 2)
             billboard(outlined(s), x, y, ZB - .35, 1 / 24, emit=.08)
 
-    # curtains, sconces, a chalkboard and hanging greenery
-    def curtain():
-        t = solid((150, 40, 60), 26, 80, 3)
-        for x in range(26):
-            t[:, x, :3] *= .72 + .38 * abs(np.sin(x * .62))
-        t[50:56, :, :3] = (222, 172, 84)
-        for y in range(80):
-            cut = int(9 * np.exp(-((y - 53) / 14) ** 2))
-            t[y, 26 - cut:, 3] = 0
-        return np.clip(t, 0, 255)
-
-
-    for x in (-9.5, -6.0, 4.2, 7.7):
-        c = curtain()
-        quad((x - .28, 4.05, ZB - .16), (.62, 0, 0), (0, -2.55, 0), c, emit=.06)
-        quad((x + 1.76, 4.05, ZB - .16), (.62, 0, 0), (0, -2.55, 0), c[:, ::-1], emit=.06)
-        box(x - .4, x + 2.5, 3.98, 4.1, ZB - .2, ZB - .12, solid((216, 166, 84)), solid((240, 196, 110)), solid((160, 118, 60)), emit=.15)
+    # a chalkboard and hanging greenery
     board = surf(52, 40); board.fill((150, 100, 60)); R(board, (34, 46, 46), 3, 3, 46, 34)
     art.text(board, 11, 6, "MENU", (240, 236, 220))
     for k, c in enumerate(((236, 200, 130), (170, 220, 200), (236, 160, 150))):
@@ -437,6 +435,31 @@ def paint_wall(name):
 
     rgb, geo = finish()
     save(f"wall_{name}", rgb, geo)
+
+
+def paint_curtain(name):
+    """The curtains and rails alone, on nothing, lit the same way as the walls."""
+    reset()
+    colour = art.CURTAINS[name]
+
+    def curtain():
+        t = solid(colour, 26, 80, 3)
+        for x in range(26):
+            t[:, x, :3] *= .72 + .38 * abs(np.sin(x * .62))
+        t[50:56, :, :3] = (222, 172, 84)
+        for y in range(80):
+            cut = int(9 * np.exp(-((y - 53) / 14) ** 2))
+            t[y, 26 - cut:, 3] = 0
+        return np.clip(t, 0, 255)
+
+    for x in (-9.5, -6.0, 4.2, 7.7):
+        c = curtain()
+        quad((x - .28, 4.05, ZB - .16), (.62, 0, 0), (0, -2.55, 0), c, emit=.06)
+        quad((x + 1.76, 4.05, ZB - .16), (.62, 0, 0), (0, -2.55, 0), c[:, ::-1], emit=.06)
+        box(x - .4, x + 2.5, 3.98, 4.1, ZB - .2, ZB - .12, solid((216, 166, 84)), solid((240, 196, 110)),
+            solid((160, 118, 60)), emit=.15)
+    rgb, geo = finish()
+    save(f"curtain_{name}", rgb, geo)
 
 
 def paint_counter(level):
@@ -552,6 +575,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     jobs = {**{f"floor_{n}": (lambda n=n: paint_floor(n)) for n in FLOORS},
             **{f"wall_{n}": (lambda n=n: paint_wall(n)) for n in WALLS},
+            **{f"curtain_{n}": (lambda n=n: paint_curtain(n)) for n, c in art.CURTAINS.items() if c},
             **{f"counter_{n}": (lambda n=n: paint_counter(n)) for n in range(3)},
             "gate": paint_gate, "chandelier": paint_chandelier, "vignette": paint_vignette}
     for name, job in jobs.items():

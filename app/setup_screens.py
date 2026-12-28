@@ -204,6 +204,8 @@ class Screens(View):
                 self.note = "TURN OFF CHILD MODE FIRST"
             else:
                 d[arg] = not d[arg]
+        elif name == "cheats_ok":           # a parent may let a child cheat; never use mods
+            self.with_pin(lambda: d.update(cheats_ok=not d["cheats_ok"]))
         elif name == "simulated":           # only a parent, and only for this account
             self.with_pin(lambda: d.update(simulated=not d["simulated"]))
         elif name == "mode":
@@ -469,10 +471,10 @@ class Screens(View):
         self.button(220, 254, 200, "CHANGE PIN" if self.d["pin"] else "SET PIN", WOOD, "field", "pin", h=28)
         if self.d["done"] and not child and self.d["role"] != "child":
             parent = self.d["role"] == "parent"
-            self.button(170, 292, 300, f"PARENT OR GUARDIAN: {'YES' if parent else 'NO'}", BTN, "go", "tick", h=22)
+            self.button(180, 290, 280, f"PARENT OR GUARDIAN: {'YES' if parent else 'NO'}", BTN, "go", "tick", h=22)
             if not parent:          # only someone with nobody to look after can put it away
                 hidden = self.d["hide_parent"]
-                self.button(170, 318, 300, f"PARENT BUTTON: {'HIDDEN' if hidden else 'SHOWN'}",
+                self.button(180, 318, 280, f"PARENT BUTTON: {'HIDDEN' if hidden else 'SHOWN'}",
                             TEAL if hidden else BTN, "parent_button", h=22)
         self.button(84, 334, 82, "BACK", WOOD, "go", "games")
 
@@ -507,7 +509,7 @@ class Screens(View):
 
     def draw_parents(self):
         s, d = self.s, self.d
-        self.panel(44, 8, 552, 372)
+        self.panel(44, 6, 552, 390)
         text(s, 62, 22, "PARENTAL CONTROLS")
         rect(s, 62, 42, 512, 2, GOLD)
         rows = [("child", "CHILD MODE", "TURNS ON THE STRICTEST SETTINGS"),
@@ -517,39 +519,42 @@ class Screens(View):
                 ("lock_sharing", "LOCK GAME SHARING", "SETUP ASKS FOR THE PIN"),
                 ("approve", "APPROVE NEW PEOPLE", "A PARENT OKAYS EACH CARD FIRST"),
                 ("hide_machine", "HIDE MY DEVICE AND OS", "YOUR CARD SAYS NEITHER")]
-        for n, (key, label, sub) in enumerate(rows):
-            y = 49 + n * 25
-            if key == "child":
-                rect(s, 58, y - 2, 520, 25, (250, 210, 130), INK)
-            text(s, 68, y + 1, label)
-            text(s, 68, y + 13, sub, WOOD)
-            on = d["child"] if key == "child" else self.me.rule(key)
-            self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN,
-                        "child" if key == "child" else "rule", key, h=22)
+        shown = [r for r in rows]
         if d["child"] or d["role"] in ("child", "parent"):      # a parent's choice, account by account
-            y = 49 + len(rows) * 25
-            text(s, 68, y + 1, "SIMULATED PASSING")
-            text(s, 68, y + 13, "PRETEND VISITORS, FAMILY GAMES", WOOD)
-            on = d["simulated"]
-            self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN, "simulated", h=22)
-        text(s, 68, 255, "PASSING")
+            shown.append(("simulated", "SIMULATED PASSING", "PRETEND VISITORS, FAMILY GAMES"))
+        if d["child"] or d["role"] == "child":
+            shown.append(("cheats_ok", "ALLOW CHEATS", "BUILT-IN ONLY. NEVER MODS."))
+        for n, (key, label, _) in enumerate(shown):
+            own = key in ("child", "simulated", "cheats_ok")
+            y = 48 + n * 21
+            if key == "child":
+                rect(s, 58, y - 1, 520, 20, (250, 210, 130), INK)
+            text(s, 68, y + 4, label)
+            on = d[key] if own else self.me.rule(key)
+            name, arg = (key, None) if own else ("rule", key)
+            self.button(500, y, 70, "ON" if on else "OFF", TEAL if on else BTN, name, arg, h=18)
+        text(s, 68, 256, "PASSING")
         for x, label, mode in ((200, "ALWAYS", "always"), (278, "SET HOURS", "hours"), (380, "OFF", "off")):
             picked = d["passing"] == mode
-            self.button(x, 250, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
+            self.button(x, 251, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
                         h=20, ink=WHITE if picked else INK)
         if d["passing"] == "hours":
             for end, x in ((0, 120), (1, 340)):
-                self.button(x, 274, 24, "-", WOOD, "hour", (end, -1), h=18)
-                center(s, x + 70, 278, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
-                self.button(x + 116, 274, 24, "+", WOOD, "hour", (end, 1), h=18)
-        center(s, 320, 295, "A SLEEPING DEVICE CAN'T PASS.", WOOD)
-        self.button(62, 306, 94, f"PEOPLE {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
-        self.button(160, 306, 94, f"GAMES {len(d['blocked_games'])}", GOLD, "blocks", "banned", h=22, ink=INK)
-        self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
-        self.button(422, 306, 152, "SAVE + LOCK", TEAL, "save", h=22)
-        center(s, 320, 336, "A PIN STOPS YOUNG CHILDREN. SOMEONE WHO KNOWS", WOOD)
-        center(s, 320, 349, "DESKTOP MODE CAN STILL DELETE THE APP'S DATA.", WOOD)
-        center(s, 320, 364, "BACK: LEAVE WITHOUT SAVING")
+                self.button(x, 277, 24, "-", WOOD, "hour", (end, -1), h=18)
+                center(s, x + 70, 281, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
+                self.button(x + 116, 277, 24, "+", WOOD, "hour", (end, 1), h=18)
+        center(s, 320, 300, "A SLEEPING DEVICE CAN'T PASS.", WOOD)
+        self.button(62, 314, 94, f"PEOPLE {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
+        self.button(160, 314, 94, f"GAMES {len(d['blocked_games'])}", GOLD, "blocks", "banned", h=22, ink=INK)
+        self.button(262, 314, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)
+        self.button(422, 314, 152, "SAVE + LOCK", TEAL, "save", h=22)
+        center(s, 320, 341, "A PIN STOPS YOUNG CHILDREN. SOMEONE WHO KNOWS", WOOD)
+        center(s, 320, 355, "DESKTOP MODE CAN STILL DELETE THE APP'S DATA.", WOOD)
+        center(s, 320, 369, "BACK: LEAVE WITHOUT SAVING")
+        # what the selected switch does, in a line of its own
+        _, name, arg = self.focused()
+        about = next((sub for key, _, sub in shown if key == (arg if name == "rule" else name)), "")
+        center(s, 320, 238, about, TEAL)
 
     def from_parents(self, y=308):
         if self.d["role"] == "child":

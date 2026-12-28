@@ -3,19 +3,25 @@ import time
 
 import pygame
 
+import functools
+import math
+
 import art
 import avatar
 import awards
 import backup
 import family
+import floor
 import hd
+import life
 import recipes
 import steam
 import report
+import state
 import pads
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
-from state import CATEGORIES, COUNTER, GRID, ITEMS, SLOTS, STYLES
+from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES
 from me import game_key
 from ui import View
 
@@ -33,37 +39,151 @@ def dim_behind(app, s):
         s.fill(DARK)
 
 
-def draw_room_hd(app, s, spread):
-    """The same cafe, painted: the room on its own surface, the game's words and menus on s."""
+def bubble(s, x, y, emote=None, words=None):
+    """What someone feels or says, over their head (x, y) on the menu canvas."""
+    if words:
+        w = art.width(words) + 14
+        left = int(min(max(x - w // 2, 82), 558 - w))
+        y = max(32, y)
+        pygame.draw.polygon(s, CREAM, [(x - 4, y - 3), (x + 4, y - 3), (x, y + 3)])
+        rect(s, left, y - 22, w, 20, CREAM, INK)
+        text(s, left + 7, y - 16, words, INK)
+        return
+    y = max(11, y - 10)
+    pygame.draw.circle(s, CREAM, (x, y), 10)
+    pygame.draw.circle(s, INK, (x, y), 10, 1)
+    pygame.draw.polygon(s, CREAM, [(x - 3, y + 9), (x + 3, y + 9), (x, y + 13)])
+    P = functools.partial(pygame.draw.polygon, s)
+    if emote == "heart":
+        P(ROSE, [(x - 4, y - 2), (x - 2, y - 4), (x, y - 2), (x + 2, y - 4), (x + 4, y - 2), (x, y + 4)])
+    elif emote == "note":
+        s.fill(TEAL, (x + 1, y - 5, 2, 8)); s.fill(TEAL, (x + 3, y - 4, 2, 2)); pygame.draw.circle(s, TEAL, (x - 1, y + 3), 2)
+    elif emote == "spark":
+        P(GOLD, [(x, y - 5), (x + 2, y - 1), (x + 5, y), (x + 2, y + 1), (x, y + 5), (x - 2, y + 1), (x - 5, y), (x - 2, y - 1)])
+    elif emote in ("bang", "ask", "zzz"):
+        mark = {"bang": "!", "ask": "?", "zzz": "Z"}[emote]
+        center(s, x, y - 4, mark, ROSE if emote == "bang" else TEAL)
+    elif emote == "sweat":
+        P((90, 150, 220), [(x, y - 4), (x + 3, y + 1), (x + 2, y + 3), (x - 2, y + 3), (x - 3, y + 1)])
+    else:
+        for dx in (-4, 0, 4):
+            s.fill(INK, (x + dx - 1, y - 1, 2, 2))
+
+
+def draw_room_hd(app, s, spread, show=None):
+    """The same cafe, painted: the room on its own surface, the game's words and menus on s.
+
+    show: (their layout, their guest entry), to look round someone else's cafe.
+    """
     cafe, data, tick = app.cafe, app.cafe.data, app.tick
+    if show:
+        data, pieces = show[0], show[0]["pieces"]
+    else:
+        pieces = cafe.pieces
     styles = data["styles"]
+    mine = not show
+    if mine and app.cafe.cheat("disco"):
+        lamps = list(art.LIGHTS)
+        styles = dict(styles, lights=lamps[app.tick // 15 % len(lamps)])
+    hd.BIG_HEADS = app.cafe.cheat("bigheads")
     scene = app.scene_surface()
     s.fill((0, 0, 0, 0))
     art.behind = scene
     hd.room(scene, tick, styles)
-    if data["staff"] == "npc":
-        hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, arm=1), -1.5, .45, 10.45, 24)
+    heads = []                      # (x, y, emote, words) on the menu canvas, drawn last
+    job = app.floor.job if not show else None
+    sour = {}                       # the face the one at the counter pulls when handed an order
+    if job and job["phase"] == "grumble":
+        sour = {"mood": "talk" if app.floor_clock // 5 % 2 else "closed", "arm": 0}
+    lively = not show and spread == hd.WIDE         # not while arranging
+    if show:
+        hd.place(scene, hd.figure(avatar.of(show[1]), apron=hd.APRON, mood="happy", arm=1), -1.5, .45, 10.45, 24)
+    elif data["staff"] == "npc":
+        d = life.doing("barista", tick)
+        drift = math.sin(tick / 140)
+        pose = dict({"arm": 1 if tick % 120 < 50 else 0}, **d["pose"])
+        pose.update(sour)
+        hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, **pose), -1.5 + .45 * drift, .45, 10.45, 24)
     else:
-        for x, g in zip(hd.STAFF_X, app.staff()[:3]):
-            hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON), x, .45, 10.45, 24)
-    hd.counter_things(scene, styles, data["counter"], app.me.cafe_name())
-    seats = cafe.seats()
-    sitting = app.sitting(len(seats))
+        for n, (x, g) in enumerate(zip(hd.STAFF_X, app.staff()[:3])):
+            d = life.doing(g["id"], tick)
+            pose = dict(d["pose"], **(sour if n == 0 else {}))
+            hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON, **pose), x, .45, 10.45, 24)
+    hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()))
+    seats = [] if show else cafe.seats()
+    sitting = app.sitting(len(seats)) if not show else {}
     occupants = {seats[n]: g for n, g in sitting.items()}
-    order = sorted(range(len(cafe.pieces)),
-                   key=lambda n: (cafe.pieces[n]["kind"] != "rug", cafe.pieces[n]["y"]))
+    service = app.floor if lively else None
+    busy = service.busy() if service else set()
+    said = service.words() if service else {}
+    served = service.served if service else {}
+    app.walking = {}                # person -> where to select them while they are up
+    talk_heads = []                 # the waitress, the counter and whoever is ordering come first
+
+    def stroll(x, y, look, key, emote=None, words=None, step=0, carry=None, shout=None, **pose):
+        """Someone on their feet at a floor spot; returns what draws them in depth order."""
+        def draw():
+            z, sx = hd.depth_of(y), hd.across(x, spread)
+            per = hd.per_unit(0, z)
+            foot = hd.project(0, 0, z)[1] - (3 if step == 1 else 0)
+            hd.shadow(scene, sx, z, .9)
+            hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
+            if carry:               # on a tray, held out
+                scene.fill((180, 190, 200), (round(sx + .25 * per), round(foot - .72 * per), round(.62 * per), 4))
+                item = hd.treat(floor.PASTRIES.index(carry) % 3) if carry in floor.PASTRIES else hd.cup()
+                hd.stand(scene, *item, sx + .56 * per, foot - .72 * per, per / 26)
+            if key:
+                app.walking[key] = hd.canvas_box(sx - .6 * per, foot - 1.8 * per, sx + .6 * per, foot)
+            if shout:
+                talk_heads.append((int(sx / 2), int((foot - 1.9 * per) / 2)) + shout)
+            elif emote or words:
+                heads.append((int(sx / 2), int((foot - 1.8 * per) / 2), emote, words))
+        return y, draw
+
+    movers, up = [], set()
+    if service:
+        for g in sitting.values():
+            at = service.guest_at(g["id"])
+            if service.outside(g["id"]):
+                up.add(g["id"])                 # not through the door yet
+            elif at:
+                up.add(g["id"])
+                movers.append(stroll(at[0], at[1], avatar.of(g), g["id"],
+                                     step=1 + app.floor_clock // 5 % 2 if at[2] else 0,
+                                     mood="happy"))
+    if lively:
+        x, y = service.waitress
+        d = life.doing("waitress", tick)
+        moving = service.walking()
+        movers.append(stroll(x, y, hd.WAITRESS, None, step=1 + tick // 4 % 2 if moving else 0,
+                             carry=service.carrying(), shout=said.get("waitress"), apron=hd.WAITRESS_APRON,
+                             cat=hd.CAT, arm=1 if service.carrying() else d["pose"].get("arm", 0),
+                             mood="happy" if not service.job else d["pose"].get("mood", "") or "happy"))
+    for g in sitting.values() if lively else ():
+        out = service.errand_at(g["id"])
+        if out:
+            x, y, moving, emote, words = out
+            movers.append(stroll(x, y, avatar.of(g), g["id"], emote, words, 1 + tick // 5 % 2 if moving else 0,
+                                 mood="happy" if emote else ""))
+            up.add(g["id"])
+    movers.sort(key=lambda m: m[0])
+
+    order = sorted(range(len(pieces)), key=lambda n: (pieces[n]["kind"] not in RUGS, pieces[n]["y"]))
     for i in order:
-        p = cafe.pieces[i]
+        p = pieces[i]
+        while movers and p["kind"] not in RUGS and p["y"] > movers[0][0]:
+            movers.pop(0)[1]()
         z, sx = hd.depth_of(p["y"]), hd.across(p["x"], spread)
         per = hd.per_unit(0, z)
         kind = p["kind"]
-        if kind == "rug":
+        if kind in RUGS:
             hd.lie(scene, *hd.decor(kind, p["paint"], styles["lights"]), sx, z, 3.4, 2.0)
             continue
         away = (sx - 640) / 640          # shadows fall away from the chandelier
         if ITEMS[kind][6] != "tables":
             hd.shadow(scene, sx + away * 20, z, ITEMS[kind][2] / 8 + .5, 140)
-            size = {"jukebox": 15, "shelf": 19, "palm": 18}.get(kind, 17)
+            size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
+                    "telescope": 16}.get(kind, 17)
             sprite = hd.decor(kind, p["paint"], styles["lights"])
             hd.stand(scene, *sprite, sx, hd.project(0, 0, z)[1], per / size)
             if kind in ("lamp", "jukebox"):
@@ -73,15 +193,30 @@ def draw_room_hd(app, s, spread):
         hd.shadow(scene, sx + away * 60, z - .25, 2.8, 90)
         hd.shadow(scene, sx, z - .1, 2.1, 170)
         hd.glow(scene, sx, hd.project(0, 0, z)[1], round(2.3 * per), (130, 66, 30), 1.0, flat=True)
+        pair = [occupants.get((i, side)) for side in (-1, 1)]
+        talk = life.chat(pair[0]["id"], pair[1]["id"], i, tick) if lively and all(pair) else None
         for side in (-1, 1):
             cx = sx + side * hd.SEAT * per
             hd.shadow(scene, cx, z + .15, .9, 140)
             hd.stand(scene, *hd.chair(art.CHAIRS[styles["chairs"]]), cx, hd.project(0, 0, z + .28)[1], per / 21)
             g = occupants.get((i, side))
-            if g:
+            if g and g["id"] not in up:
                 holding = int(g["id"][-1], 16) % 4 != 3
-                hd.stand(scene, *hd.figure(avatar.of(g), sit=True, device=holding),
-                         cx, hd.project(0, .46, z + .1)[1], hd.per_unit(.46, z) / 27)
+                d = life.doing(g["id"], tick, g.get("bring") or "") if lively else {"pose": {}, "lift": 0,
+                                                                                    "emote": None, "say": None}
+                if g["id"] in busy:             # waiting to be served: paying attention
+                    d.update(emote=None, say=None, pose={"mood": "happy"}, lift=0)
+                if talk:
+                    speaking = talk[0] == g["id"]
+                    d.update(say=talk[1] if speaking else None, emote=None if speaking else talk[2],
+                             pose={"mood": ("talk" if tick // 5 % 2 else "") if speaking else "happy"})
+                seat = hd.project(0, .46, z + .1)[1] - d["lift"] * 2
+                hd.stand(scene, *hd.figure(avatar.of(g), sit=True, device=holding and not d["pose"].get("arm"),
+                                           **d["pose"]), cx, seat, hd.per_unit(.46, z) / 27)
+                if g["id"] in said:
+                    talk_heads.append((int(cx / 2), int((seat - 1.75 * per) / 2)) + said[g["id"]])
+                elif d["emote"] or d["say"]:
+                    heads.append((int(cx / 2), int((seat - 1.75 * per) / 2), d["emote"], d["say"]))
                 if holding:
                     hd.glow(scene, cx, hd.project(0, 1.2, z)[1], 34, (90, 180, 255), .55)
         foot = hd.project(0, 0, z - .2)[1]
@@ -93,29 +228,63 @@ def draw_room_hd(app, s, spread):
         hd.glow(scene, sx + 3, candle_y, 54, (255, 150, 60), flicker)
         scene.fill((150, 110, 60), (round(sx - 8), round(candle_y), 22, 1), special_flags=pygame.BLEND_RGB_ADD)
         hd.stand(scene, *hd.treat(i % 3), sx + (.4 if i % 2 else -.45) * per, top + .34 * per, per / 28)
-        there = [side for side in (-1, 1) if (i, side) in occupants]
+        there = [side for side in (-1, 1) if (i, side) in occupants
+                 and occupants[(i, side)]["id"] not in up | busy]     # nothing on the table until it is brought
         for side in there:
-            hd.stand(scene, *hd.cup(), sx + side * .48 * per, top + .16 * per, per / 26)
+            item = served.get(occupants[(i, side)]["id"])
+            sprite = hd.treat(floor.PASTRIES.index(item) % 3) if item in floor.PASTRIES else hd.cup()
+            hd.stand(scene, *sprite, sx + side * .48 * per, top + .16 * per, per / 26)
         if there:
             hd.steam(scene, sx + there[0] * .48 * per, top - .1 * per, tick, i * 3)
+    while movers:
+        movers.pop(0)[1]()
+    if "barista" in said:           # hard at work behind the counter
+        staff = [] if data["staff"] == "npc" else app.staff()
+        bx, by = hd.project(hd.STAFF_X[0] if staff else -1.5, 2.1, 10.45)
+        if service.job["phase"] == "make":
+            hd.steam(scene, bx + 30, by + 30, tick, 1)
+        talk_heads.append((int(bx / 2), int(by / 2) - 6) + said["barista"])
     scene.blit(*hd.layer("gate"))
     for x in (-1.64, 1.66):
         lx, ly = hd.project(x, 1.75, -.48)
         hd.glow(scene, lx, ly, 56, (255, 170, 70), .9)
-    waiting = app.guests.at_gate()
+    waiting = [] if show else app.guests.at_gate()
     for n, g in reversed(list(enumerate(waiting[:8]))):
         x, y, z = hd.WAITING[n]
+        hop = .12 if (tick + n * 23) % 150 < 8 else 0              # keen to come in
         hd.shadow(scene, hd.project(x, y, z)[0], z, .9)
-        hd.place(scene, hd.figure(avatar.of(g), device=n % 3 == 1), x, y, z, 27)
-    if app.scene:
+        hd.place(scene, hd.figure(avatar.of(g), device=n % 3 == 1, mood="happy" if hop else ""), x, y + hop, z, 27)
+    if show:
+        pass
+    elif app.scene:
         see_off_hd(app, scene)
     else:
         hd.shadow(scene, hd.project(1.05, 0, .05)[0], .05, 1.1)
-        hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP), 1.05, 0, .05, 24)
+        beat = tick % 420               # arms folded, glaring; now and then he leans in
+        greeting = bool(service and service.entering)       # someone welcomed is coming in: a silent nod
+        lean = .1 if beat < 24 and not greeting else 0
+        nod = 2 if greeting and app.floor_clock // 7 % 2 else 0
+        hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True, nod=nod),
+                 1.05, lean if beat // 6 % 2 else 0, .05, 24)
+        if lively and not greeting and not app.guests.at_gate() and 210 <= beat < 290:
+            gx, gy = hd.project(1.05, 2.0, .05)
+            line = GLARES[tick // 420 % len(GLARES)]
+            talk_heads.append((int(gx / 2), int(gy / 2) - 34, None, line) if len(said) == 0 else
+                              (int(gx / 2), int(gy / 2) - 34, "bang", None))
     hd.finish(scene, tick, styles)
-    if app.scene:
+    if app.screen is app.home and not app.screens:       # nothing peeking round a menu
+        sign = hd.sign_box()
+        speaking = [h for h in heads if h[3] and not sign.colliderect(
+            pygame.Rect(h[0] - art.width(h[3]) // 2 - 7, max(32, h[1]) - 22, art.width(h[3]) + 14, 20))]
+        ambient = [h for h in heads if not h[3]][:3] + ([] if talk_heads else speaking[:1])     # never a crowd
+        for x, y, emote, words in ambient + talk_heads:
+            bubble(s, x, y, emote, words)
+    if app.scene and not show:
         see_off_words(app, s)
     return sitting
+
+
+GLARES = ["NO FUNNY BUSINESS.", "I'M WATCHING.", "WHAT? KEEP MOVING.", "DON'T TRY ME.", "HMPH."]
 
 
 def see_off_at(app):
@@ -125,7 +294,9 @@ def see_off_at(app):
 
 def see_off_hd(app, scene):
     gone, x = see_off_at(app)
-    hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, arm=1), -.1, 0, .2, 24)
+    stomp = .14 if gone < 40 and gone // 5 % 2 else 0
+    hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", arm=1 if gone < 75 else 0,
+                              crossed=gone >= 75), -.1, stomp, .2, 24)
     if x < 9.6:
         hd.place(scene, hd.figure(hd.STRANGER, sad=gone > 20), x, -.35, -1.3, 27)
         if gone > 20:
@@ -149,20 +320,34 @@ def says(s, x, y, words, tail, tab=None, color=INK):
 def see_off_words(app, s):
     gone, x = see_off_at(app)
     sx, sy = hd.project(-.1, 2.3, .2)
-    says(s, int(sx / 2) - 140, int(sy / 2) - 36, "YOU SHALL NOT PASS!", (sx / 2 - 6, sy / 2), "DOORMAN", ROSE)
+    line = "YOU SHALL NOT PASS!" if gone < 75 else "YEAH, BEAT IT!"
+    says(s, int(sx / 2) - 140, int(sy / 2) - 36, line, (sx / 2 - 6, sy / 2), "DOORMAN", ROSE)
     if 35 < gone and x < 8:
         sx, sy = hd.project(x, 1.9, -1.3)
         says(s, int(sx / 2) - 4, int(sy / 2) - 34, "...AW.", (sx / 2 + 2, sy / 2 - 2), color=(90, 120, 170))
 
 
-def draw_room(app, s, arranging=False):
+def draw_room(app, s, arranging=False, show=None):
     """The cafe with its furniture and whoever is seated. Returns {seat: guest}."""
     if art.HD:
-        return draw_room_hd(app, s, hd.TIGHT if arranging else hd.WIDE)
+        return draw_room_hd(app, s, hd.TIGHT if arranging else hd.WIDE, show)
+    app.walking = {}
+    if show:
+        data = show[0]
+        art.room(s, app.tick, data["styles"], data["counter"], "THEIR CAFE")
+        art.barista(s)
+        art.counter_gear(s, data.get("gear", ()))
+        for p in sorted(data["pieces"], key=lambda p: (p["kind"] not in RUGS, p["y"])):
+            if ITEMS[p["kind"]][6] == "tables":
+                art.table(s, p["kind"], p["x"], p["y"], data["styles"]["chairs"], p["paint"])
+            else:
+                art.decor(s, p["kind"], p["x"], p["y"], p["paint"], data["styles"]["lights"])
+        return {}
     cafe, data = app.cafe, app.cafe.data
     art.room(s, app.tick, data["styles"], data["counter"], app.me.cafe_name())
     if data["staff"] == "npc":
         art.barista(s)
+        art.counter_gear(s, data.get("gear", ()))
     else:
         for n, g in enumerate(app.staff()[:3]):
             x = 214 + n * 24 + (150 if n else 0)
@@ -172,7 +357,7 @@ def draw_room(app, s, arranging=False):
     sitting = app.sitting(len(seats))
     occupants = {seats[n]: g for n, g in sitting.items()}
     order = sorted(range(len(cafe.pieces)),
-                   key=lambda n: (cafe.pieces[n]["kind"] != "rug", cafe.pieces[n]["y"]))
+                   key=lambda n: (cafe.pieces[n]["kind"] not in RUGS, cafe.pieces[n]["y"]))
     for i in order:
         p = cafe.pieces[i]
         if ITEMS[p["kind"]][6] != "tables":
@@ -187,6 +372,10 @@ def draw_room(app, s, arranging=False):
                 s.blit(app.picture(g), (x, p["y"] - 16))
                 pygame.draw.polygon(s, CREAM, [(x + 7, p["y"] + 4), (x + 11, p["y"] + 4), (x + 9, p["y"] + 7)])
                 art.handheld(s, p["x"] + (-22 if side < 0 else 2), p["y"] + 15, TEAL if side < 0 else GOLD)
+                if not arranging and app.screen is app.home:
+                    d = life.doing(g["id"], app.tick, g.get("bring") or "")
+                    if d["emote"]:
+                        bubble(s, x + 9, p["y"] - 22, d["emote"])
     art.gate(s)
     waiting = app.guests.at_gate()
     for n, g in reversed(list(enumerate(waiting[:8]))):
@@ -214,7 +403,9 @@ def see_off(app, s):
 
 def coins(app, s, x, y):
     pygame.draw.ellipse(s, GOLD, (x, y, 10, 10))
-    text(s, x + 14, y, str(app.cafe.data["coins"]), GOLD)
+    cafe = app.cafe
+    words = "FREE" if cafe.cheat("free") else "LOTS" if cafe.cheat("infinite") else str(cafe.data["coins"])
+    text(s, x + 14, y, words[:7], GOLD)
 
 
 class CafeScreen(View):
@@ -245,6 +436,9 @@ class CafeScreen(View):
         if name == "display":
             self.app.screen = DisplayScreen(self.app, self)
             return
+        if name == "cheats":
+            self.app.screen = CheatsScreen(self.app, self)
+            return
         if name in ("plugins", "mods"):
             self.app.screen = PluginsScreen(self.app, self, name)
             return
@@ -271,6 +465,7 @@ class CafeScreen(View):
             i, side = seats[n]
             p = app.cafe.pieces[i]
             box = hd.seat_box(p, side) if art.HD else (p["x"] + side * 38 - 12, p["y"] - 19, 24, 48)
+            box = app.walking.get(sitting[n]["id"], box)      # up and about: select them where they are
             self.spot(box, "card", sitting[n]["id"])
         if art.HD and app.data["staff"] == "guests":        # those behind the counter have cards too
             for n, g in enumerate(app.staff()[:3]):
@@ -283,10 +478,10 @@ class CafeScreen(View):
             label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
             rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
             text(s, 556 - art.width(label) - 6, 384, label, GOLD)
-            if not app.scene:
+            if not app.scene and app.screen is app.home and not app.floor.entering:    # not behind a menu, or mid-nod
                 if art.HD:          # beside the doorman, clear of the people waiting
                     sx, sy = hd.project(1.05, 2.0, .05)
-                    says(s, int(sx / 2) + 22, int(sy / 2) - 30, "SOMEONE'S HERE!", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
+                    says(s, int(sx / 2) + 22, int(sy / 2) - 30, "HEY. WE GOT COMPANY.", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
                 else:
                     art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
             self.button(4, 258, 70, "GREET", TEAL, "greet", "all")
@@ -297,14 +492,16 @@ class CafeScreen(View):
             rect(s, 4, 3, 70, 22, (36, 20, 30), INK)
             rect(s, 4, 345, 70, 34, (36, 20, 30), INK)
         coins(app, s, 9 if art.HD else 8, 9 if art.HD else 8)
-        self.button(566, 244, 70, "DISPLAY", BTN, "display")
+        self.button(566, 236, 70, "DISPLAY", BTN, "display")
         if steam.offered() and not backup.is_child(app.me):
             self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
         if not backup.is_child(app.me):
-            self.button(566, 334, 70, "BACKUP", BTN, "backup")
+            self.button(566, 340, 70, "BACKUP", BTN, "backup")
         if app.plugins.allowed():
-            self.button(566, 274, 70, "MODS", BTN, "mods")
-            self.button(566, 304, 70, "PLUGINS", BTN, "plugins")
+            self.button(566, 262, 70, "MODS", BTN, "mods")
+            self.button(566, 288, 70, "PLUGINS", BTN, "plugins")
+        if app.cheats_allowed():
+            self.button(566, 314, 70, "CHEATS", BTN, "cheats")
         d = app.me.data
         # an adult with no child to look after may put the parent button away (in setup)
         put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
@@ -350,6 +547,7 @@ class ArrangeScreen(View):
         super().__init__()
         self.app, self.cafe = app, app.cafe
         self.category = 0
+        self.page = 0
         self.held = None            # (piece, partner, start position)
         self.grip = None            # pointer offset while dragging
         self.want = None            # ("piece", i) to outline after the next draw
@@ -401,7 +599,14 @@ class ArrangeScreen(View):
             self.drop()
             if CATEGORIES[arg] == "music":
                 return app.action("music")
-            self.category = arg
+            self.category, self.page = arg, 0
+        elif name == "page":
+            self.drop()
+            self.page += 1
+        elif name == "gear":
+            self.drop()
+            if not cafe.gear(arg):
+                app.say("NOT ENOUGH COINS")
         elif name == "item":
             self.drop()
             first = cafe.add(arg)
@@ -470,7 +675,7 @@ class ArrangeScreen(View):
                 self.act(tool)
         elif button in ("l", "r"):
             step = 1 if button == "r" else -1
-            self.category = (self.category + step) % (len(CATEGORIES) - 1)
+            self.category, self.page = (self.category + step) % (len(CATEGORIES) - 1), 0
         elif button in ("back", "ls", "rs"):
             self.act({"back": "grid", "ls": "undo", "rs": "mirror"}[button])
 
@@ -530,7 +735,7 @@ class ArrangeScreen(View):
         self.buttons = []
         draw_room(app, s, arranging=True)
         # rugs first, so whatever stands on one is picked before it
-        for i, p in sorted(enumerate(cafe.pieces), key=lambda e: e[1]["kind"] != "rug"):
+        for i, p in sorted(enumerate(cafe.pieces), key=lambda e: e[1]["kind"] not in RUGS):
             self.spot(self.box(p), "piece", i)
         for x in (0, 562):
             if art.HD:
@@ -540,15 +745,15 @@ class ArrangeScreen(View):
         coins(app, s, 8, 6)
         for n, name in enumerate(CATEGORIES):
             picked = n == self.category
-            self.button(4, 22 + n * 34, 70, name.upper(), GOLD if picked else BTN, "category", n,
-                        h=30, ink=INK if picked else CREAM)
+            self.button(2, 21 + n * 26, 74, name.upper(), GOLD if picked else BTN, "category", n,
+                        h=24, ink=INK if picked else CREAM)
         a, _, x, y, l, r = pads.LABELS[app.pad_kind()]
         lines = []
         for button, what in ((a, "PICK"), (x, "STORE"), (y, "PAINT"), (f"{l}/{r}", "TABS")):
             one = f"{button} {what}"
             lines += [one] if len(one) <= 9 else [button, what]     # long button names get two lines
         for n, line in enumerate(lines):
-            center(s, 39, 296 + n * 13, line, WOOD_L)
+            center(s, 39, 281 + n * 15, line, WOOD_L)
         self.draw_panel(CATEGORIES[self.category])
         rect(s, 80, 368, 480, 32, DARK); rect(s, 80, 368, 480, 2, GOLD)
         bar = [("GRID" if data["grid"] else "FREE", TEAL, "grid"),
@@ -593,37 +798,51 @@ class ArrangeScreen(View):
                 s.fill(GUIDE, (gx, row, 4, 1))
 
     def draw_panel(self, category):
-        s, data = self.s, self.cafe.data
+        s, data, cafe = self.s, self.cafe.data, self.cafe
+        free = cafe.cheat("free")
+
+        def price(value):
+            return "FREE" if free else str(value)
+
         entries = []                # (title, note, note color, name, arg, picture)
         if category in STYLES:
-            for key, title, price in STYLES[category]:
-                owned = not price or f"{category}:{key}" in data["owned"]
+            for key, title, cost in STYLES[category]:
+                owned = not cost or f"{category}:{key}" in data["owned"]
                 using = data["styles"][category] == key
-                swatch = {"chairs": lambda: art.CHAIRS[key], "floors": lambda: art.FLOORS[key][0],
-                          "walls": lambda: art.WALLS[key][0], "lights": lambda: art.LIGHTS[key]}[category]()
-                entries.append((title, "IN USE" if using else "OWNED" if owned else str(price),
-                                GUIDE if owned else GOLD, "style", (category, key), swatch))
+                swatch = {"chairs": art.CHAIRS, "walls": art.WALLS, "floors": art.FLOORS, "lights": art.LIGHTS,
+                          "curtains": art.CURTAINS}[category][key]
+                if category in ("walls", "floors"):
+                    swatch = swatch[0]
+                entries.append((title, "IN USE" if using else "OWNED" if owned else price(cost),
+                                GUIDE if owned else GOLD, "style", (category, key), swatch or "none"))
+        elif category == "counter":
+            level = data["counter"]
+            full = level >= len(COUNTER)
+            entries.append(("UPGRADE", "MAX" if full else price(COUNTER[level][1]), GUIDE if full else GOLD,
+                            "counter", None, None))
+            entries.append(("STAFF", "NPC" if data["staff"] == "npc" else "GUESTS", GUIDE, "staff", None, None))
+            for key, title, cost in GEAR:
+                owned = f"gear:{key}" in data["owned"]
+                note = "OUT" if key in data["gear"] else "AWAY" if owned else price(cost)
+                entries.append((title, note, GUIDE if owned else GOLD, "gear", key, key))
         else:
             for kind, item in ITEMS.items():
                 if item[6] == category:
                     have = data["stored"].get(kind, 0)
-                    entries.append((item[0], f"X{have}" if have else str(item[1]),
+                    entries.append((item[0], f"X{have}" if have else price(item[1]),
                                     GUIDE if have else GOLD, "item", kind, kind))
-            if category == "decor":
-                level = data["counter"]
-                full = level >= len(COUNTER)
-                entries.append(("COUNTER", "MAX" if full else str(COUNTER[level][1]),
-                                GUIDE if full else GOLD, "counter", None, None))
-                entries.append(("STAFF", "NPC" if data["staff"] == "npc" else "GUESTS",
-                                GUIDE, "staff", None, None))
-        for n, (title, note, color, name, arg, picture) in enumerate(entries):
-            y = 6 + n * 64
-            rect(s, 566, y, 70, 60, BTN, GUIDE if note == "IN USE" else WOOD_L)
-            if isinstance(picture, tuple):
+        pages = max(1, (len(entries) + 4) // 5)
+        self.page %= pages
+        for n, (title, note, color, name, arg, picture) in enumerate(entries[self.page * 5:][:5]):
+            y = 4 + n * 66
+            rect(s, 566, y, 70, 62, BTN, GUIDE if note in ("IN USE", "OUT") else WOOD_L)
+            if picture == "none":
+                center(s, 601, y + 14, "BARE", WOOD_L)
+            elif isinstance(picture, tuple):
                 rect(s, 583, y + 6, 36, 26, picture, INK)
             elif picture:
                 clip = s.get_clip()
-                s.set_clip((567, y + 1, 68, 36))
+                s.set_clip((567, y + 1, 68, 33))
                 (hd.icon if art.HD else art.icon)(s, picture, 601, y + 1)
                 s.set_clip(clip)
             elif name == "counter":
@@ -635,9 +854,77 @@ class ArrangeScreen(View):
                 face = pygame.Surface((24, 30), pygame.SRCALPHA)
                 art.barista(face, -227, -23)
                 s.blit(face, (589, y + 5))
-            center(s, 601, y + 38, title, CREAM)
-            center(s, 601, y + 49, note, color)
-            self.spot((566, y, 70, 60), name, arg)
+            center(s, 601, y + 36, title, CREAM)
+            center(s, 601, y + 50, note, color)
+            self.spot((566, y, 70, 62), name, arg)
+        if pages > 1:
+            self.button(566, 336, 70, f"MORE {self.page + 1}/{pages}", WOOD, "page", h=28)
+
+
+class CheatsScreen(View):
+    """Built in, and kept to this device: nothing here changes what anyone else gets."""
+    SWITCHES = (("free", "FREE MODE"), ("infinite", "INFINITE COINS"), ("sales", "10X SALES"),
+                ("turbo", "TURBO SERVICE"), ("bigheads", "BIG HEADS"), ("disco", "DISCO LIGHTS"))
+    ONCE = (("coins", "+1000 COINS"), ("unlock", "UNLOCK ALL LOOKS"), ("menu", "FULL MENU"),
+            ("stamps", "ALL STAMPS"), ("awards", "ALL AWARDS"), ("summon", "SUMMON VISITOR"))
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+
+    def act(self, name, arg=None):
+        app, cafe, data = self.app, self.app.cafe, self.app.cafe.data
+        if name == "back" or not app.cheats_allowed():
+            app.screen = self.back
+            return
+        if name == "switch":
+            data["cheats"][arg] = not data["cheats"].get(arg)
+        elif name == "coins":
+            data["coins"] = min(data["coins"] + 1000, 9999999)
+            app.say("+1000 COINS")
+        elif name == "unlock":
+            cafe.unlock_everything()
+            app.say("EVERY LOOK IS YOURS")
+        elif name == "menu":
+            data["pantry"], data["recipes"] = list(recipes.INGREDIENTS), list(recipes.NAMES)
+            app.say("THE WHOLE MENU")
+        elif name == "stamps":
+            data["stamps"] = [s[0] for s in recipes.STAMPS]
+            app.say("PASSPORT FULL")
+        elif name == "awards":
+            data["awards"] = list(awards.KEYS)
+            app.say("EVERY AWARD. NO SHAME.")
+        elif name == "summon":
+            app.say("SOMEONE IS AT THE GATE" if app.pretend_visitor() else "NOBODY LEFT TO SUMMON")
+        app.save()
+
+    def press(self, button):
+        if button == "b":
+            self.act("back")
+        else:
+            View.press(self, button)
+
+    def draw(self, s):
+        app, cafe = self.app, self.app.cafe
+        self.s = s
+        self.buttons = []
+        dim_behind(app, s)
+        rect(s, 100, 20, 440, 360, CREAM, INK)
+        text(s, 116, 34, "CHEATS", WOOD)
+        rect(s, 116, 54, 408, 2, GOLD)
+        center(s, 320, 62, "FOR PEOPLE WHO DON'T CARE ABOUT", ROSE)
+        center(s, 320, 76, "GAMING ETHICALLY.", ROSE)
+        for n, (key, label) in enumerate(self.SWITCHES):
+            y = 100 + n * 34
+            on = cafe.cheat(key)
+            text(s, 116, y + 8, label)
+            self.button(264, y, 46, "ON" if on else "OFF", TEAL if on else BTN, "switch", key, h=26)
+        for n, (name, label) in enumerate(self.ONCE):
+            self.button(340, 100 + n * 34, 184, label, WOOD, name, h=26)
+        center(s, 320, 308, "UNLOCKS STAY, EVEN IF YOU STOP CHEATING.", WOOD)
+        coins(app, s, 116, 340)
+        self.button(442, 336, 82, "DONE", TEAL, "back")
+        self.outline(WHITE)
 
 
 class CardScreen(View):
@@ -681,6 +968,9 @@ class CardScreen(View):
             self.over, self.focus = None, 0
         elif name == "close":
             app.screen = self.back
+        elif name == "visit":
+            if app.visible(g) and state.unpack(g.get("cafe")):
+                app.screen = VisitScreen(app, g, self)
         elif name == "reveal":
             if not app.me.rule("blurred") and not self.waiting():
                 g["revealed"] = not g["revealed"]
@@ -794,10 +1084,13 @@ class CardScreen(View):
         if len(app.guests.at_gate() if at_gate else app.everyone()) > 1:
             self.button(188, 300, 60, "PREV", WOOD, "turn", -1)
             self.button(392, 300, 60, "NEXT", WOOD, "turn", 1)
+        theirs = visible and not waiting and not self.over and state.unpack(g.get("cafe"))
+        hiring = app.cafe.data["staff"] == "guests" and visible and not at_gate
         if at_gate and not waiting:
             self.button(260, 300, 120, "WELCOME IN", GOLD, "welcome", ink=INK)
-        elif app.cafe.data["staff"] == "guests" and visible and not at_gate:
-            self.button(270, 300, 100, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
+        elif hiring:
+            left, wide = (254, 68) if theirs else (270, 100)
+            self.button(left, 300, wide, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
         if waiting:
             self.button(186, 340, 84, "OK IT", GOLD, "approve", ink=INK)
         elif not locked:
@@ -806,6 +1099,11 @@ class CardScreen(View):
         self.button(370, 340, 84, "LATER" if at_gate else "CLOSE", WOOD, "close")
         if visible and has_games and not waiting:
             self.button(362, 128, 92, "BLOCK GAME", ROSE, "games", h=18)
+        if theirs:      # never from a blurred stranger, and at the gate only once they are in
+            if hiring:          # share the middle of the row
+                self.button(328, 300, 58, "CAFE", TEAL, "visit")
+            elif not at_gate:
+                self.button(258, 300, 124, "THEIR CAFE", TEAL, "visit")
         if self.fresh:
             self.fresh = False
             for n, (_, name, _) in enumerate(self.buttons):
@@ -1202,6 +1500,32 @@ class PluginsScreen(View):
         self.button(440, 344, 84, "CLOSE", WOOD, "close")
 
 
+class VisitScreen(View):
+    """A look round the cafe on someone's card: their furniture and colours."""
+
+    def __init__(self, app, guest, back):
+        super().__init__()
+        self.app, self.guest, self.back = app, guest, back
+
+    def act(self, name, arg=None):
+        self.app.screen = self.back
+
+    def press(self, button):
+        if button in ("a", "b", "x", "start"):
+            self.act("back")
+
+    def draw(self, s):
+        app = self.app
+        self.s, self.buttons = s, []
+        draw_room(app, s, show=(state.unpack(self.guest.get("cafe")), self.guest))
+        name = "A VISITOR" if app.me.rule("hide_names") else shown(self.guest["name"], 16)
+        label = f"{name}'S CAFE"
+        rect(s, 320 - art.width(label) // 2 - 8, 4, art.width(label) + 16, 20, INK, GOLD)
+        center(s, 320, 9, label, GOLD)
+        self.button(278, 370, 84, "BACK", WOOD, "back")
+        self.outline()
+
+
 class LayoutScreen(View):
     def __init__(self, app, back):
         super().__init__()
@@ -1211,6 +1535,13 @@ class LayoutScreen(View):
         cafe = self.app.cafe
         if name == "close":
             self.app.screen = self.back
+            self.app.publish()
+            return
+        if name == "share":
+            d = self.app.me.data
+            d["share_cafe"] = not d["share_cafe"]
+            self.app.me.save()
+            self.app.publish()
             return
         if name == "keep":
             cafe.save_layout(arg)
@@ -1229,8 +1560,8 @@ class LayoutScreen(View):
     def draw(self, s):
         self.back.draw(s)
         self.s, self.buttons = s, []
-        rect(s, 150, 80, 340, 230, CREAM, INK)
-        pygame.draw.rect(s, GOLD, (153, 83, 334, 224), 1)
+        rect(s, 150, 80, 340, 280, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (153, 83, 334, 274), 1)
         text(s, 170, 96, "SAVED LAYOUTS")
         for n in range(SLOTS):
             y = 122 + n * 42
@@ -1240,5 +1571,11 @@ class LayoutScreen(View):
             self.button(290, y, 84, "SAVE", TEAL, "keep", n, h=28)
             if layout is not None:
                 self.button(386, y, 84, "LOAD", WOOD, "load", n, h=28)
-        self.button(278, 266, 84, "CLOSE", ROSE, "close")
+        d = self.app.me.data
+        if d["role"] != "child" and not d["child"]:
+            on = d["share_cafe"]
+            self.button(170, 252, 300, "CAFE ON MY CARD: " + ("YES" if on else "NO"),
+                        TEAL if on else BTN, "share", h=26)
+            center(s, 320, 286, "FURNITURE AND COLOURS. NO NAMES.", WOOD)
+        self.button(278, 314, 84, "CLOSE", ROSE, "close")
         self.outline()

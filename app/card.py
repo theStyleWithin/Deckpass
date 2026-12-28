@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 import looks
+import state
 from hardware import DEVICES, OS_MAX
 from recipes import INGREDIENTS
 
@@ -68,7 +69,7 @@ def jpeg_size(data):
     return None
 
 
-def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring="", look=None):
+def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring="", look=None, cafe=None):
     if len(picture) > MAX_PICTURE:
         picture = b""
     body = {"v": VERSION, "key": public_bytes(key).hex(), "name": clean(name, NAME_MAX),
@@ -79,6 +80,11 @@ def build(key, name, status, picture, last="", favorites=(), most=(), device="",
     if looks.clean(look):
         body["look"] = looks.clean(look)
     data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+    if state.unpack(cafe):             # only if there is room: the rest of the card matters more
+        body["cafe"] = cafe
+        longer = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+        if len(longer) + 64 <= MAX_CARD:
+            data = longer
     signed = key.sign(data) + data
     if len(signed) > MAX_CARD:
         raise ValueError("card too large")
@@ -110,4 +116,5 @@ def parse(signed):
             "device": body.get("device") if body.get("device") in DEVICES else "",
             "os": clean(body.get("os"), OS_MAX),
             "look": looks.clean(body.get("look")),
+            "cafe": body.get("cafe") if state.unpack(body.get("cafe")) else None,
             "bring": body.get("bring") if body.get("bring") in INGREDIENTS else ""}

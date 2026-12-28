@@ -18,6 +18,7 @@ from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
+import state
 import family
 import games
 import hardware
@@ -144,8 +145,16 @@ class Helper:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
         shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
+        cafe = None
+        if d["share_cafe"] and d["role"] != "child" and not d["child"]:
+            saved = read_json(self.folder / "cafe.json", {})
+            if isinstance(saved, dict) and isinstance(saved.get("pieces"), list):
+                try:
+                    cafe = state.pack(state.cleaned(saved))
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    pass
         self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id),
-                               look=d.get("avatar"))
+                               look=d.get("avatar"), cafe=cafe)
         self.built = time.monotonic()
 
     def header(self):
@@ -367,12 +376,12 @@ class Helper:
         write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
 
     async def step(self):
-        if self.family:             # whoever opened the game last
-            folder = family.active_folder(self.root)
-            if folder != self.folder:
-                await self.stop()
-                self.adopt(folder)
-                self.tried.clear()      # a new card: meet people nearby again
+        # whoever opened the game last; or the same place with a new key, after an import
+        folder = family.active_folder(self.root) if self.family else self.folder
+        if folder != self.folder or card.public_bytes(card.load_key(folder / "key")) != card.public_bytes(self.key):
+            await self.stop()
+            self.adopt(folder)
+            self.tried.clear()          # a new card: meet people nearby again
         self.reload()
         if not self.wanted():
             await self.stop()

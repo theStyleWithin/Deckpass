@@ -157,12 +157,38 @@ def soften(image, side):
     return pygame.transform.smoothscale(tiny, (side, side))
 
 
-WALLS = {"brick": (WALL, WALL_D), "navy": ((58, 64, 100), (46, 52, 84)), "sage": ((98, 116, 92), (82, 100, 78))}
+WALLS = {"brick": (WALL, WALL_D), "navy": ((58, 64, 100), (46, 52, 84)), "sage": ((98, 116, 92), (82, 100, 78)),
+         "plum": ((100, 66, 120), (84, 54, 102)), "teal": ((62, 108, 118), (50, 92, 102)),
+         "blush": ((190, 134, 142), (170, 116, 126)), "cream": ((204, 184, 148), (186, 166, 130)),
+         "clay": ((166, 94, 68), (146, 80, 58)), "forest": ((60, 94, 70), (48, 80, 58)), "coal": ((72, 68, 84), (58, 54, 70))}
 FLOORS = {"oak": ((138, 88, 58), (128, 80, 53)), "walnut": ((100, 66, 50), (90, 58, 45)),
-          "checker": ((196, 172, 140), (94, 74, 72))}
-CHAIRS = {"rose": ROSE, "teal": TEAL, "gold": GOLD}
-LIGHTS = {"amber": GOLD, "blue": (130, 180, 236), "pink": (240, 150, 180)}
-PAINT = [None, (86, 120, 150), (110, 140, 96), (168, 92, 100)]   # table tints
+          "checker": ((196, 172, 140), (94, 74, 72)), "cherry": ((136, 62, 50), (124, 54, 44)),
+          "ebony": ((66, 50, 48), (56, 42, 40)), "pale": ((188, 152, 110), (176, 140, 100)),
+          "bluetile": ((158, 184, 204), (80, 108, 146)), "mono": ((206, 202, 198), (58, 54, 62)),
+          "pinktile": ((216, 172, 176), (146, 90, 110)), "mint": ((162, 192, 168), (84, 124, 108))}
+CHAIRS = {"rose": ROSE, "teal": TEAL, "gold": GOLD, "plum": (136, 84, 156), "navy": (72, 92, 164),
+          "sage": (122, 162, 112), "cream": (226, 212, 180), "coral": (240, 122, 102), "coal": (84, 78, 96),
+          "sky": (116, 180, 230)}
+CURTAINS = {"red": (150, 40, 60), "none": None, "navy": (52, 62, 134), "emerald": (36, 112, 82),
+            "plum": (104, 52, 128), "gold": (188, 138, 54), "cream": (208, 192, 160), "pink": (202, 100, 142)}
+LIGHTS = {"amber": GOLD, "blue": (130, 180, 236), "pink": (240, 150, 180), "green": (140, 220, 140),
+          "violet": (184, 140, 240), "white": (240, 240, 250), "red": (240, 110, 100), "aqua": (120, 224, 220)}
+PAINT = [None, (86, 120, 150), (110, 140, 96), (168, 92, 100), (130, 88, 158), (214, 164, 72), (64, 60, 74),
+         (232, 224, 208), (60, 146, 142), (222, 132, 160)]   # table and furniture tints
+
+
+GEAR_SPOTS = {"vase": (210, 52), "register": (232, 52), "tipjar": (252, 52), "teapot": (270, 37),
+              "luckycat": (296, 39), "cakestand": (334, 39), "blender": (370, 37), "bell": (390, 52),
+              "cookies": (410, 52), "candles": (430, 52)}
+
+
+def counter_gear(s, things):
+    """What the owner has put out on the counter (classic look)."""
+    if things:
+        import furniture
+        for key in things:
+            x, foot = GEAR_SPOTS[key]
+            sprite(s, furniture.gear(key), x, foot + 2)
 
 
 def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
@@ -185,6 +211,13 @@ def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
             b = 12 + (rng.randint(0, 36) + tick // 2) % 36
             pygame.draw.line(s, (130, 160, 205), (a, b), (a - 1, b + 4))
         rect(s, x + 40, 12, 2, 42, INK); rect(s, x - 2, 56, 86, 3, WOOD_L)
+        cloth = CURTAINS.get(styles.get("curtains", "red"))
+        if cloth:
+            for edge, lean in ((x - 4, 1), (x + 86, -1)):
+                pygame.draw.polygon(s, cloth, [(edge, 8), (edge + 16 * lean, 8), (edge + 5 * lean, 40),
+                                               (edge + 10 * lean, 56), (edge, 56)])
+                s.fill(GOLD, (edge + (0 if lean > 0 else -7), 39, 7, 2))
+            rect(s, x - 6, 6, 94, 3, GOLD, INK)
     # the sign shows capitals and grows for a longer name
     name = "".join(c if c in FONT else "?" for c in name.upper())
     sign = max(160, width(name) + 16)
@@ -220,6 +253,10 @@ def chair(s, x, y, color=ROSE):
 def table(s, kind, cx, y, chairs="rose", paint=0):
     for side in (-1, 1):
         chair(s, cx + side * 38 - 8, y + 6, CHAIRS[chairs])
+    if kind not in ("oak", "square", "bench", "marble"):
+        import furniture
+        sprite(s, furniture.table(kind, paint), cx, y + 42)
+        return rect(s, cx - 3, y + 8, 6, 6, WHITE, INK)
     tint = PAINT[paint]
     if kind == "square":
         rect(s, cx - 25, y + 13, 50, 14, tint or WOOD_L, INK)
@@ -234,8 +271,18 @@ def table(s, kind, cx, y, chairs="rose", paint=0):
     rect(s, cx - 3, y + 8, 6, 6, WHITE, INK)
 
 
+def sprite(s, image, x, foot):
+    s.blit(image, (x - image.get_width() // 2, foot - image.get_height()))
+
+
 def decor(s, kind, x, y, paint=0, light="amber"):
     """Everything that is not a table. (x, y) is the middle of its top edge."""
+    if kind not in ("plant", "flowers", "palm", "jukebox", "shelf", "lamp", "rug"):
+        import furniture
+        image = furniture.decor(kind, paint, LIGHTS[light])
+        deep = 48 if kind in ("roundrug", "heartrug") else {"succulent": 24, "catbed": 24, "blossom": 46, "clock": 46,
+                                                             "arcade": 44, "bamboo": 44, "sunflower": 44}.get(kind, 34)
+        return sprite(s, image, x, y + deep)
     tint = PAINT[paint]
     if kind in ("plant", "flowers"):
         rect(s, x - 6, y + 18, 14, 12, tint or ROSE, INK)
@@ -339,6 +386,19 @@ def handheld(s, x, y, glow=TEAL):
 
 def icon(s, kind, cx, y):
     """A small catalogue picture of an item."""
+    if kind not in ("plant", "flowers", "palm", "jukebox", "lamp", "shelf", "rug", "oak", "square", "bench", "marble"):
+        import furniture
+        from state import ITEMS
+        if kind not in ITEMS:
+            image = furniture.gear(kind)
+        elif ITEMS[kind][6] == "tables":
+            image = furniture.table(kind, 0)
+        else:
+            image = furniture.decor(kind, 0, LIGHTS["amber"])
+        k = min(1, 62 / image.get_width(), 34 / image.get_height())
+        if k < 1:
+            image = pygame.transform.scale(image, (int(image.get_width() * k), int(image.get_height() * k)))
+        return sprite(s, image, cx, y + 35)
     if kind in ("plant", "flowers"):
         decor(s, kind, cx, y)
     elif kind in ("palm", "jukebox", "lamp", "shelf", "rug"):

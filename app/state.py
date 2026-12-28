@@ -12,33 +12,114 @@ ITEMS = {
     "bench": ("BENCH", 90, 46, 42, 80, 314, "tables"), "marble": ("MARBLE", 120, 46, 42, 80, 314, "tables"),
     "plant": ("BUSH", 15, 9, 30, 72, 326, "plants"), "palm": ("PALM", 35, 12, 40, 62, 316, "plants"),
     "flowers": ("FLOWERS", 25, 9, 30, 72, 326, "plants"),
+    "cherry": ("CHERRY", 70, 46, 42, 80, 314, "tables"), "glass": ("GLASS", 140, 46, 42, 80, 314, "tables"),
+    "cloth": ("LINEN", 90, 46, 42, 80, 314, "tables"), "picnic": ("PICNIC", 80, 46, 42, 80, 314, "tables"),
+    "mushroom": ("SHROOM", 160, 46, 42, 80, 314, "tables"), "barrel": ("BARREL", 110, 46, 42, 80, 314, "tables"),
+    "sakura": ("SAKURA", 180, 46, 42, 80, 314, "tables"), "gold": ("GOLDEN", 300, 46, 42, 80, 314, "tables"),
+    "night": ("NEON", 220, 46, 42, 80, 314, "tables"),
+    "cactus": ("CACTUS", 30, 9, 30, 72, 326, "plants"), "bonsai": ("BONSAI", 60, 10, 30, 72, 326, "plants"),
+    "fern": ("FERN", 30, 10, 30, 72, 326, "plants"), "sunflower": ("SUNNY", 35, 9, 40, 62, 316, "plants"),
+    "tulips": ("TULIPS", 30, 9, 30, 72, 326, "plants"), "bamboo": ("BAMBOO", 45, 9, 40, 62, 316, "plants"),
+    "succulent": ("SUCCU.", 20, 9, 24, 78, 332, "plants"), "blossom": ("BLOOM", 120, 14, 42, 60, 314, "plants"),
+    "roundrug": ("ROUND", 70, 40, 48, 76, 308, "decor"), "heartrug": ("HEART", 90, 40, 48, 76, 308, "decor"),
+    "arcade": ("ARCADE", 200, 13, 40, 62, 316, "decor"), "aquarium": ("FISH", 180, 20, 34, 66, 322, "decor"),
+    "fireplace": ("HEARTH", 240, 24, 36, 62, 320, "decor"), "clock": ("CLOCK", 130, 9, 42, 60, 314, "decor"),
+    "catbed": ("KITTY", 100, 14, 24, 78, 332, "decor"), "globe": ("GLOBE", 90, 10, 32, 70, 324, "decor"),
+    "records": ("VINYL", 120, 15, 30, 72, 326, "decor"), "easel": ("EASEL", 70, 12, 40, 62, 316, "decor"),
+    "bear": ("PLUSH", 80, 11, 30, 72, 326, "decor"), "telescope": ("SCOPE", 150, 13, 36, 66, 320, "decor"),
     "jukebox": ("JUKEBOX", 150, 13, 40, 62, 316, "decor"), "shelf": ("BOOKS", 80, 24, 36, 62, 320, "decor"),
     "lamp": ("LAMP", 45, 8, 40, 62, 316, "decor"), "rug": ("RUG", 60, 40, 48, 76, 308, "decor"),
 }
 # looks bought once: {group: [(key, title, price)]}; the first is free
 STYLES = {
-    "chairs": [("rose", "ROSE", 0), ("teal", "TEAL", 60), ("gold", "GOLD", 90)],
-    "floors": [("oak", "OAK", 0), ("walnut", "WALNUT", 150), ("checker", "CHECKER", 200)],
-    "walls": [("brick", "COCOA", 0), ("navy", "NIGHT", 150), ("sage", "SAGE", 150)],
-    "lights": [("amber", "AMBER", 0), ("blue", "BLUE", 80), ("pink", "PINK", 80)],
+    "chairs": [("rose", "ROSE", 0), ("teal", "TEAL", 60), ("gold", "GOLD", 90), ("plum", "PLUM", 60),
+               ("navy", "NAVY", 60), ("sage", "SAGE", 60), ("cream", "CREAM", 80), ("coral", "CORAL", 80),
+               ("coal", "COAL", 80), ("sky", "SKY", 80)],
+    "floors": [("oak", "OAK", 0), ("walnut", "WALNUT", 150), ("checker", "CHECKER", 200), ("cherry", "CHERRY", 150),
+               ("ebony", "EBONY", 180), ("pale", "BIRCH", 150), ("bluetile", "BLUE", 220), ("mono", "MONO", 220),
+               ("pinktile", "PINK", 220), ("mint", "MINT", 220)],
+    "walls": [("brick", "COCOA", 0), ("navy", "NIGHT", 150), ("sage", "SAGE", 150), ("plum", "PLUM", 150),
+              ("teal", "TEAL", 150), ("blush", "BLUSH", 180), ("cream", "CREAM", 180), ("clay", "CLAY", 150),
+              ("forest", "FOREST", 180), ("coal", "COAL", 200)],
+    "curtains": [("red", "RED", 0), ("none", "NONE", 0), ("navy", "NAVY", 80), ("emerald", "EMERALD", 80),
+                 ("plum", "PLUM", 80), ("gold", "GOLD", 120), ("cream", "CREAM", 80), ("pink", "PINK", 80)],
+    "lights": [("amber", "AMBER", 0), ("blue", "BLUE", 80), ("pink", "PINK", 80), ("green", "GREEN", 80),
+               ("violet", "VIOLET", 80), ("white", "WHITE", 80), ("red", "RED", 80), ("aqua", "AQUA", 80)],
 }
-CATEGORIES = ["tables", "chairs", "floors", "walls", "lights", "plants", "decor", "music"]
+# things for the counter: bought once, then put out or away
+GEAR = [("register", "TILL", 80), ("tipjar", "TIPS", 30), ("cakestand", "CAKES", 90), ("vase", "VASE", 40),
+        ("bell", "BELL", 25), ("luckycat", "KITTY", 150), ("teapot", "TEAPOT", 60), ("cookies", "COOKIES", 50),
+        ("candles", "CANDLES", 45), ("blender", "BLENDER", 110)]
+RUGS = ("rug", "roundrug", "heartrug")
+CHEATS = ("free", "infinite", "sales", "turbo", "bigheads", "disco")     # the switches
+CATEGORIES = ["tables", "chairs", "floors", "walls", "curtains", "lights", "plants", "decor", "counter", "music"]
 COUNTER = [("COUNTER", 200), ("COUNTER", 500)]   # the two upgrades
-PAINTS = 4
+PAINTS = 10
 GRID = 16
 X_EDGE = 82, 558
 UNDO_LIMIT = 50
 SLOTS = 3
 
 
+SHARED_PIECES = 60
+
+
+def pack(data):
+    """A layout as a few small numbers, for your card."""
+    kinds = list(ITEMS)
+    return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in data["pieces"][:SHARED_PIECES]],
+            "s": [[o[0] for o in options].index(data["styles"][group]) for group, options in STYLES.items()],
+            "c": data["counter"], "g": [n for n, g in enumerate(GEAR) if g[0] in data["gear"]]}
+
+
+def unpack(value):
+    """{"pieces", "styles", "counter"} from a packed layout, or None. Only known things get through."""
+    kinds = list(ITEMS)
+    try:
+        gear = value.get("g", []) if isinstance(value, dict) else []
+        if not isinstance(value, dict) or len(value["p"]) > SHARED_PIECES or len(value["s"]) != len(STYLES) \
+                or len(gear) > len(GEAR):
+            return None
+        numbers = [n for row in value["p"] for n in row] + list(value["s"]) + [value["c"]] + list(gear)
+        if any(type(n) is not int or not 0 <= n <= 1000 for n in numbers):
+            return None
+        pieces = [clamp_piece({"kind": kinds[k], "x": x, "y": y, "paint": paint}) for k, x, y, paint in value["p"]]
+        styles = {group: options[n][0] for (group, options), n in zip(STYLES.items(), value["s"])}
+        return {"pieces": pieces, "styles": styles, "counter": min(len(COUNTER), value["c"]),
+                "gear": [GEAR[n][0] for n in sorted(set(gear))]}
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        return None
+
+
+def made_up(rng):
+    """A layout for a pretend visitor's cafe."""
+    state = default_state()
+    tables = rng.choice(["oak", "square", "bench", "marble"])
+    state["pieces"] = [{"kind": tables, "x": x, "y": y, "paint": rng.randrange(PAINTS)}
+                       for x, y in rng.sample(TABLE_SPOTS, rng.randint(5, 8))]
+    green = rng.choice(["plant", "palm", "flowers", "lamp"])
+    state["pieces"] += [{"kind": green, "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
+    state["styles"] = {group: rng.choice(options)[0] for group, options in STYLES.items()}
+    state["counter"] = rng.randrange(len(COUNTER) + 1)
+    state["gear"] = [g[0] for g in GEAR if rng.random() < .3]
+    return pack(state)
+
+
+# four tables each side of the aisle
+TABLE_SPOTS = [(x, y) for y in (146, 284) for x in (136, 230, 410, 504)]
+PLANTS = [{"kind": "plant", "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
+# the start before version 3: six a side
+OLD_START = [{"kind": "oak", "x": x, "y": y, "paint": 0}
+             for y in (128, 218, 308) for x in (142, 240, 400, 498)] + PLANTS
+
+
 def default_state():
-    pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0}
-              for y in (128, 218, 308) for x in (142, 240, 400, 498)]
-    pieces += [{"kind": "plant", "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
-    return {"version": 2, "coins": 200, "pieces": pieces, "stored": {},
+    pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in TABLE_SPOTS]
+    pieces += [dict(p) for p in PLANTS]
+    return {"version": 3, "coins": 200, "pieces": pieces, "stored": {},
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
-            "owned": [], "counter": 0, "staff": "npc", "layouts": [None] * SLOTS,
+            "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False}
 
 
@@ -76,10 +157,17 @@ def cleaned(saved):
         for n, layout in enumerate(saved["layouts"][:SLOTS]):
             if isinstance(layout, list):
                 data["layouts"][n] = [clamp_piece(p) for p in layout[:200] if valid_piece(p)]
+    old = saved.get("version")
+    if (type(old) is not int or old < 3) and data["pieces"] == OLD_START:
+        # never rearranged: take the roomier start, and keep the other four tables in storage
+        data["pieces"] = default_state()["pieces"]
+        data["stored"]["oak"] = data["stored"].get("oak", 0) + 4 if type(data["stored"].get("oak", 0)) is int else 4
     data["coins"] = max(0, data["coins"])
     if data["pad"] not in ("auto", "deck", "xbox", "playstation", "nintendo", "keyboard"):
         data["pad"] = "auto"
     data["counter"] = max(0, min(len(COUNTER), data["counter"]))
+    data["gear"] = [g[0] for g in GEAR if g[0] in data["gear"]]
+    data["cheats"] = {c: True for c in CHEATS if data["cheats"].get(c) is True}
     data["music"], data["rain"] = max(0, min(8, data["music"])), max(0, min(8, data["rain"]))
     data["stored"] = {k: v for k, v in data["stored"].items() if k in ITEMS and isinstance(v, int) and v > 0}
     data["owned"] = [o for o in data["owned"] if isinstance(o, str)]
@@ -184,12 +272,11 @@ class Cafe:
         need = 2 if self.data["mirror"] else 1
         have = self.data["stored"].get(kind, 0)
         cost = max(0, need - have) * ITEMS[kind][1]
-        if cost > self.data["coins"] or len(self.pieces) + need > 200:
+        if not self.affords(cost) or len(self.pieces) + need > 200:
             return None
         x, y = self.free_spot(kind)
         self.remember()
-        self.history[-1]["spent"] = cost
-        self.data["coins"] -= cost
+        self.history[-1]["spent"] = self.pay(cost)
         if have > need:
             self.data["stored"][kind] = have - need
         else:
@@ -222,9 +309,9 @@ class Cafe:
         price = next(p for k, _, p in STYLES[group] if k == key)
         tag = f"{group}:{key}"
         if price and tag not in self.data["owned"]:
-            if price > self.data["coins"]:
+            if not self.affords(price):
                 return False
-            self.data["coins"] -= price
+            self.pay(price)
             self.data["owned"].append(tag)
             self.history.clear()        # undo must not hand the money back twice
         self.data["styles"][group] = key
@@ -232,15 +319,55 @@ class Cafe:
 
     def upgrade(self):
         level = self.data["counter"]
-        if level >= len(COUNTER) or COUNTER[level][1] > self.data["coins"]:
+        if level >= len(COUNTER) or not self.affords(COUNTER[level][1]):
             return False
-        self.data["coins"] -= COUNTER[level][1]
+        self.pay(COUNTER[level][1])
         self.data["counter"] = level + 1
         self.history.clear()
         return True
 
     def sale_value(self):
-        return 3 + self.data["counter"] + len(self.data["recipes"])     # each new dish adds a coin
+        worth = 3 + self.data["counter"] + len(self.data["recipes"])     # each new dish adds a coin
+        return worth * 10 if self.cheat("sales") else worth
+
+    def gear(self, key):
+        """Buy a thing for the counter the first time, then put it out or away."""
+        price = next(p for k, _, p in GEAR if k == key)
+        tag = f"gear:{key}"
+        if tag not in self.data["owned"]:
+            if not self.affords(price):
+                return False
+            self.pay(price)
+            self.data["owned"].append(tag)
+            self.history.clear()
+            if key not in self.data["gear"]:
+                self.data["gear"].append(key)
+        elif key in self.data["gear"]:
+            self.data["gear"].remove(key)
+        else:
+            self.data["gear"].append(key)
+        return True
+
+    # ---- money, and cheating with it ----------------------------------------
+    def cheat(self, name):
+        return bool(self.data["cheats"].get(name))
+
+    def affords(self, cost):
+        return self.cheat("free") or self.cheat("infinite") or cost <= self.data["coins"]
+
+    def pay(self, cost):
+        """Take the money, unless a cheat says otherwise. Returns what was really taken."""
+        if self.cheat("free") or self.cheat("infinite"):
+            return 0
+        self.data["coins"] -= cost
+        return cost
+
+    def unlock_everything(self):
+        tags = [f"{g}:{o[0]}" for g, options in STYLES.items() for o in options if o[2]]
+        tags += [f"gear:{g[0]}" for g in GEAR]
+        self.data["owned"] += [t for t in tags if t not in self.data["owned"]]
+        self.data["counter"] = len(COUNTER)
+        self.history.clear()
 
     def save_layout(self, slot):
         self.data["layouts"][slot] = copy.deepcopy(self.pieces)

@@ -46,7 +46,7 @@ def mul(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c[:3])
 
 
-def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False):
+def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False, mood="", step=0, cat=None, crossed=False, nod=0):
     """A 34x50 sprite. cap: the doorman's peaked cap. arm: 1 raises one hand."""
     s = pygame.Surface((32, 48), pygame.SRCALPHA)
     E, P, G = pygame.draw.ellipse, pygame.draw.polygon, pygame.draw.rect
@@ -61,6 +61,10 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     extra = None if cap else HATS[look["hat"]]
     dark, lite = mul(hair, .66), mul(hair, 1.32) if max(hair) < 190 else (255, 244, 214)
 
+    if cat:             # a tail, curling out behind
+        for x, y in ((24, 36), (26, 34), (27, 31), (27, 28), (26, 26)):
+            E(s, cat, (x, y, 5, 5))
+        E(s, (250, 240, 230), (26, 24, 4, 4))
     # hair behind the head
     if style == "LONG":
         G(s, hair, (4, 8, 24, 20), border_radius=7); G(s, dark, (4, 23, 24, 5), border_radius=3)
@@ -85,11 +89,27 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     for x in (11, 19):
         if sad:
             R(INK, x, 15, 3, 2)
+        elif mood == "closed":
+            R(INK, x, 15, 3, 1)
+        elif mood == "happy":
+            R(INK, x + 1, 13, 1, 1); R(INK, x, 14, 1, 2); R(INK, x + 2, 14, 1, 2)
+        elif mood == "fierce":          # narrowed, under brows that slant in
+            R(INK, x, 14, 3, 2); R((255, 255, 255), x if x > 15 else x + 2, 14, 1, 1)
+            inner, outer = (x, x + 2) if x > 15 else (x + 2, x)
+            R(INK, outer, 10, 1, 2); R(INK, x + 1, 11, 1, 2); R(INK, inner, 12, 1, 2)
         else:
             R(INK, x, 13, 3, 4); R(EYES[look["eyes"]], x, 15, 3, 2); R((255, 255, 255), x, 13, 1, 2)
-        R(dark, x - 1, 12, 4, 1)
+        if mood != "fierce":
+            R(dark, x - 1, 12, 4, 1)
     R((236, 134, 118), 9, 17, 3, 2); R((236, 134, 118), 21, 17, 3, 2)
-    R((150, 70, 70), 15, 19, 3, 1)
+    if mood in ("talk", "wow"):
+        R((110, 40, 46), 15, 18, 3, 3)
+    elif mood == "happy":
+        R((150, 70, 70), 13, 18, 1, 1); R((150, 70, 70), 14, 19, 5, 2); R((150, 70, 70), 19, 18, 1, 1)
+    elif mood == "fierce":          # a smirk, up on one side
+        R((110, 40, 46), 13, 19, 5, 1); R((110, 40, 46), 18, 18, 2, 1)
+    else:
+        R((150, 70, 70), 15, 19, 3, 1)
     # body
     G(s, top, (8, 23, 16, 14), border_radius=4)
     R(mul(top, .7), 19, 25, 5, 12); R(mul(top, 1.25), 9, 25, 3, 9)
@@ -98,14 +118,22 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     G(s, mul(top, 1.1), (4, 24, 5, 11), border_radius=2)
     G(s, mul(top, .74), (23, 24 - arm * 6, 5, 11), border_radius=2)
     R(skin, 4, 34, 4, 3); R(skin, 24, 34 - arm * 14, 4, 4 + arm * 2)
+    if nod:             # the head, hat and all, dips toward the chest
+        head = s.subsurface((0, 0, s.get_width(), 23)).copy()
+        s.fill((0, 0, 0, 0), (0, 0, s.get_width(), 23))
+        s.blit(head, (0, nod))
+    if crossed:         # arms folded across the chest
+        G(s, mul(top, .6), (7, 27, 18, 6), border_radius=2); R(mul(top, 1.15), 8, 28, 16, 2)
+        R(skin, 6, 28, 3, 4); R(skin, 23, 30, 3, 3)
     if apron:
         P(s, apron, [(10, 27), (22, 27), (24, 41), (8, 41)])
         R(mul(apron, .72), 9, 33, 14, 2); R(apron, 11, 23, 2, 5); R(apron, 19, 23, 2, 5)
     if sit:
         G(s, legs, (7, 36, 18, 6), border_radius=2)
     else:
-        R(legs, 9, 36, 14, 3); R(legs, 9, 38, 6, 7); R(mul(legs, .72), 17, 38, 6, 7)
-        G(s, (62, 36, 32), (7, 44, 9, 4), border_radius=2); G(s, (62, 36, 32), (17, 44, 9, 4), border_radius=2)
+        left, right = 2 if step == 1 else 0, 2 if step == 2 else 0         # walking: one foot lifts
+        R(legs, 9, 36, 14, 3); R(legs, 9, 38, 6, 7 - left); R(mul(legs, .72), 17, 38, 6, 7 - right)
+        G(s, (62, 36, 32), (7, 44 - left, 9, 4), border_radius=2); G(s, (62, 36, 32), (17, 44 - right, 9, 4), border_radius=2)
     if device:          # their handheld, screen lit
         G(s, (40, 36, 52), (7, 31, 18, 9), border_radius=3)
         R((150, 235, 255), 11, 32, 10, 6); R((255, 255, 255), 12, 33, 3, 1)
@@ -126,6 +154,11 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
             G(s, (60, 56, 76), (x, 10, 5, 9), border_radius=2); R(accent, x + 1, 12, 3, 5)
     elif extra == "BOW":
         P(s, accent, [(20, 1), (25, 4), (20, 8)]); P(s, accent, [(30, 1), (25, 4), (30, 8)]); R(mul(accent, .7), 24, 3, 3, 3)
+    if cat:             # ears
+        for left in (7, 18):
+            P(s, cat, [(left - 1, 8), (left + 3, -1), (left + 8, 6)])
+            pygame.draw.lines(s, INK, False, [(left - 1, 8), (left + 3, -1), (left + 8, 6)])
+            P(s, (255, 196, 206), [(left + 1, 6), (left + 3, 2), (left + 5, 5)])
     out = outlined(s)
     # a warm rim where the lamplight catches the upper left edge
     w, h = out.get_size()

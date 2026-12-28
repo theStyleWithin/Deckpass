@@ -19,6 +19,7 @@ from pygame._sdl2 import controller  # noqa: E402
 import art  # noqa: E402
 import awards  # noqa: E402
 import backup  # noqa: E402
+import floor  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
 import plugins  # noqa: E402
@@ -37,6 +38,7 @@ from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
+import state  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance, write_json  # noqa: E402
 
@@ -62,7 +64,7 @@ def demo_visitor(n):
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
             "most": games if sharing else [],
             "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"]),
-            "bring": rng.choice(recipes.INGREDIENTS)}
+            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng)}
 
 
 def rain_sound():
@@ -108,6 +110,7 @@ class App:
         pygame.display.set_caption("Deckpass")
         self.canvas = pygame.Surface((W, H), pygame.SRCALPHA)
         self.scene_art = self.frame = None          # the HD room, and the room with the menus on it
+        self.large, self.hidden = None, False       # the menus at HD size; nobody can see the window
         self.is_deck = pads.on_steam_deck()
         self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
@@ -229,6 +232,7 @@ class App:
             self.card_id = ""
         self.pictures = {}          # decoded guest pictures
         self.sales = 0.0
+        self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
         self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
         self.demo_next = len(self.guests.all)
         self.simulate_in = simulate.FIRST_AFTER
@@ -501,6 +505,7 @@ class App:
             return False
         g["waiting"] = False
         self.save_guests()
+        self.come_in(g)
         self.settle([g])
         return True
 
@@ -513,9 +518,31 @@ class App:
                 g["waiting"] = False
                 came.append(g)
         self.save_guests()
+        for g in came:
+            self.come_in(g)
         self.settle(came)
         if held:
             self.say(f"{held} WAITING FOR A PARENT")
+
+    def come_in(self, g):
+        """Past the doorman: they walk to a seat and the waitress takes their order."""
+        if self.hd_on():
+            self.floor.arrive(g["id"], g["count"], self.floor_clock)
+
+    def chairs(self):
+        """{person: where their chair is}, for everyone who has one."""
+        seats = self.cafe.seats()
+        return {g["id"]: (self.cafe.pieces[seats[n][0]]["x"] + seats[n][1] * 36, self.cafe.pieces[seats[n][0]]["y"])
+                for n, g in self.sitting(len(seats)).items()}
+
+    def serve_tables(self):
+        """Service goes on while the cafe is in view, and waits while a menu is open."""
+        if not self.hd_on():
+            self.floor.clear()
+        elif self.chosen and not self.screens and self.screen is self.home:
+            self.floor_clock += 1
+            self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
+            self.floor.step(self.floor_clock, self.chairs())
 
     # ---- recipes and passport --------------------------------------------------
     def jar(self):
@@ -586,6 +613,27 @@ class App:
         except OSError:
             self.say("COULD NOT SAVE")
 
+    def cheats_allowed(self):
+        """Grown-ups always; a child only if a parent said so. Mods and plugins stay shut to them."""
+        me = self.me.data
+        if not me["done"]:
+            return False
+        return me["cheats_ok"] or (me.get("role") != "child" and not me.get("child"))
+
+    def pretend_visitor(self):
+        """One made-up visitor at the gate, from the game's own lists. False if there is nobody new."""
+        data = simulate.next_visitor(list(self.guests.all.values()), time.strftime("%Y-%m-%d"),
+                                     self.me.blocked_ids())
+        if not data or data["id"] in self.me.blocked_ids():
+            return False
+        g, counted = self.guests.meet(data)
+        g.update(simulated=True, revealed=True, approved=True)
+        self.save_guests()
+        self.announce(g, counted)
+        if counted and self.data["notify"]:
+            self.play_chime()
+        return True
+
     def simulate(self, dt):
         """Bring a pretend visitor now and then, on an account where a parent asked for it."""
         if not (self.chosen and self.me.data["done"] and self.me.data["simulated"]) or self.screens:
@@ -594,16 +642,7 @@ class App:
         if self.simulate_in > 0:
             return
         self.simulate_in = simulate.EVERY
-        data = simulate.next_visitor(list(self.guests.all.values()), time.strftime("%Y-%m-%d"),
-                                     self.me.blocked_ids())
-        if not data or data["id"] in self.me.blocked_ids():
-            return
-        g, counted = self.guests.meet(data)
-        g.update(simulated=True, revealed=True, approved=True)
-        self.save_guests()
-        self.announce(g, counted)
-        if counted and self.data["notify"]:
-            self.play_chime()
+        self.pretend_visitor()
 
     def visible(self, g):
         if g.get("simulated"):      # made from our own lists: nothing a stranger wrote
@@ -878,7 +917,10 @@ class App:
         self.player.update()
         self.repeat_held(dt)
         self.count_time()
+        if self.data["cheats"] and not self.cheats_allowed():
+            self.data["cheats"] = {}        # a parent took them away
         self.simulate(dt)
+        self.serve_tables()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
         if self.tick % 120 == 0:
@@ -937,13 +979,22 @@ class App:
                 y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
             center(s, 320, y + 5, self.message, CREAM)
+        ww, wh = self.window.get_size()
         if art.behind is not None:          # the painted room, with words and menus laid over it
+            if self.large is None:
+                self.large = pygame.transform.scale(s, hd.SIZE)
+            else:
+                pygame.transform.scale(s, hd.SIZE, self.large)      # into the same surface each time
+            if (ww, wh) == hd.SIZE:         # the Deck's own screen: straight onto it
+                self.window.blit(art.behind, (0, 0))
+                self.window.blit(self.large, (0, 0))
+                pygame.display.flip()
+                return
             if self.frame is None:
                 self.frame = pygame.Surface(hd.SIZE)
             self.frame.blit(art.behind, (0, 0))
-            self.frame.blit(pygame.transform.scale(s, hd.SIZE), (0, 0))
+            self.frame.blit(self.large, (0, 0))
             s = self.frame
-        ww, wh = self.window.get_size()
         scale = max(0.01, min(ww / W, wh / H))
         size = (max(1, int(W * scale)), max(1, int(H * scale)))
         self.window.fill((0, 0, 0))
@@ -992,11 +1043,17 @@ class App:
         clock = pygame.time.Clock()
         n = 0
         while self.running and (frames is None or n < frames):
-            dt = min(0.25, clock.tick(30) / 1000)   # no windfall after the Deck sleeps
+            dt = min(0.25, clock.tick(5 if self.hidden else 30) / 1000)     # no windfall after the Deck sleeps
             for event in pygame.event.get():
+                if event.type in (pygame.WINDOWMINIMIZED, pygame.WINDOWHIDDEN):
+                    self.hidden = True
+                elif event.type in (pygame.WINDOWRESTORED, pygame.WINDOWSHOWN, pygame.WINDOWEXPOSED,
+                                    pygame.WINDOWFOCUSGAINED):
+                    self.hidden = False
                 self.handle(event)
             self.update(dt)
-            self.draw()
+            if not self.hidden:             # nothing to paint for a window nobody can see
+                self.draw()
             n += 1
         self.leave()
 

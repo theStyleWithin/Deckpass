@@ -7,6 +7,7 @@ import random
 
 import hardware
 import recipes
+import state
 
 # family friendly games only. Add to it with care: this is what children will read
 GAMES = ["Stardew Valley", "Minecraft", "Slime Rancher", "Untitled Goose Game", "A Short Hike", "Unpacking",
@@ -29,7 +30,7 @@ def visitor(number):
     return {"id": f"51{number:014x}", "name": f"{rng.choice(FIRST)} {rng.choice(SECOND)}",
             "status": rng.choice(STATUSES), "picture": b"", "last": games[0], "fav": games[1:2], "most": games,
             "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite"]),
-            "bring": rng.choice(recipes.INGREDIENTS)}
+            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng)}
 
 
 def next_visitor(guests, today, blocked, rng=random):

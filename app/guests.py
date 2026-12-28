@@ -17,11 +17,22 @@ def sound(key, g):
         and len(key) == 16 and all(c in "0123456789abcdef" for c in key)
 
 
+def mended(g):
+    """The rest of an entry, put right: a damaged or hand-edited book must not stop the game."""
+    for key in ("fav", "most"):
+        g[key] = [v for v in g[key][:3] if isinstance(v, str) and v]
+    for key in ("device", "os", "bring", "picture_mark"):
+        if key in g and not isinstance(g[key], str):
+            g[key] = ""
+    return g
+
+
 class Guests:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.path = self.folder / "guests.json"
-        self.all = {k: v for k, v in read_json(self.path, {}).items() if sound(k, v)}
+        saved = read_json(self.path, {})
+        self.all = {k: mended(v) for k, v in saved.items() if sound(k, v)} if isinstance(saved, dict) else {}
 
     def save(self):
         write_json(self.path, self.all)
@@ -70,6 +81,7 @@ class Guests:
         guest["device"], guest["os"] = data.get("device", ""), data.get("os", "")
         guest["bring"] = data.get("bring", "")
         guest["look"] = data.get("look")
+        guest["cafe"] = data.get("cafe")
         guest["has_picture"], guest["picture_mark"] = bool(data["picture"]), mark
         path = self.picture_path(gid)
         if data["picture"]:

@@ -12,15 +12,18 @@ import pygame
 
 import art
 import avatar
-from state import ITEMS
+import furniture
+from state import ITEMS, RUGS
 
 HERE = Path(__file__).resolve().parent
 FOLDERS = [p for p in (HERE / "hd", HERE.parent / "assets" / "hd") if p.is_dir()]
 SIZE = 1280, 800
 LAYERS = ([f"floor_{n}" for n in art.FLOORS] + [f"wall_{n}" for n in art.WALLS]
-          + [f"counter_{n}" for n in range(3)] + ["gate", "chandelier", "vignette"])
+          + [f"counter_{n}" for n in range(3)]
+          + [f"curtain_{n}" for n, colour in art.CURTAINS.items() if colour] + ["gate", "chandelier", "vignette"])
 GOLD_D, GOLD_L = (150, 106, 60), (255, 214, 120)
-LAMPS = {"amber": (255, 170, 70), "blue": (110, 170, 255), "pink": (255, 130, 190)}
+LAMPS = {"amber": (255, 170, 70), "blue": (110, 170, 255), "pink": (255, 130, 190), "green": (110, 240, 130),
+         "violet": (180, 120, 255), "white": (230, 232, 255), "red": (255, 90, 80), "aqua": (90, 240, 230)}
 _cache = {}
 
 # ---- the camera. It matches tools/paint_rooms.py -----------------------------------
@@ -79,7 +82,7 @@ def available():
 
 def made(key, make):
     if key not in _cache:
-        if len(_cache) > 900:
+        if len(_cache) > 2000:     # a full, busy cafe holds about 800
             _cache.clear()
         _cache[key] = make()
     return _cache[key]
@@ -211,35 +214,7 @@ def chair(colour):
 
 
 def table(kind, paint):
-    def make():
-        s = surf(60, 50)
-        tint = art.PAINT[paint]
-        wood = tint or {"oak": (190, 126, 70), "square": (172, 110, 62), "bench": (148, 94, 56),
-                        "marble": (218, 214, 226)}[kind]
-        edge, light, post = avatar.mul(wood, .6), avatar.mul(wood, 1.2), avatar.mul(wood, .48)
-        pygame.draw.ellipse(s, post, (16, 39, 28, 10)); pygame.draw.ellipse(s, avatar.mul(wood, .66), (18, 39, 24, 7))
-        s.fill(post, (26, 22, 9, 21)); s.fill(edge, (27, 22, 3, 20))
-        if kind in ("oak", "marble"):
-            pygame.draw.ellipse(s, edge, (0, 5, 60, 30))
-            s.fill(edge, (0, 15, 60, 5))
-            pygame.draw.ellipse(s, wood, (0, 0, 60, 30))
-            pygame.draw.ellipse(s, post, (0, 0, 60, 30), 2)
-            pygame.draw.ellipse(s, light, (3, 2, 54, 25), 1)
-        else:
-            x, w = (4, 52) if kind == "square" else (0, 60)
-            s.fill(edge, (x, 26, w, 7)); s.fill(wood, (x, 2, w, 25)); s.fill(light, (x + 1, 3, w - 2, 1))
-            s.fill(post, (x, 2, w, 1))
-        if kind == "marble":
-            for line in (((10, 8), (22, 15), (32, 14)), ((36, 5), (42, 13), (52, 16)), ((14, 20), (28, 23))):
-                pygame.draw.lines(s, (164, 160, 180), False, line)
-        else:
-            rng = random.Random(len(kind))
-            for _ in range(26):
-                x, y = rng.randint(9, 42), rng.randint(5, 23)
-                s.fill(avatar.mul(wood, rng.choice((.82, .9, 1.12))), (x, y, rng.randint(4, 11), 1))
-        return avatar.outlined(s)
-
-    return ("table", kind, paint), make
+    return ("table", kind, paint), lambda: furniture.table(kind, paint)
 
 
 def mat():
@@ -304,7 +279,22 @@ def leaves(s, rng, count, x0, x1, y0, y1):
         pygame.draw.ellipse(s, g, (rng.randint(x0, x1), rng.randint(y0, y1), 6, 4))
 
 
+OLDER = ("plant", "flowers", "palm", "jukebox", "shelf", "lamp", "rug")
+# where each counter thing stands: across, up, back
+GEAR_AT = {"register": (-4.3, 1.25, 9.35), "tipjar": (-2.3, 1.25, 9.2), "cakestand": (2.35, 2.0, 9.4),
+           "vase": (-4.75, 1.25, 9.5), "bell": (3.0, 1.25, 9.2), "luckycat": (1.35, 2.0, 9.4),
+           "teapot": (-3.25, 2.15, 9.5), "cookies": (4.55, 1.25, 9.2), "candles": (-4.0, .0, 8.3),
+           "blender": (3.9, 2.1, 9.6)}
+
+
+def gear(key):
+    return ("gear", key), lambda: furniture.gear(key)
+
+
 def decor(kind, paint, lights):
+    def newer():
+        return furniture.decor(kind, paint, LAMPS[lights])
+
     def make():
         rng = random.Random(len(kind) * 31)
         tint = art.PAINT[paint]
@@ -367,12 +357,29 @@ def decor(kind, paint, lights):
             return s
         return avatar.outlined(s)
 
-    return ("decor", kind, paint, lights if kind in ("jukebox", "lamp") else ""), make
+    return ("decor", kind, paint, lights if kind in ("jukebox", "lamp") else ""), make if kind in OLDER else newer
+
+
+BIG_HEADS = False              # a cheat
 
 
 def figure(look, **how):
-    key = ("figure", tuple(sorted(look.items())), tuple(sorted(how.items())))
-    return key, lambda: avatar.figure(look, **how)
+    big = BIG_HEADS
+    key = ("figure", big, tuple(sorted(look.items())), tuple(sorted(how.items())))
+
+    def make():
+        image = avatar.figure(look, **how)
+        if not big:
+            return image
+        w, h = image.get_size()
+        neck = h * 11 // 20
+        head = pygame.transform.scale(image.subsurface((0, 0, w, neck)), (w * 3 // 2, neck * 3 // 2))
+        out = surf(w * 3 // 2, neck * 3 // 2 + h - neck)
+        out.blit(image, (w // 4, neck * 3 // 2), (0, neck, w, h - neck))
+        out.blit(head, (0, 0))
+        return out
+
+    return key, make
 
 
 # the cafe's own people
@@ -380,11 +387,15 @@ BARISTA = {"skin": 1, "hair": 2, "colour": 2, "eyes": 0, "top": 7, "legs": 6, "h
 DOORMAN = {"skin": 2, "hair": 0, "colour": 1, "eyes": 1, "top": 2, "legs": 6, "hat": 0}
 STRANGER = {"skin": 1, "hair": 0, "colour": 0, "eyes": 0, "top": 6, "legs": 6, "hat": 0}
 DOORMAN_CAP, APRON = (58, 82, 110), (58, 138, 128)
+WAITRESS = {"skin": 0, "hair": 1, "colour": 6, "eyes": 2, "top": 1, "legs": 6, "hat": 0}
+WAITRESS_APRON, CAT = (244, 236, 224), (190, 90, 140)
 
 
 def icon(s, kind, cx, y):
     """A catalogue picture, at game size for the side panel."""
-    if ITEMS[kind][6] == "tables":
+    if kind not in ITEMS:
+        image = made(("plain", gear(kind)[0]), gear(kind)[1])
+    elif ITEMS[kind][6] == "tables":
         image = made(("plain", table(kind, 0)[0]), table(kind, 0)[1])
     else:
         key, make = decor(kind, 0, "amber")
@@ -432,7 +443,7 @@ def piece_box(p, spread=TIGHT):
     sx, foot = across(p["x"], spread), project(0, 0, z)[1]
     if ITEMS[p["kind"]][6] == "tables":
         return canvas_box(sx - 1.6 * per, foot - 1.7 * per, sx + 1.6 * per, foot + .25 * per)
-    if p["kind"] == "rug":
+    if p["kind"] in RUGS:
         return canvas_box(sx - 1.7 * per, project(0, 0, z + 1.0)[1], sx + 1.7 * per, project(0, 0, z - 1.0)[1])
     half, height = ITEMS[p["kind"]][2] / 16, ITEMS[p["kind"]][3] / 17
     return canvas_box(sx - half * per, foot - height * per, sx + half * per, foot + .15 * per)
@@ -466,10 +477,20 @@ def sign_box():
 
 
 # ---- the whole room ------------------------------------------------------------------
+def curtains(s, styles):
+    """Hung over the windows, after the rain."""
+    if styles.get("curtains", "red") != "none":
+        s.blit(*layer(f"curtain_{styles.get('curtains', 'red')}"))
+
+
 def room(s, tick, styles):
     """The floor, walls and windows, with their lamps."""
-    s.blit(*layer(f"floor_{styles['floors']}"))
-    s.blit(*layer(f"wall_{styles['walls']}"))
+    def back():                     # floor and wall never move, so join them once
+        image = layer(f"floor_{styles['floors']}")[0].copy()
+        image.blit(*layer(f"wall_{styles['walls']}"))
+        return image
+
+    s.blit(made(("back", styles["floors"], styles["walls"]), back), (0, 0))
     rng = random.Random(3)          # rain running down the four windows
     for x in (-9.5, -6.0, 4.2, 7.7):
         left, top = project(x + .12, 3.65, ZB - .1)
@@ -478,6 +499,7 @@ def room(s, tick, styles):
             px = rng.uniform(left, right)
             py = top + (rng.uniform(0, foot - top) + tick * 3) % (foot - top - 9)
             pygame.draw.line(s, (130, 170, 224), (px, py), (px - 3, py + 8), 1)
+    curtains(s, styles)
     lamp = LAMPS[styles["lights"]]
     for x in (-7.0, -3.55, 3.55, 7.0):
         def make():
@@ -492,8 +514,17 @@ def room(s, tick, styles):
         glow(s, sx, sy, 62, lamp, .85)
 
 
-def counter_things(s, styles, level, name):
+def counter_things(s, styles, level, name, things=()):
     s.blit(*layer(f"counter_{level}"))
+    for key in sorted(things, key=lambda k: -GEAR_AT[k][2]):
+        x, y, z = GEAR_AT[key]
+        if key == "blender" and level < 2:
+            y = 1.25                        # no second machine to stand on yet
+        if key == "candles":
+            y = .75                         # on a stool
+        place(s, gear(key), x, y, z, 24)
+        if key == "candles":
+            glow(s, *project(x, y + .7, z), 30, (255, 168, 66), .8)
     sx, sy = project(1.8, 1.7, 9.4)
     glow(s, sx, sy, 90, (255, 180, 90), .7)
     board, top = sign(name)
