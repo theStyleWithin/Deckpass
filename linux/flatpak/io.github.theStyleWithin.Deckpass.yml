@@ -1,0 +1,83 @@
+# For building your own Flatpak from this repository. Not acceptable to Flathub: see HANDOFF.md.
+id: io.github.theStyleWithin.Deckpass
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: deckpass
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=all                                    # controllers and graphics
+  - --system-talk-name=org.bluez                    # passing
+  - --talk-name=org.kde.StatusNotifierWatcher       # tray icon
+  - --talk-name=org.freedesktop.Notifications
+  - --filesystem=xdg-pictures:ro                    # profile picture, journal screenshots
+  - --filesystem=xdg-music:ro                       # your own music
+  - --filesystem=xdg-download                       # backups
+  - --filesystem=~/.local/share/Steam:ro            # your game list
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam:ro
+  - --filesystem=/run/media:ro
+modules:
+  - name: python-libraries
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-index --no-deps --prefix=/app *.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/d5/72/3ae43a335e80f55f3243d674cf47becf17e2a4c565d745b961c50aeec7a1/pygame_ce-2.5.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+        sha256: 13dec639f227dd1092b161e696769f8b6dfbeb92e4e4fabc729dc689a4c63997
+        only-arches: [x86_64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/24/01/48bad8a2431507efc3b357816cbbd4815bba063f09becd54f8d9c5b04b20/pygame_ce-2.5.5-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl
+        sha256: 1602ed3dd274e36d5c6008ff2c500223bea38aab0d4fa4a8eae0a0e5897bcb88
+        only-arches: [aarch64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/ac/d8/528ce993791bc06fb5bc8b8abef87f49240945302e858a1d6894073e7c54/dbus_fast-5.2.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+        sha256: 236327794a5957238e83c363809903b6a47d1f4fecd64831a29fd09458d90f0e
+        only-arches: [x86_64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/d2/81/3c3ab1c728e2493e6c01c2e652ed42a60821cc190c4a596d2405d3374812/dbus_fast-5.2.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl
+        sha256: e5a0742c9c2bdae7599d1fff06a609cc7cf19d4a84bf7e6e2cea1d086d1ecc0b
+        only-arches: [aarch64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/5c/49/498c86566a1d80e978b42f0d702795f69887005548c041636df6ae1ca64c/cryptography-46.0.3-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: 01ca9ff2885f3acc98c29f1860552e37f6d7c7d013d7334ff2a9de43a449315d
+        only-arches: [x86_64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/1c/67/38769ca6b65f07461eb200e85fc1639b438bdc667be02cf7f2cd6a64601c/cryptography-46.0.3-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+        sha256: 09859af8466b69bc3c27bdf4f5d84a665e0f7ab5088412e9e2ec49758eca5cbc
+        only-arches: [aarch64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/78/2d/7fa73dfa841b5ac06c7b8855cfc18622132e365f5b81d02230333ff26e9e/cffi-2.0.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: 3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba
+        only-arches: [x86_64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/d5/72/12b5f8d3865bf0f87cf1404d8c374e7487dcf097a1c91c436e72e6badd83/cffi-2.0.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+        sha256: b21e08af67b8a103c71a250401c78d5e0893beff75e28c53c98f4de42f774062
+        only-arches: [aarch64]
+      - type: file
+        url: https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl
+        sha256: e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934
+  - name: deckpass
+    buildsystem: simple
+    build-commands:
+      - install -d /app/share/deckpass/music /app/share/deckpass/hd
+      - install -m644 app/*.py /app/share/deckpass/
+      - install -m644 assets/music/*.mp3 /app/share/deckpass/music/
+      - install -m644 assets/hd/*.png /app/share/deckpass/hd/
+      - python3 -m compileall -q --invalidation-mode unchecked-hash /app/share/deckpass
+      - install -Dm755 deckpass.sh /app/bin/deckpass
+      - install -Dm644 linux/flatpak/io.github.theStyleWithin.Deckpass.desktop -t /app/share/applications
+      - install -Dm644 linux/flatpak/io.github.theStyleWithin.Deckpass.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 linux/flatpak/io.github.theStyleWithin.Deckpass.png -t /app/share/icons/hicolor/256x256/apps
+      - install -Dm644 LICENSE.md -t /app/share/licenses/io.github.theStyleWithin.Deckpass
+    sources:
+      - type: dir
+        path: ../..
+        skip: [.git, .flatpak-builder]
+      - type: script
+        dest-filename: deckpass.sh
+        commands:
+          - exec python3 /app/share/deckpass/deckpass.py "$@"

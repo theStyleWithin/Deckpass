@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Deckpass
+GenericName=Cozy gaming hub
+Comment=A pixel cafe for planning play sessions, keeping a game journal and passing players nearby
+Exec=deckpass
+Icon=deckpass
+Categories=Game;
+Keywords=streetpass;journal;calendar;steam;
+Terminal=false

@@ -304,7 +304,21 @@ Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/relea
 
 The Windows files are not code-signed, so Windows SmartScreen may warn that the publisher is unknown (**More info**, then **Run anyway**). Passing uses your PC's Bluetooth; some adapters can find others but can't be found.
 
-On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
+### Packages for your distribution
+
+The same game, packaged so it installs with a menu entry. Each comes for x86_64, and all but the Flatpak for ARM too (ARM has not been run on hardware).
+
+| Your system | File | Install with |
+|---|---|---|
+| Debian, Ubuntu, Mint, Pop!_OS | `.deb` | `sudo apt install ./deckpass_0.1.0_amd64.deb` |
+| Fedora, openSUSE | `.rpm` | `sudo dnf install ./deckpass-0.1.0-1.x86_64.rpm` (openSUSE: `zypper install`) |
+| Arch, CachyOS, EndeavourOS | `.pkg.tar.zst` | `sudo pacman -U deckpass-bin-0.1.0-1-x86_64.pkg.tar.zst` |
+| Other distributions | `.tar.gz` | unpack, then `sudo ./install.sh` |
+| Anything with Flatpak | `.flatpak` | `flatpak install --user ./Deckpass-0.1.0-x86_64.flatpak` (passes only while open) |
+
+On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub.
+
+On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux (then `linux/package.sh` for the packages) or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
 
 ## Good to know
 
