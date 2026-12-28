@@ -8,10 +8,10 @@ import time
 
 import clock
 
-STAFF = ("BARISTA", "WAITRESS", "DOORMAN")
+STAFF = ("BARISTA", "WAITRESS", "DOORMAN", "PASTRY CHEF")
 WAGE = 100                  # coins each, a week
 SHARE = 2                   # your salary is one part in this many of the profit
-PRICES = {"COCOA": 5, "COFFEE": 4, "LATTE": 6, "MINT TEA": 4, "CAKE": 7, "SCONE": 5, "BROWNIE": 6, "COOKIE": 3}
+PRICES = {"COCOA": 5, "COFFEE": 4, "LATTE": 6, "MINT TEA": 4, "CAKE": 7, "SCONE": 5, "BROWNIE": 6, "COOKIE": 3, "SANDWICH": 8}
 
 
 def week(now=None):

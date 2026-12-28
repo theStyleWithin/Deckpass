@@ -17,7 +17,7 @@ GAP_X, GAP_Y = 40, 76                        # one behind the other: the space t
 PATIENCE = FPS * 6                           # nobody is stuck for ever
 ERRAND_EVERY, ERRAND_WAIT = FPS * 30, FPS * 4
 DRINKS = ["COCOA", "COFFEE", "LATTE", "MINT TEA"]
-PASTRIES = ["CAKE", "SCONE", "BROWNIE", "COOKIE"]
+PASTRIES = ["CAKE", "SCONE", "BROWNIE", "COOKIE", "SANDWICH"]
 # (phase, seconds) for the parts of an order that are not walking
 # she is the friendly one
 HELLOS = ["WELCOME IN! WHAT SOUNDS GOOD?", "HI HI! WHAT CAN I GET YOU?", "SO GLAD YOU CAME! HUNGRY?"]

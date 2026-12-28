@@ -28,6 +28,7 @@ import backup  # noqa: E402
 import floor  # noqa: E402
 import antics  # noqa: E402
 import calendar_screen  # noqa: E402
+import chef  # noqa: E402
 import clock  # noqa: E402
 import day_screen  # noqa: E402
 import plans  # noqa: E402
@@ -325,6 +326,7 @@ class App:
         self.found, self.noted = None, -60.0
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
+        self.chef = chef.Chef()     # the pastry chef's routine, wherever you are looking
         self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
         self.brawl = punch.Brawl()                          # who has just been punched
@@ -785,6 +787,9 @@ class App:
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
             self.floor.step(self.floor_clock, self.chairs())
+            roam = self.screen if isinstance(self.screen, RoamScreen) else None
+            if not (chef.KEY in self.brawl.hurt or roam and chef.KEY in roam.bonked):
+                self.chef.step(self.floor.pace)
 
     # ---- recipes and passport --------------------------------------------------
     def jar(self):

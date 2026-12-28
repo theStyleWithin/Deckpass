@@ -147,6 +147,10 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 
 The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
 
+### The kitchen
+
+Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
+
 ### Throwing and breaking things
 
 Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so.
@@ -165,7 +169,7 @@ While walking about, the sticks (or WASD) move and turn you, and the **D-pad** p
 
 ### Payday
 
-All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress and the doorman are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **PROFIT** tab.
+All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress, the doorman and the pastry chef are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **PROFIT** tab.
 
 ### Head pats
 

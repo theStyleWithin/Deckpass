@@ -14,6 +14,7 @@ import art
 import avatar
 import awards
 import bakecase
+import chef
 import bonk
 import clock
 import daylight
@@ -553,6 +554,12 @@ class RoamScreen(View):
         self.mayhem.throw(start, yaw, targets)
         self.mayhem.react(smash.GASP, self.folk)
 
+    def hang_door(self):
+        wall = self.room.walls["back"]
+        way = kitchen.doorway("KITCHEN")
+        big = pygame.transform.scale(way, (int(way.get_width() * 1.55 * 640 / (X1 - X0)), 128))
+        wall.blit(big, big.get_rect(midbottom=((kitchen.DOOR_AT[0] - X0) / (X1 - X0) * 640, 200)))
+
     def crack(self, which, hit):
         """Paint a broken window onto its wall."""
         wall, n = which
@@ -619,6 +626,28 @@ class RoamScreen(View):
         if turn:
             image = pygame.transform.rotate(image, turn % 360)
         s.blit(image, image.get_rect(center=(int(at[0]), int(at[1]))))
+
+    # ---- the kitchen -------------------------------------------------------------
+    def near_kitchen(self):
+        """By the doorway behind the counter, in your own cafe. Staff only."""
+        if self.seat or self.leaving or self.hopper.up or not self.floor():
+            return False
+        third = self.mode == "third"
+        if third and self.z >= COUNTER_Z:
+            return False                        # you have to get round behind the counter
+        x, z = kitchen.DOOR_AT
+        if not third and self.z > COUNTER_Z + 50:
+            return False
+        return math.hypot(x - self.x, z - self.z) <= (kitchen.DOOR_REACH if third else kitchen.DOOR_FAR)
+
+    def enter_kitchen(self):
+        if self.customer:
+            return self.app.say("STAFF ONLY IN THE KITCHEN")
+        self.mayhem.held = None
+        self.brawl.release(self.floor(), self.app.chairs())
+        self.brawl.clear()
+        self.drag = self.pressed = None
+        self.app.screen = kitchen.KitchenScreen(self.app, self)
 
     # ---- the door out ----------------------------------------------------------
     def near_door(self):
@@ -711,6 +740,9 @@ class RoamScreen(View):
                 out.append(("TAKE CUP", WOOD, "grab"))
             elif self.mayhem.glass_near(self.x, self.z, self.reach()):
                 out.append(("TAKE GLASS", WOOD, "grab"))
+        if self.near_kitchen():
+            # behind the counter it is what you came for; from the front it waits its turn
+            out.insert(0 if self.z < COUNTER_Z else len(out), ("KITCHEN", TEAL, "kitchen"))
         if self.near_door():                    # by the door, the way out is offered first
             out.sort(key=lambda offer: offer[2] != "door")
         return out
@@ -743,7 +775,7 @@ class RoamScreen(View):
                 out.append(("MENU", GOLD, "card", None, 245, H - 52, 150))
         elif not self.mmm:
             for n, item in enumerate(MENU):
-                out.append((item, WOOD, "order", item, 12 + n % 4 * 155, H - 78 + n // 4 * 27, 150))
+                out.append((item, WOOD, "order", item, 12 + n % 5 * 124, H - 78 + n // 5 * 27, 120))
         return out
 
     def around(self, x, z):
@@ -790,6 +822,8 @@ class RoamScreen(View):
             self.leave()
         elif name == "card":
             self.card, self.focus = not self.card, 2
+        elif name == "kitchen" and self.near_kitchen():
+            self.enter_kitchen()
         elif name == "grab":
             self.grab()
         elif name == "fling":
@@ -970,7 +1004,8 @@ class RoamScreen(View):
             along = int(x - (COUNTER_X[1] - bakecase.WIDE))
             if 0 <= along < bakecase.WIDE and cz > COUNTER_Z:       # the bakery case, seen from the front
                 top = self.horizon + LENS * (h - COUNTER_HIGH) / t
-                case = smash.broken_case(bakecase.picture()) if self.mayhem.case else bakecase.picture()
+                goods = bakecase.picture(bakecase.FULL if self.shown else self.app.chef.stock)
+                case = smash.broken_case(goods) if self.mayhem.case else goods
                 column = case.subsurface((along, 0, 1, bakecase.HIGH))
                 s.blit(pygame.transform.scale(column, (2, max(1, int(foot) - int(top)))), (u, int(top)))
                 continue
@@ -1029,7 +1064,11 @@ class RoamScreen(View):
                 how = dict(how, mood=pat.face(self.petting[1], self.petting[0]), step=0, back=False)
             if key == "waitress" and self.leaving:          # waving you off
                 how = dict(how, arm=self.app.tick // 6 % 2, mood="happy", step=0, back=False)
-            body = part(hd.figure(look, **how), 27, up=up)
+            if key == chef.KEY:
+                image = kitchen_hat(hd.made(*hd.figure(look, **how)))
+                body = part(image, 27, up=up)
+            else:
+                body = part(hd.figure(look, **how), 27, up=up)
             if key:
                 folk[key]["top"] = up + body[3]             # where the top of their head is
                 if key in self.bonked:
@@ -1075,7 +1114,7 @@ class RoamScreen(View):
                         self.free_chairs.append((number[i, side], sx, p["y"] - 4, side))
                     mine = self.seat and number.get((i, side)) == app.my_seat and service.served.get(floor.YOU)
                     if mine:
-                        sprite = hd.treat(floor.PASTRIES.index(mine) % 3) if mine in floor.PASTRIES else hd.cup()
+                        sprite = hd.served(mine)
                         parts.append(part(sprite, 28, side * 14, 33))
                     continue
                 up = service and (service.outside(g["id"]) or service.guest_at(g["id"]) or service.errand_at(g["id"]))
@@ -1087,7 +1126,7 @@ class RoamScreen(View):
                     says.append((sx, p["y"], 68) + said[g["id"]])
                 served = service and g["id"] not in busy and service.served.get(g["id"])
                 if served:
-                    sprite = hd.treat(floor.PASTRIES.index(served) % 3) if served in floor.PASTRIES else hd.cup()
+                    sprite = hd.served(served)
                     parts.append(part(sprite, 28, side * 14, 33))
             out.append((p["x"], p["y"], parts))
 
@@ -1099,6 +1138,15 @@ class RoamScreen(View):
         else:
             for n, (at, g) in enumerate(zip(STAFF_AT, app.staff())):
                 person(*at, avatar.of(g), key=f"staff{n}" if n else "barista", apron=hd.APRON)
+        cook = app.chef
+        if own and app.hd_on() and cook.room == "cafe":         # out front with a tray
+            person(cook.x, cook.z, kitchen.CHEF, key=chef.KEY, apron=kitchen.WHITES, mood="happy",
+                   step=1 + tick // 5 % 2 if cook.walking else 0, arm=1 if cook.carrying else tick // 16 % 2,
+                   back=cook.walking and self.away(chef.KEY, cook.x, cook.z))
+            for n, item in enumerate(cook.tray if chef.KEY not in hurt else []):
+                out.append((cook.x + 16, cook.z + 1, [part(menucard.icon(item), 34, up=24 + n * 7)]))
+            if cook.words() and chef.KEY not in hurt:
+                says.append((cook.x, cook.z, 78, None, cook.words()))
         if "barista" in said and "barista" not in hurt:
             says.append(STAFF_AT[0] + (58,) + said["barista"])
 
@@ -1111,7 +1159,7 @@ class RoamScreen(View):
                    back=self.away("waitress", x, z) and service.walking())
             item = service.carrying()
             if item and "waitress" not in hurt:
-                sprite = hd.treat(floor.PASTRIES.index(item) % 3) if item in floor.PASTRIES else hd.cup()
+                sprite = hd.served(item)
                 out.append((x + 14, z + 1, [part(sprite, 26, up=26)]))
             if "waitress" in hurt:
                 pass
@@ -1246,7 +1294,7 @@ class RoamScreen(View):
             close = eat.dish(dish or self.meal, self.left if dish else 0)
             s.blit(close, close.get_rect(midbottom=(W // 2, H - 56)))
         elif dish:
-            sprite = hd.made(*(hd.treat(floor.PASTRIES.index(dish) % 3) if dish in floor.PASTRIES else hd.cup()))
+            sprite = hd.made(*(hd.served(dish)))
             big = pygame.transform.scale(sprite, (sprite.get_width() * 62 // sprite.get_height(), 62))
             s.blit(big, big.get_rect(midbottom=(W // 2, H - 62)))
         if hit:
@@ -1359,6 +1407,8 @@ class RoamScreen(View):
                tuple((p["kind"], p["x"], p["y"], p["paint"]) for p in pieces))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces), key
+            if not self.shown:
+                self.hang_door()
             for which, hit in self.mayhem.windows.items():
                 self.crack(which, hit)
         hd.BIG_HEADS = self.app.cafe.cheat("bigheads")
@@ -1496,3 +1546,8 @@ class RoamScreen(View):
             self.ask_at_door(s)
         if self.drag:
             pygame.draw.circle(s, ROSE, (int(self.drag[0]), int(self.drag[1])), 3)
+
+
+# the kitchen builds on this module, so it is brought in last
+import kitchen  # noqa: E402
+from kitchen import hat as kitchen_hat  # noqa: E402

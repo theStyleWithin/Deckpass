@@ -109,6 +109,9 @@ def draw_room_hd(app, s, spread, show=None):
         sx, foot = hd.project(x, y, z)
         return goof.note(key, kind, look, how, sx, foot, hd.per_unit(y, z) / per_px)
 
+    if not show:                    # the way through to the kitchen, behind the counter
+        from kitchen import doorway
+        hd.place(scene, (("doorway",), lambda: doorway("KITCHEN")), -3.3, .2, hd.ZB - .12, 29)
     heads = []                      # (x, y, emote, words) on the menu canvas, drawn last
     job = app.floor.job if not show else None
     sour = {}                       # the face the one at the counter pulls when handed an order
@@ -131,7 +134,13 @@ def draw_room_hd(app, s, spread, show=None):
             if not lifted("barista" if n == 0 else f"staff{n}", "staff", avatar.of(g), {"apron": hd.APRON},
                           x, .45, 10.45, 24):
                 hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON, **pose), x, .45, 10.45, 24)
-    hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()))
+    if not show and app.chef.room == "cafe":            # out with a tray, behind the counter
+        from kitchen import chef_figure
+        hdx = -3.3 + (app.chef.x - 254) / (368 - 254) * 6.4
+        hd.place(scene, (("chef", app.chef.walking and tick // 5 % 2), lambda: chef_figure(
+            step=1 + tick // 5 % 2 if app.chef.walking else 0, mood="happy")), hdx, .45, 10.4, 24)
+    hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()),
+                      None if show else app.chef.stock)
     seats = [] if show else cafe.seats()
     sitting = app.sitting(len(seats)) if not show else {}
     occupants = {seats[n]: g for n, g in sitting.items()}
@@ -169,7 +178,7 @@ def draw_room_hd(app, s, spread, show=None):
                 hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
             if carry:               # on a tray, held out
                 scene.fill((180, 190, 200), (round(sx + .25 * per), round(foot - .72 * per), round(.62 * per), 4))
-                item = hd.treat(floor.PASTRIES.index(carry) % 3) if carry in floor.PASTRIES else hd.cup()
+                item = hd.served(carry)
                 hd.stand(scene, *item, sx + .56 * per, foot - .72 * per, per / 26)
             if key:
                 app.walking[key] = hd.canvas_box(sx - .6 * per, foot - 1.8 * per, sx + .6 * per, foot)
@@ -286,7 +295,7 @@ def draw_room_hd(app, s, spread, show=None):
                  and occupants[(i, side)]["id"] not in up | busy]     # nothing on the table until it is brought
         for side in there:
             item = served.get(occupants[(i, side)]["id"])
-            sprite = hd.treat(floor.PASTRIES.index(item) % 3) if item in floor.PASTRIES else hd.cup()
+            sprite = hd.served(item)
             hd.stand(scene, *sprite, sx + side * .48 * per, top + .16 * per, per / 26)
         if there:
             hd.steam(scene, sx + there[0] * .48 * per, top - .1 * per, tick, i * 3)
@@ -1435,7 +1444,8 @@ class BookScreen(View):
         sheet(86, (("CAFE MONEY, FOR DECORATING", data["coins"]), ("TAKINGS SINCE PAYDAY", data["takings"]),
                    ("YOUR WALLET", data["wallet"])))
         text(s, 116, 155, "EVERY WEEK", WOOD)
-        sheet(167, [(f"{name} WAGE", payroll.WAGE) for name in payroll.STAFF] + [("YOU", "HALF THE PROFIT")])
+        sheet(167, [("BARISTA, WAITRESS, DOORMAN, CHEF", f"{payroll.WAGE} EACH"),
+                    ("ALL WAGES", payroll.WAGE * len(payroll.STAFF)), ("YOU", "HALF THE PROFIT")])
         text(s, 116, 258, "LAST PAYDAY", WOOD)
         last = data["books"]
         if last:

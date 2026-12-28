@@ -22,6 +22,7 @@ ITEMS = {
     "SCONE": "WARM, CRUMBLY, JAM ON THE SIDE.",
     "BROWNIE": "GOOEY IN THE MIDDLE.",
     "COOKIE": "BIG AS YOUR HAND. HAND NOT INCLUDED.",
+    "SANDWICH": "BREAKFAST ALL DAY: EGG, CHEESE, BACON.",
 }
 BROWN, FOAM, CHINA = (110, 66, 46), (246, 232, 208), (240, 232, 220)
 _icons = {}
@@ -73,6 +74,10 @@ def icon(item):
         _box(s, (110, 62, 40), (3, 6, 10, 8)); s.fill((160, 100, 62), (3, 6, 10, 2))
         for x, y in ((5, 9), (9, 11), (10, 8)):
             s.fill((222, 182, 122), (x, y, 2, 1))
+    elif item == "SANDWICH":
+        _round(s, (222, 164, 90), (2, 2, 12, 6)); _box(s, (255, 200, 60), (2, 8, 12, 2), False)
+        s.fill((250, 248, 236), (1, 7, 14, 1)); s.fill((184, 74, 62), (2, 10, 12, 2))
+        _box(s, (206, 148, 80), (3, 12, 10, 2))
     else:
         _round(s, (226, 168, 92), (2, 3, 12, 11))
         for x, y in ((5, 6), (9, 5), (7, 10), (11, 9), (4, 9)):
@@ -94,15 +99,15 @@ def draw(view, s, name, wallet):
     first = len(view.buttons)
     for column, things in enumerate((floor.DRINKS, floor.PASTRIES)):
         for row, item in enumerate(things):
-            x, y = 110 + column * 214, 128 + row * 42
-            rect(s, x, y, 206, 38, (255, 250, 232) if item != today else (255, 232, 160), WOOD)
-            s.blit(pygame.transform.scale(icon(item), (32, 32)), (x + 4, y + 3))
-            text(s, x + 44, y + (8 if item == today else 15), item, INK)
+            x, y = 110 + column * 214, 126 + row * 34
+            rect(s, x, y, 206, 31, (255, 250, 232) if item != today else (255, 232, 160), WOOD)
+            s.blit(pygame.transform.scale(icon(item), (24, 24)), (x + 6, y + 4))
+            text(s, x + 44, y + (5 if item == today else 12), item, INK)
             if item == today:
-                text(s, x + 44, y + 23, "TODAY'S SPECIAL", ROSE)
+                text(s, x + 44, y + 19, "TODAY'S SPECIAL", ROSE)
             cost = str(payroll.price(item, today))
-            text(s, x + 198 - art.width(cost), y + (8 if item == today else 15), cost, INK if payroll.price(item, today) <= wallet else WOOD)
-            view.spot((x, y, 206, 38), "order", item)
+            text(s, x + 198 - art.width(cost), y + (5 if item == today else 12), cost, INK if payroll.price(item, today) <= wallet else WOOD)
+            view.spot((x, y, 206, 31), "order", item)
     pointed = view.buttons[view.focus] if first <= view.focus < len(view.buttons) else None
     center(s, 320, 300, ITEMS[pointed[2]] if pointed else "TAKE YOUR TIME.", WOOD)
     broke = pointed and payroll.price(pointed[2], today) > wallet

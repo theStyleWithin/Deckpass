@@ -261,7 +261,10 @@ def cup():
 def treat(n):
     def make():
         s = surf(12, 11)
-        if n == 0:
+        if n == 3:                      # a breakfast sandwich on its plate
+            s.fill((236, 224, 204), (0, 9, 12, 2)); s.fill((206, 148, 80), (2, 7, 8, 2)); s.fill((184, 74, 62), (2, 6, 8, 1))
+            s.fill((255, 200, 60), (1, 5, 10, 1)); s.fill((250, 248, 236), (2, 4, 8, 1)); s.fill((222, 164, 90), (2, 1, 8, 3))
+        elif n == 0:
             s.fill((236, 224, 204), (0, 9, 12, 2)); s.fill((214, 150, 96), (2, 5, 8, 4))
             s.fill((248, 228, 220), (2, 4, 8, 2)); s.fill((220, 60, 76), (5, 1, 3, 3))
         elif n == 1:
@@ -274,6 +277,14 @@ def treat(n):
         return avatar.outlined(s)
 
     return ("treat", n), make
+
+
+def served(item):
+    """What is put down for an order: a bake on its plate, or a cup."""
+    pastries = ["CAKE", "SCONE", "BROWNIE", "COOKIE", "SANDWICH"]
+    if item not in pastries:
+        return cup()
+    return treat(3 if item == "SANDWICH" else pastries.index(item) % 3)
 
 
 def leaves(s, rng, count, x0, x1, y0, y1):
@@ -511,8 +522,18 @@ def room(s, tick, styles):
         glow(s, sx, sy, 62, lamp, .85)
 
 
-def counter_things(s, styles, level, name, things=()):
+def case_box():
+    """Where the goods show on the painted counter's front."""
+    left, top = project(2.22, 1.12, 9.1)
+    right, foot = project(4.59, .02, 9.1)
+    return pygame.Rect(int(left) + 1, int(top) + 1, int(right - left) - 2, int(foot - top) - 2)
+
+
+def counter_things(s, styles, level, name, things=(), stock=None):
     s.blit(*layer(f"counter_{level}"))
+    if stock is not None and stock < 6:         # not yet stacked full
+        cut = made(("case", stock), lambda: pygame.image.load(str(FOLDERS[0] / f"case_{stock}.png")).convert_alpha())
+        s.blit(cut, case_box())
     for key in sorted(things, key=lambda k: -GEAR_AT[k][2]):
         x, y, z = GEAR_AT[key]
         if key == "blender" and level < 2:

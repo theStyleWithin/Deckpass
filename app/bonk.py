@@ -20,6 +20,8 @@ LINES = {
                 (None, "YOU SHALL NOT BOUNCE!", "fierce"), ("bang", None, "fierce")],
     "waitress": [(None, "EEP! MY EARS!", "wow"), (None, "HEY! I'M CARRYING HOPES!", "wow"),
                  (None, "HEE HEE... OKAY, STOP.", "sweet"), ("sweat", None, "closed")],
+    "chef": [(None, "NOT THE HAT! IT'S STARCHED!", "fierce"), (None, "THERE ARE EGGS IN HERE!", "wow"),
+             (None, "OUT OF MY KITCHEN... BOSS.", "closed"), (None, "MY SOUFFLE!", "wow")],
     "guest": [(None, "DO YOU MIND?!", "fierce"), (None, "MY HEAD IS NOT A TRAMPOLINE!", "fierce"),
               (None, "OW... RUDE.", "closed"), (None, "I JUST DID MY HAIR!", "fierce"),
               (None, "HEY! WATCH THE NOGGIN!", "wow"), (None, "AM I A BEANBAG TO YOU?", "closed"),
@@ -33,7 +35,7 @@ def reaction(key, times, rng=random):
     """What this one says the times-th time in a row."""
     if times >= 3:
         return rng.choice(FED_UP)
-    kind = key if key in LINES else "barista" if key.startswith("staff") else "guest"
+    kind = key if key in LINES else "chef" if key == "staffchef" else "barista" if key.startswith("staff") else "guest"
     return rng.choice(LINES[kind])
 
 
