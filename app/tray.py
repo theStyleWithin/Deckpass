@@ -215,7 +215,10 @@ class Tray(Core):
         bus.export(ITEM_PATH, self.item)
         bus.export(MENU_PATH, self.menu)
         name = f"org.kde.StatusNotifierItem-{os.getpid()}-1"
-        await bus.request_name(name)
+        try:
+            await bus.request_name(name)
+        except Exception:           # a sandbox may not allow that name; our own bus address does too
+            name = bus.unique_name
         known = None
         while bus.connected:
             try:

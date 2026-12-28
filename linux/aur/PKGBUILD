@@ -1,0 +1,43 @@
+# Maintainer: theStyleWithin
+pkgname=deckpass-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A cozy pixel cafe gaming hub: plan play sessions, keep a game journal, pass players nearby"
+arch=('x86_64' 'aarch64')
+url="https://github.com/theStyleWithin/Deckpass"
+license=('LicenseRef-REE-2.0')
+depends=('glibc')
+makedepends=('squashfs-tools')
+optdepends=('bluez: passing over Bluetooth')
+provides=("deckpass=$pkgver")
+conflicts=('deckpass')
+options=('!strip' '!debug')
+source=('deckpass' 'deckpass.desktop')
+source_x86_64=("Deckpass-$pkgver-x86_64.AppImage::$url/releases/download/v$pkgver/Deckpass-x86_64.appimage")
+source_aarch64=("Deckpass-$pkgver-aarch64.AppImage::$url/releases/download/v$pkgver/Deckpass-aarch64.appimage")
+noextract=("Deckpass-$pkgver-x86_64.AppImage" "Deckpass-$pkgver-aarch64.AppImage")
+sha256sums=('c897a338fad367721977a34cebbbb3440c3abd83e678d1b4bcfc02a377b08d66'
+            'eb2f8551efc212b21cc406bc4cd6bf5e907827d3af52db80ccb56bf4744718bf')
+sha256sums_x86_64=('8e9e701ab8bd1da7db91f04d9eab1a2854f8207ede21cd0ea646546186da4703')
+sha256sums_aarch64=('b8abbadad058727a5b6c9c0d9ed65d2f6617104e7bfa21e52349b269112f589f')
+
+prepare() {
+  # an AppImage is a small program with a compressed folder stuck on the end: unpack the folder
+  # without running it, so it also works when building for the other processor
+  local image="Deckpass-$pkgver-$CARCH.AppImage" at size count
+  at=$(od -An -t u8 -j 40 -N 8 "$image" | tr -d ' ')
+  size=$(od -An -t u2 -j 58 -N 2 "$image" | tr -d ' ')
+  count=$(od -An -t u2 -j 60 -N 2 "$image" | tr -d ' ')
+  rm -rf squashfs-root
+  unsquashfs -q -n -o $((at + size * count)) -d squashfs-root "$image"
+}
+
+package() {
+  install -d "$pkgdir/opt/deckpass"
+  cp -a squashfs-root/{AppRun,app,python} "$pkgdir/opt/deckpass/"
+  chmod -R u=rwX,go=rX "$pkgdir/opt/deckpass"
+  install -Dm755 deckpass "$pkgdir/usr/bin/deckpass"
+  install -Dm644 deckpass.desktop "$pkgdir/usr/share/applications/deckpass.desktop"
+  install -Dm644 squashfs-root/deckpass.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/deckpass.png"
+  install -Dm644 squashfs-root/LICENSE.md "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
+}

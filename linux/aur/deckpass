@@ -1,0 +1,5 @@
+#!/bin/sh
+# How the packaged game starts. APPIMAGE tells it which file to run again, for the
+# background helper and ADD TO STEAM.
+export APPIMAGE=/usr/bin/deckpass
+exec /opt/deckpass/AppRun "$@"
