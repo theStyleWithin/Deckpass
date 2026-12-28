@@ -247,6 +247,9 @@ def room(s, tick, styles, counter=0, name="Cafe Deckadia"):
     rect(s, 206, 52, 228, 6, WOOD_L, INK); rect(s, 210, 58, 220, 22, WOOD_D, INK)
     for x in range(218, 420, 26):
         rect(s, x, 62, 18, 14, GOLD if counter > 1 else WOOD, INK)
+    import bakecase                                     # baked goods under glass, right-hand end
+    s.blit(pygame.transform.scale(bakecase.picture().subsurface((0, 8, bakecase.WIDE, bakecase.HIGH - 8)), (70, 22)),
+           (359, 58))
     for x in (99, 196, 444, 541):
         rect(s, x, 0, 1, 8, INK)
         pygame.draw.polygon(s, LIGHTS[styles["lights"]], [(x - 3, 8), (x + 3, 8), (x + 7, 14), (x - 7, 14)])

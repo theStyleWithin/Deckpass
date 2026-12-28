@@ -143,6 +143,10 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 ![Free camera](docs/screens/free-camera.png)
 ![Ordering at your own table](docs/screens/order.png)
 
+### The bakery case
+
+The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
+
 ### Jumping
 
 In third person your visitor can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch, and **+** to go back.

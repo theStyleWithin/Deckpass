@@ -13,6 +13,7 @@ import pygame
 import art
 import avatar
 import awards
+import bakecase
 import bonk
 import clock
 import daylight
@@ -628,6 +629,12 @@ class RoamScreen(View):
             if t <= 4 or not COUNTER_X[0] <= x <= COUNTER_X[1]:
                 continue
             foot = self.horizon + LENS * h / t
+            along = int(x - (COUNTER_X[1] - bakecase.WIDE))
+            if 0 <= along < bakecase.WIDE and cz > COUNTER_Z:       # the bakery case, seen from the front
+                top = self.horizon + LENS * (h - COUNTER_HIGH) / t
+                column = bakecase.picture().subsurface((along, 0, 1, bakecase.HIGH))
+                s.blit(pygame.transform.scale(column, (2, max(1, int(foot) - int(top)))), (u, int(top)))
+                continue
             for high, deep, colour in ((COUNTER_HIGH, COUNTER_HIGH, (104, 62, 40) if x // 22 % 2 else (90, 52, 34)),
                                        (COUNTER_HIGH, 8, (176, 122, 72)), (COUNTER_HIGH, 3, (222, 170, 104)),
                                        (5, 5, (50, 30, 24))):

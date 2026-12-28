@@ -16,6 +16,7 @@ import pygame  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
 import art  # noqa: E402
+import bakecase  # noqa: E402
 
 OUT = ROOT / "assets" / "hd"
 SS = 2
@@ -467,6 +468,10 @@ def paint_counter(level):
     reset()
     front = planks(200, 30, (110, 66, 42), 30, 20)
     front[:3, :, :3] = (208, 156, 72); front[-4:, :, :3] = (50, 30, 24)
+    # the bakery case: the right-hand end of the front, painted finer than the planks
+    front = front.repeat(2, axis=0).repeat(2, axis=1)
+    goods = pygame.transform.scale(bakecase.picture().subsurface((0, 8, bakecase.WIDE, bakecase.HIGH - 8)), (104, 54))
+    front[6:, -104:, :3] = pygame.surfarray.array3d(goods).swapaxes(0, 1)
     box(-4.6, 4.6, 0, 1.25, 9.1, 10.0, front, planks(200, 16, (168, 112, 66), 8, 40), solid((86, 52, 34)))
     case = solid((238, 200, 130), 70, 22, 3)
     for i, x in enumerate(range(5, 62, 11)):
@@ -480,7 +485,7 @@ def paint_counter(level):
         box(x, x + .2, 1.55, 1.75, 9.4, 9.45, solid((60, 40, 40)), solid((60, 40, 40)), solid((60, 40, 40)))
 
     # stools
-    for x in (-3.5, -2.0, 2.0, 3.5):
+    for x in (-3.5, -2.0, 1.45):            # none in front of the bakery case
         cylinder(x, 8.55, 0, .6, .09, solid((86, 66, 50)), disc((86, 66, 50), (60, 44, 34), 12, False), 6)
         cylinder(x, 8.55, .6, .75, .36, solid((150, 52, 60)), disc((186, 72, 74), (208, 156, 72), 20, False), 10)
 
