@@ -175,7 +175,7 @@ Each device logs only itself, into one small compressed file named after it (`de
 
 ### Controller
 
-**CONTROLLER**, on the left of the main screen, shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, arranging, kitchen, activity pages, and journal and dates.
+**CONTROLLER**, on the left of the main screen, shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, arranging, kitchen, activity pages, journal and dates, music and closet.
 
 ### Steam Deck trackpad
 

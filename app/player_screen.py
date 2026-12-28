@@ -28,7 +28,8 @@ def removable_drive():
 
 
 class PlayerScreen(Screens):
-    def __init__(self, player, data, on_volume, on_done):
+    def __init__(self, player, data, on_volume, on_done, button_name=None):
+        self.button_name = button_name or (lambda action: action.upper())      # as printed on your controller
         self.player, self.data = player, data
         self.library = player.library
         self.on_volume, self.on_done = on_volume, on_done
@@ -216,7 +217,7 @@ class PlayerScreen(Screens):
         (self.draw_lofi if self.tab == "lofi" else self.draw_mine)()
         self.draw_controls()
         # a note takes the hint's line, so the two never sit on top of each other
-        center(canvas, 320, 374, self.note or "X: REMOVE FROM LIBRARY. THE FILE STAYS.",
+        center(canvas, 320, 374, self.note or f"{self.button_name('x')}: REMOVE FROM LIBRARY. THE FILE STAYS.",
                ROSE if self.note else WOOD_L)
         self.outline()
 

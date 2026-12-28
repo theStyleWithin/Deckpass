@@ -559,7 +559,7 @@ class App:
         elif name == "calendar":
             self.screen = calendar_screen.CalendarScreen(self, self.screen)
         elif name == "music":
-            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
+            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player, self.button_name)
         elif name == "book":
             self.screen = BookScreen(self, self.screen)
         elif name == "card" and self.guest(arg):

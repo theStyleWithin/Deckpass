@@ -12,7 +12,8 @@ from ui import View
 TABS = (("xbox", "XBOX"), ("playstation", "PLAYSTATION"), ("nintendo", "NINTENDO"),
         ("deck", "STEAM DECK"), ("keyboard", "KEYBOARD"))
 PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "CHESS"), ("arrange", "ARRANGE"),
-         ("kitchen", "KITCHEN"), ("activity", "ACTIVITY"), ("journal", "JOURNAL"))
+         ("kitchen", "KITCHEN"), ("activity", "ACTIVITY"), ("journal", "JOURNAL"),
+         ("music", "MUSIC"), ("closet", "CLOSET"))
 # what each thing does in each part of the game; anything not named is not used there
 DOES = {
     "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "MUSIC", "start": "ARRANGE THE CAFE",
@@ -36,6 +37,11 @@ DOES = {
                  "dpad": "MOVE THE HIGHLIGHT"},
     "journal": {"a": "PRESS WHAT IS LIT", "b": "BACK", "l": "PAGE OR MONTH BACK", "r": "PAGE OR MONTH ON",
                 "start": "BACK", "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
+    "music": {"a": "PRESS WHAT IS LIT", "b": "BACK", "x": "REMOVE FROM LIBRARY", "y": "CLOSE THE PLAYER",
+              "l": "PAGE BACK", "r": "PAGE ON", "start": "CLOSE THE PLAYER", "ls_move": "MOVE THE HIGHLIGHT",
+              "dpad": "MOVE THE HIGHLIGHT"},
+    "closet": {"a": "PRESS WHAT IS LIT", "b": "DONE", "l": "TAB BACK", "r": "TAB ON", "start": "DONE",
+               "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
 }
 NOT_USED = "NOT USED HERE"
 KEYS = (("SPACE, ENTER", "a"), ("ESC", "b"), ("X", "x"), ("Y", "y"), ("Q", "l"), ("E", "r"), ("TAB", "start"),
@@ -176,9 +182,9 @@ class ButtonMapScreen(View):
         for y, rows, picked, name in ((12, TABS, self.tab, "tab"), (34, PARTS, self.part, "part")):
             x = 18
             for n, (_, label) in enumerate(rows):
-                wide = art.width(label) + (22 if name == "tab" else 14)
+                wide = art.width(label) + (22 if name == "tab" else 7)
                 self.button(x, y, wide, label, (TEAL if name == "tab" else WOOD) if n == picked else BTN, name, n, h=20)
-                x += wide + (6 if name == "tab" else 4)
+                x += wide + (6 if name == "tab" else 2)
         rect(s, 18, 58, 604, 2, GOLD)
         kind, part = TABS[self.tab][0], PARTS[self.part][0]
         if kind == "keyboard":

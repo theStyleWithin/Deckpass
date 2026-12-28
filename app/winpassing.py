@@ -5,6 +5,7 @@ and take the same three steps, so either can pass the other. Only ever imported 
 """
 import asyncio
 import sys
+import time
 import uuid
 
 from bleak import BleakClient, BleakScanner
@@ -16,6 +17,7 @@ from winrt.windows.devices.radios import RadioAccessStatus, RadioState
 from winrt.windows.storage.streams import DataReader, DataWriter
 
 import card
+import debuglog
 import family
 import passcore
 from passcore import HEADER, HELLO, SERVICE, TICK, chunk_uuid
@@ -175,10 +177,18 @@ class Helper(passcore.Passer):
             self.note(f"PASS = FALSE at step '{self.stage}': {type(e).__name__}: {e}")
             return False
 
+    scanned = -1e9
+
     async def look(self):
-        for device in await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)),
-                                                  service_uuids=[SERVICE]):
+        found = await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)), service_uuids=[SERVICE])
+        if debuglog.on() and time.monotonic() - self.scanned >= 60:     # once a minute, for DEBUG MODE
+            self.scanned = time.monotonic()
+            self.note(f"scan: {len(found)} running Deckpass in range", False)
+            if not found:
+                self.note("PASS = FALSE: no other Deckpass seen", False)
+        for device in found:
             if self.due_again(device.address):
+                self.note("found another Deckpass nearby, connecting")
                 await self.met(device.address, lambda device=device: self.meet(device))
 
     def export(self):
