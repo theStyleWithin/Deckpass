@@ -4,7 +4,7 @@ StreetPass, revived for PC gamers on the Steam Deck.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test release, 0.1.0. [Download it here](https://github.com/theStyleWithin/Deckpass/releases/tag/v0.1.0).** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test release, 0.1.0. [Downloads are on the Releases page](https://github.com/theStyleWithin/Deckpass/releases).** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -289,7 +289,7 @@ Issues are public, so leave out names, addresses and anything else private.
 
 ## Download
 
-Get it from the [0.1.0 release](https://github.com/theStyleWithin/Deckpass/releases/tag/v0.1.0):
+Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/releases):
 
 - **Steam Deck and Linux PCs:** `Deckpass-x86_64.AppImage`
 - **ARM handhelds (experimental):** `Deckpass-aarch64.AppImage`
