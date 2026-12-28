@@ -88,7 +88,7 @@ Play time is recorded **on your device only**, for parents to check on their chi
 
 ## See it before you download it
 
-Screenshots from the current development build, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
+Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
 **The cafe**
 ![The cafe](docs/screens/cafe.png)
@@ -114,6 +114,9 @@ Screenshots from the current development build, running in demo mode with Steam 
 **Cafe passport**
 ![Passport](docs/screens/passport.png)
 
+**Achievements**
+![Achievements](docs/screens/awards.png)
+
 **Arrange and decorate it your way**
 ![Arrange mode](docs/screens/arrange.png)
 
@@ -137,6 +140,7 @@ Screenshots from the current development build, running in demo mode with Steam 
 ## What's in it
 
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
+- **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
 - **Profile cards:** your own picture and name, a short status, last game played, favorites and what you've played most lately.
 - **Show off your rig, lightly:** your card can say what you play on (Steam Deck, ROG Ally, Legion Go, AYN Thor or PC) and your OS. No graphics card, processor or memory details. Each can be hidden, and parents can lock both.
 - **A gate for visitors:** newcomers wait outside until you greet them or let everyone in. A doorman of our own turns blocked people away, and they never learn about it.
@@ -145,13 +149,23 @@ Screenshots from the current development build, running in demo mode with Steam 
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
+- **Achievements:** 20 to unlock, by passing people and by doing things in your cafe. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
 - **Music:** original lofi tracks, or your own music, played from where it already is.
-- **Tray icon (desktop mode):** a light shows whether Bluetooth is on, it can switch Bluetooth on for you if you allow it, and a notification counts the day's visitors.
+- **Tray icon (desktop mode):** a light shows whether Bluetooth is on, it can switch Bluetooth on for you if you allow it, it can switch the notification sound off, and a notification counts the day's visitors.
 - **Controllers:** Steam Deck and controller controls on every screen, plus touch, mouse and keyboard.
 
 No mascot, and no Mii's. Want them? Fork it and make your own.
+
+## Plugins, mods and your own fork
+
+There are no official plugins yet: it's an open slot. `PLUGINS` in the cafe lists what you add, and nothing runs until you switch it on. A plugin can do anything on your device that you can, so only add ones you trust. **Children's profiles reject plugins.** A mod is different, because it changes the game itself: check what a modded build does before a child plays it.
+
+**No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/claude/cafe-app/plugins) to an AI development agent. It has a ready prompt.
+
+Love Deckpass but don't want a cafe sim? You're allowed to turn your fork into a different game and keep the StreetPass-style passing. Please give it its own name, `Deckpass [your name here]` or `[your name here] Deckpass`, and don't pass it off as the official one.
 
 ## Testers wanted
 
