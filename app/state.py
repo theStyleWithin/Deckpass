@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+import looks
 from recipes import INGREDIENTS, NAMES, STAMPS
 
 # kind: (title, price, half width, height, y lowest, y highest, category)
@@ -378,6 +379,7 @@ class Cafe:
     def unlock_everything(self):
         tags = [f"{g}:{o[0]}" for g, options in STYLES.items() for o in options if o[2]]
         tags += [f"gear:{g[0]}" for g in GEAR]
+        tags += [looks.tag(key, v) for key, _, count in looks.CHOICES for v in range(count) if looks.price(key, v)]
         self.data["owned"] += [t for t in tags if t not in self.data["owned"]]
         self.data["counter"] = len(COUNTER)
         self.history.clear()

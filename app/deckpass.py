@@ -38,6 +38,7 @@ from library import Library  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
+from wardrobe import WardrobeScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 import state  # noqa: E402
 from state import Cafe  # noqa: E402
@@ -346,7 +347,8 @@ class App:
         family.set_active(self.root, before)        # passing stays on whoever last played
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
-        self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon)
+        self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon,
+                               wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
 
     def abandon(self):
@@ -368,7 +370,8 @@ class App:
     def open_setup(self, start="who"):
         self.screen = self.home
         others = self.me.data["role"] == "parent" and bool(family.children(self.root))
-        self.screens = Screens(self.me, on_done=self.close_setup, start=start, others=others)
+        self.screens = Screens(self.me, on_done=self.close_setup, start=start, others=others,
+                               wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
 
     def close_setup(self):
@@ -392,6 +395,8 @@ class App:
         """Buttons on the cafe screen, and moves between screens."""
         if name == "quit":
             self.running = False
+        elif name == "wardrobe":
+            self.screen = WardrobeScreen(self, self.screen)
         elif name == "me":
             self.open_setup()
         elif name == "parents":

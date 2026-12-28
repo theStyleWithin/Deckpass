@@ -3,27 +3,39 @@ import random
 
 import pygame
 
-from looks import CHOICES, clean
+import wear
+from looks import BASIC, PARTS, clean
 
 INK = (30, 16, 20)
-SKINS = [(250, 214, 184), (240, 192, 154), (214, 158, 114), (170, 112, 78), (122, 78, 56), (90, 58, 44)]
+# the first ones of each are the original free choices; the order matches the names in looks
+SKINS = [(250, 214, 184), (240, 192, 154), (214, 158, 114), (170, 112, 78), (122, 78, 56), (90, 58, 44),
+         (255, 232, 212), (228, 178, 132), (150, 96, 66), (70, 44, 36)]
 HAIR_COLOURS = [(44, 38, 56), (96, 58, 40), (158, 70, 48), (222, 168, 76), (206, 202, 210), (70, 110, 170),
-                (190, 90, 140), (70, 140, 110)]
+                (190, 90, 140), (70, 140, 110), (240, 240, 246), (24, 22, 30), (236, 190, 110), (196, 40, 70),
+                (240, 120, 40), (140, 200, 60), (60, 190, 196), (60, 70, 190), (164, 140, 216), (250, 140, 190),
+                (150, 30, 40), (170, 206, 236)]
 CLOTHES = [(58, 138, 128), (176, 76, 84), (92, 98, 162), (212, 160, 72), (90, 142, 88), (152, 88, 130),
-           (70, 70, 84), (226, 214, 196)]
-HAIR = ["SHORT", "LONG", "BUN", "SPIKY", "CURLY", "BOB"]
-HATS = ["NONE", "BEANIE", "CAP", "PHONES", "BOW"]
-EYES = [(86, 130, 160), (110, 80, 50), (80, 130, 90), (120, 100, 160)]
-assert [c for _, _, c in CHOICES] == [len(x) for x in (SKINS, HAIR, HAIR_COLOURS, EYES, CLOTHES, CLOTHES, HATS)]
+           (70, 70, 84), (226, 214, 196), (40, 36, 46), (244, 242, 240), (214, 48, 50), (240, 128, 44),
+           (248, 208, 56), (150, 200, 64), (40, 100, 62), (140, 216, 180), (110, 180, 232), (40, 52, 104),
+           (84, 66, 160), (188, 160, 224), (208, 52, 146), (244, 160, 180), (112, 76, 52), (222, 176, 60)]
+EYES = [(86, 130, 160), (110, 80, 50), (80, 130, 90), (120, 100, 160), (150, 116, 60), (120, 126, 136),
+        (210, 140, 30), (200, 40, 60), (40, 180, 190), (230, 100, 170), (232, 190, 50), (50, 56, 120)]
+SHOES = [(62, 36, 32), (30, 28, 36), (232, 228, 224), (190, 48, 52), (60, 90, 170), (236, 130, 170),
+         (226, 178, 56), (60, 130, 76), (120, 76, 160), (232, 124, 44), (176, 184, 200), (130, 210, 176)]
+HAIR = list(PARTS["hair"][3])
+HATS = list(PARTS["hat"][3])
+for _key, _list in (("skin", SKINS), ("hair", HAIR), ("colour", HAIR_COLOURS), ("eyes", EYES), ("top", CLOTHES),
+                    ("legs", CLOTHES), ("hat", HATS), ("shoes", SHOES)):
+    assert len(PARTS[_key][3]) == len(_list), _key
 
 
 def from_id(card_id):
     """A steady look for someone who has not made one: the same person, the same figure."""
     rng = random.Random(str(card_id))
-    look = {key: rng.randrange(count) for key, _, count in CHOICES}
+    look = {key: rng.randrange(count) for key, count in zip(BASIC, (6, 6, 8, 4, 8, 8, 5))}
     if rng.random() < .5:
         look["hat"] = 0
-    return look
+    return clean(look)
 
 
 def of(guest):
@@ -61,6 +73,8 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     extra = None if cap else HATS[look["hat"]]
     dark, lite = mul(hair, .66), mul(hair, 1.32) if max(hair) < 190 else (255, 244, 214)
 
+    name = {key: PARTS[key][3][look.get(key, 0)] for key in ("ears", "outfit", "glasses", "back")}
+    wear.back(s, name["back"], top)
     if cat:             # a tail, curling out behind
         for x, y in ((24, 36), (26, 34), (27, 31), (27, 28), (26, 26)):
             E(s, cat, (x, y, 5, 5))
@@ -75,8 +89,12 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     elif style == "CURLY":
         for x, y in ((3, 7), (2, 13), (6, 2), (12, 0), (19, 1), (23, 5), (24, 12), (4, 17), (22, 17)):
             E(s, dark, (x, y, 8, 8)); E(s, hair, (x + 1, y, 6, 6))
-    E(s, dark, (5, 1, 22, 22))
-    E(s, hair, (6, 1, 20, 19))
+    wear.hair_behind(s, style, hair, dark)
+    if style not in ("BALD", "BUZZ"):
+        E(s, dark, (5, 1, 22, 22))
+        E(s, hair, (6, 1, 20, 19))
+    else:
+        E(s, mul(skin, .84), (6, 2, 20, 20)); E(s, skin, (7, 2, 18, 18))
     if style == "SPIKY":
         for x in (5, 10, 15, 20):
             P(s, hair, [(x, 7), (x + 3, -1), (x + 8, 6)])
@@ -84,8 +102,7 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     G(s, skin, (8, 8, 16, 14), border_radius=6)
     G(s, mul(skin, .84), (20, 11, 4, 9), border_radius=2)
     G(s, mul(skin, .84), (13, 21, 6, 3))
-    P(s, hair, [(7, 7), (25, 7), (26, 14), (21, 9), (18, 12), (13, 9), (8, 14), (6, 13)])
-    P(s, lite, [(10, 4), (19, 3), (22, 6), (12, 7)])
+    wear.fringe(s, style, hair, lite, dark)
     for x in (11, 19):
         if mood == "sweet":             # big round eyes with a sparkle in each
             R(INK, x - 1, 13, 5, 4); R(INK, x, 12, 3, 6); R((96, 196, 150), x, 15, 3, 2)
@@ -144,14 +161,18 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
     else:
         left, right = 2 if step == 1 else 0, 2 if step == 2 else 0         # walking: one foot lifts
         R(legs, 9, 36, 14, 3); R(legs, 9, 38, 6, 7 - left); R(mul(legs, .72), 17, 38, 6, 7 - right)
-        G(s, (62, 36, 32), (7, 44 - left, 9, 4), border_radius=2); G(s, (62, 36, 32), (17, 44 - right, 9, 4), border_radius=2)
+        shoe = SHOES[look.get("shoes", 0)]
+        G(s, shoe, (7, 44 - left, 9, 4), border_radius=2); G(s, shoe, (17, 44 - right, 9, 4), border_radius=2)
     if device:          # their handheld, screen lit
         G(s, (40, 36, 52), (7, 31, 18, 9), border_radius=3)
         R((150, 235, 255), 11, 32, 10, 6); R((255, 255, 255), 12, 33, 3, 1)
         R((232, 90, 90), 22, 34, 2, 2); R((240, 200, 90), 8, 34, 2, 2)
         R(skin, 5, 35, 4, 4); R(skin, 23, 35, 4, 4)
+    wear.outfit(s, name["outfit"], top, sit)
+    wear.glasses(s, name["glasses"])
     # worn on the head
     accent = CLOTHES[(look["top"] + 3) % len(CLOTHES)]
+    wear.ears(s, name["ears"], hair, skin)
     if cap:
         G(s, mul(cap, .7), (4, 6, 24, 4), border_radius=2); G(s, cap, (7, 0, 18, 8), border_radius=3)
         R((240, 196, 92), 7, 5, 18, 2); G(s, (255, 224, 130), (14, 1, 4, 4), border_radius=1)
@@ -165,6 +186,8 @@ def figure(look, sit=False, device=False, apron=None, cap=None, arm=0, sad=False
             G(s, (60, 56, 76), (x, 10, 5, 9), border_radius=2); R(accent, x + 1, 12, 3, 5)
     elif extra == "BOW":
         P(s, accent, [(20, 1), (25, 4), (20, 8)]); P(s, accent, [(30, 1), (25, 4), (30, 8)]); R(mul(accent, .7), 24, 3, 3, 3)
+    elif extra and extra != "NONE":
+        wear.hat(s, extra, accent, hair, skin)
     if cat:             # ears
         for left in (7, 18):
             P(s, cat, [(left - 1, 8), (left + 3, -1), (left + 8, 6)])

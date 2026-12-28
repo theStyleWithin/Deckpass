@@ -26,8 +26,9 @@ class Screens(View):
 
     def __init__(self, me, pictures=None, game_list=None, on_done=None,
                  start="who", unlock=None, trusted=False, prompt=None, others=False,
-                 cancel=None):
+                 cancel=None, wardrobe=()):
         self.me, self.on_done = me, on_done
+        self.wardrobe = wardrobe            # what has been bought, so the maker offers it too
         self.d = me.data
         self.pictures = profile.find_pictures() if pictures is None else pictures
         self.games = games.installed() if game_list is None else game_list
@@ -245,8 +246,10 @@ class Screens(View):
             self.step, self.focus = "look", 0
         elif name == "change":
             key, by = arg
-            count = next(c for k, _, c in looks.CHOICES if k == key)
-            d["avatar"] = {**d["avatar"], key: (d["avatar"][key] + by) % count}
+            have = [v for v in range(len(looks.PARTS[key][3])) if looks.has(self.wardrobe, key, v)]
+            now = d["avatar"].get(key, 0)
+            step = have.index(now) if now in have else 0
+            d["avatar"] = {**d["avatar"], key: have[(step + by) % len(have)]}
         elif name == "surprise":
             self.surprise()
         elif name == "abandon":
@@ -418,7 +421,7 @@ class Screens(View):
         colours = {"skin": avatar.SKINS, "colour": avatar.HAIR_COLOURS, "eyes": avatar.EYES,
                    "top": avatar.CLOTHES, "legs": avatar.CLOTHES}
         names = {"hair": avatar.HAIR, "hat": avatar.HATS}
-        for n, (key, label, _) in enumerate(looks.CHOICES):
+        for n, (key, label, _) in enumerate(looks.CHOICES[:len(looks.BASIC)]):
             y = 52 + n * 34
             rect(s, 254, y, 306, 28, (250, 240, 214), INK)
             text(s, 260, y + 10, label, ROSE)
@@ -427,12 +430,10 @@ class Screens(View):
             if key in names:
                 center(s, 458, y + 10, names[key][mine[key]], INK)
             else:
-                wide = len(colours[key]) * 16
-                for i, colour in enumerate(colours[key]):
-                    x = 458 - wide // 2 + i * 16
-                    rect(s, x + 2, y + 8, 12, 12, colour, INK)
-                    if i == mine[key]:
-                        pygame.draw.rect(s, INK, (x, y + 6, 16, 16), 2)
+                word = f"TONE {mine[key] + 1}" if key == "skin" else looks.PARTS[key][3][mine[key]]
+                rect(s, 458 - art.width(word) // 2 - 10, y + 7, 14, 14, colours[key][mine[key]], INK)
+                center(s, 468, y + 10, word, INK)
+        center(s, 160, 330, "MORE IN THE CLOSET.", ROSE)
         self.button(254, 340, 148, "SURPRISE ME", WOOD, "surprise")
         self.button(412, 340, 148, "DONE", TEAL, "go", "who")
 

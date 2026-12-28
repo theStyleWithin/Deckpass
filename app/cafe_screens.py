@@ -12,6 +12,7 @@ import awards
 import backup
 import family
 import floor
+import frames
 import hd
 import life
 import recipes
@@ -560,6 +561,7 @@ class CafeScreen(View):
         d = app.me.data
         # an adult with no child to look after may put the parent button away (in setup)
         put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
+        self.button(4, 178, 70, "CLOSET", BTN, "wardrobe")
         top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))
                if not (put_away and b[1] == "parents")]
         for n, (label, name) in enumerate(top):
@@ -1078,6 +1080,7 @@ class CardScreen(View):
         pygame.draw.rect(s, GOLD, (173, 27, 294, 346), 1)
         rect(s, 187, 43, 70, 70, WOOD_L, INK)
         s.blit(app.picture(g, visible, 64), (190, 46))
+        frames.draw(s, (190, 46, 64, 64), avatar.of(g)["frame"])
         if app.me.rule("hide_names"):
             name = f"VISITOR {[x['id'] for x in app.everyone()].index(g['id']) + 1}"
         else:
@@ -1261,7 +1264,7 @@ class BookScreen(View):
             getattr(self, "draw_" + self.tab)(s)
             self.outline()
             return
-        text(s, 522 - art.width(f"{len(people)} MET"), 40, f"{len(people)} MET", WOOD)
+        center(s, 360, 347, f"{len(people)} MET", WOOD)
         if not people:
             center(s, 320, 180, "NOBODY YET.", WOOD)
             center(s, 320, 200, "PASS SOMEONE TO SIGN THE FIRST PAGE.", WOOD)
@@ -1272,6 +1275,7 @@ class BookScreen(View):
             visible = app.visible(g)
             rect(s, 118, y + 4, 26, 26, WOOD_L, INK)
             s.blit(app.picture(g, visible, 24), (119, y + 5))
+            frames.draw(s, (119, y + 5, 24, 24), avatar.of(g)["frame"])
             number = self.page * self.ROWS + n + 1
             name = f"VISITOR {number}" if app.me.rule("hide_names") else \
                 shown(g["name"], 16) if visible else "HIDDEN"

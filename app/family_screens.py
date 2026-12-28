@@ -5,6 +5,8 @@ import pygame
 
 import art
 import family
+import frames
+import looks
 import playtime
 from cafe_screens import antics_table
 from state import Cafe
@@ -31,6 +33,7 @@ def face(app, s, pid, me, x, y, size):
         image = art.picture(kind if kind in ART else "pet")
     rect(s, x - 3, y - 3, size + 6, size + 6, art.WOOD, INK)
     s.blit(pygame.transform.scale(image, (size, size)), (x, y))
+    frames.draw(s, (x, y, size, size), (looks.clean(me.data["avatar"]) or {}).get("frame", 0))
 
 
 class FamilyView(View):
