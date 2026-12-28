@@ -159,7 +159,8 @@ class Me:
 def find_pictures(home=None, limit=200):
     home = Path(home or Path.home())
     found = []
-    for top in (home / "Pictures", home / "Downloads"):
+    tops = [home / "Pictures", home / "Downloads"] + ([home / "OneDrive/Pictures"] if os.name == "nt" else [])
+    for top in tops:
         for folder, names, files in os.walk(top):
             names[:] = sorted(n for n in names if not n.startswith("."))
             if len(Path(folder).relative_to(top).parts) >= 2:

@@ -3,6 +3,7 @@
 Only these two words ever leave the device: a family from the list below, and the
 system's name. No serial numbers, model codes or specs are read into the card.
 """
+import os
 from pathlib import Path
 
 DEVICES = ("Steam Deck", "Steam Machine", "Steam Frame", "ROG Ally", "Legion Go", "AYN Thor", "PC")
@@ -17,11 +18,30 @@ def _read(path):
         return ""
 
 
+DMI = ("sys_vendor", "product_name", "product_version", "product_family", "board_name", "board_vendor")
+WINDOWS_DMI = ("SystemManufacturer", "SystemProductName", "SystemVersion", "SystemFamily", "BaseBoardProduct",
+               "BaseBoardManufacturer")         # the same six, as Windows names them
+
+
+def windows_dmi():
+    import winreg
+    found = dict.fromkeys(DMI, "")
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as key:
+            for name, theirs in zip(DMI, WINDOWS_DMI):
+                try:
+                    found[name] = str(winreg.QueryValueEx(key, theirs)[0]).strip()[:200]
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return found
+
+
 def device(root="/"):
+    windows = os.name == "nt" and root == "/"
     root = Path(root)
-    dmi = {name: _read(root / "sys/class/dmi/id" / name)
-           for name in ("sys_vendor", "product_name", "product_version", "product_family", "board_name",
-                        "board_vendor")}
+    dmi = windows_dmi() if windows else {name: _read(root / "sys/class/dmi/id" / name) for name in DMI}
     everything = " ".join(dmi.values()).lower()
     if dmi["sys_vendor"] == "Valve" and dmi["product_name"] in ("Jupiter", "Galileo"):
         return "Steam Deck"
@@ -45,6 +65,8 @@ def device(root="/"):
 
 def system(root="/"):
     """The system's name, such as SteamOS or Bazzite, without version numbers."""
+    if os.name == "nt" and root == "/":
+        return "Windows"
     for path in ("etc/os-release", "usr/lib/os-release"):
         for line in _read(Path(root) / path).splitlines():
             if line.startswith("NAME="):

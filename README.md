@@ -1,10 +1,10 @@
 # Deckpass
 
-StreetPass, revived for PC gamers on the Steam Deck.
+A cozy pixel cafe that is your gaming hub: plan your play sessions, keep a game journal, and pass other players nearby. It began as StreetPass, revived for PC gamers.
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test release, 0.1.0. [Downloads are on the Releases page](https://github.com/theStyleWithin/Deckpass/releases).** The game is playable and has been tried on a PC and a Steam Deck. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test release, 0.1.0. [Downloads are on the Releases page](https://github.com/theStyleWithin/Deckpass/releases).** The game is playable and the Linux build has been tried on a PC and a Steam Deck. The Windows build is new and has only been run under Wine, not yet on real Windows. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -70,7 +70,7 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 
 - **A person:** open their card and select `BLOCK`.
 - **A game:** open a card and select `BLOCK GAME`, then pick the game. It disappears from every card. (You only see this button when cards are not blurred, so not in child mode.)
-- After blocking a game you can save a short report. Nothing is sent. If you want to tell me about it, attach the file in [Issues](https://github.com/theStyleWithin/Deckpass/issues). The file is in `~/.local/share/deckpass/reports/` (open it from desktop mode).
+- After blocking a game you can save a short report. Nothing is sent. If you want to tell me about it, attach the file in [Issues](https://github.com/theStyleWithin/Deckpass/issues). The file is in `~/.local/share/deckpass/reports/` (open it from desktop mode). On Windows it is in `%LOCALAPPDATA%\Deckpass\reports\`.
 - **Changed your mind?** Select `PARENT`, then `PEOPLE` or `GAMES`, then `UNBLOCK`, then `SAVE + LOCK`.
 
 ### Stop swapping cards
@@ -79,7 +79,7 @@ Select `PARENT`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Pa
 
 ### Forgot your PIN?
 
-In desktop mode, delete the file `~/.local/share/deckpass/profile.json`. Then open the game, pick the first profile and set it up again with a new PIN (tick **parent or guardian** if you have child profiles). Cafes and visitors stay. That profile's name, settings and block lists are reset. A second parent's profile has its own file, in `~/.local/share/deckpass/profiles/`.
+In desktop mode, delete the file `~/.local/share/deckpass/profile.json`. Then open the game, pick the first profile and set it up again with a new PIN (tick **parent or guardian** if you have child profiles). Cafes and visitors stay. That profile's name, settings and block lists are reset. A second parent's profile has its own file, in `~/.local/share/deckpass/profiles/`. On Windows, look in `%LOCALAPPDATA%\Deckpass` instead (the portable copy: `DeckpassData\saves`).
 
 ### What this can't do
 
@@ -276,14 +276,20 @@ I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpa
 | Legion Go, including the Go 2 and Go S | Fitted for it, **needs testers** |
 | AYN Thor, running Linux such as ROCKNIX (not Android) | Experimental build, **needs testers** |
 
-The ROG Ally and Legion Go support expects Linux, such as SteamOS or Bazzite. There is no Windows version yet.
+The ROG Ally and Legion Go can use either build: Windows as they come, or Linux such as SteamOS or Bazzite. **The Windows build needs testers on all of them, and on an ordinary Windows PC.**
+
+### Windows testers
+
+I'm a Linux user, so I develop for **Linux first and Windows second**. There's a Windows version so that I'm not being stingy with who gets to play my games. I don't use Windows any more, so I never test on it.
+
+Windows testers are really appreciated. If you find bugs, errors, glitches, anything game-breaking or anything that breaks the immersion, please drop by and [report what you found in Issues](https://github.com/theStyleWithin/Deckpass/issues/new).
 
 **Found a bug on your device? [Report it in Issues](https://github.com/theStyleWithin/Deckpass/issues/new)** so I can improve things for your device. It helps to include:
 
 - your device and operating system
 - whether you were in Game Mode or desktop mode, docked or not
 - what you did, what you expected and what happened
-- a screenshot, or the `error.log` file from `~/.local/share/deckpass/` if it crashed (check it for your username first)
+- a screenshot, or the `error.log` file if it crashed (check it for your username first). It is in `~/.local/share/deckpass/` on Linux and `%LOCALAPPDATA%\Deckpass\` on Windows
 
 Issues are public, so leave out names, addresses and anything else private.
 
@@ -293,8 +299,12 @@ Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/relea
 
 - **Steam Deck and Linux PCs:** `Deckpass-x86_64.AppImage`
 - **ARM handhelds (experimental):** `Deckpass-aarch64.AppImage`
+- **Windows 10 and 11, installed:** `Deckpass-setup-x64.exe`. It installs for you only, needs no administrator, and can start passing when you sign in.
+- **Windows 10 and 11, portable:** `Deckpass-portable-x64.exe`. Nothing is installed. It unpacks into a `DeckpassData` folder beside itself the first time, keeps your saves there, and passes only while the cafe is open.
 
-Allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh`.
+The Windows files are not code-signed, so Windows SmartScreen may warn that the publisher is unknown (**More info**, then **Run anyway**). Passing uses your PC's Bluetooth; some adapters can find others but can't be found.
+
+On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
 
 ## Good to know
 
@@ -304,7 +314,9 @@ Allow the file to run (in its properties, or with `chmod +x`), then open it. On 
 
 ## Removing Deckpass
 
-This removes the game and all its data, for every profile. It can't be undone. In desktop mode, choose **Quit** on the tray icon and close the game, then:
+**On Windows:** uninstall **Deckpass** from Settings, Apps. It asks whether to delete your saves too. For the portable copy, close the cafe and delete the exe and its `DeckpassData` folder.
+
+**On Linux:** this removes the game and all its data, for every profile. It can't be undone. In desktop mode, choose **Quit** on the tray icon and close the game, then:
 
 1. Stop and remove the background service:
 

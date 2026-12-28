@@ -102,6 +102,8 @@ def find_shots(home=None, limit=120):
     home = Path(home or Path.home())
     tops = [home / "Pictures", home / "Screenshots", home / "Downloads"]
     tops += home.glob(".local/share/Steam/userdata/*/760/remote/*/screenshots")
+    if os.name == "nt":         # Xbox Game Bar (Win+Alt+PrtScn) saves PNG to Videos\Captures; OneDrive moves folders
+        tops += [home / "Videos/Captures", home / "OneDrive/Pictures"]
     found = {}
     for top in tops:
         for folder, names, files in os.walk(top):

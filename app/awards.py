@@ -128,7 +128,7 @@ def ring(folder, again_after=20):
     Quiet if one rang moments ago, so a crowd does not turn into a racket.
     """
     path = Path(folder) / "chime.wav"
-    player = next((p for p in map(shutil.which, PLAYERS) if p), None)
+    player = "windows" if os.name == "nt" else next((p for p in map(shutil.which, PLAYERS) if p), None)
     last = getattr(ring, "last", -1e9)
     if not player or time.monotonic() - last < again_after:
         return False
@@ -140,6 +140,10 @@ def ring(folder, again_after=20):
                 out.setsampwidth(2)
                 out.setframerate(44100)
                 out.writeframes(chime().tobytes())
+        if player == "windows":
+            import winsound
+            winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            return True
         # the system's player needs the system's libraries, not the ones we carry
         env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
         subprocess.Popen([player, str(path)], env=env, stdin=subprocess.DEVNULL,
@@ -153,6 +157,11 @@ def ring(folder, again_after=20):
 def pop_up(text, title="Achievement unlocked"):
     """A system notification, sent on the side so the cafe never waits for it."""
     if os.environ.get("DECKPASS_NO_SERVICE"):
+        return
+    if os.name == "nt":
+        import winshell
+        from traycore import icon
+        winshell.toast(title, text, icon()[0])
         return
 
     async def send():
