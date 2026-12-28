@@ -57,7 +57,9 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 - Other players' pictures and names stay hidden.
 - Their status messages and game names are not shown.
 - A new visitor waits at the gate until you say OK.
-- Your child's card does not say what device they play on.
+- Your child's card does not say what device they play on, and never includes their cafe.
+- Other players' cafes can't be opened.
+- No mods or plugins, ever. Cheats stay off unless you turn on `ALLOW CHEATS` in that account's parental controls. They only change that child's own game.
 
 ### When someone new is waiting
 
@@ -104,8 +106,20 @@ Screenshots from the current development build in its HD look, running in demo m
 **The doorman turns blocked people away**
 ![The doorman](docs/screens/doorman.png)
 
+**Table service**
+![The waitress takes an order and the barista grumbles](docs/screens/table-service.png)
+
+**More to buy than you need**
+![The catalogue](docs/screens/catalogue.png)
+
+**Cheats, if you want them**
+![The cheats screen](docs/screens/cheats.png)
+
 **A visitor's profile card**
 ![Profile card](docs/screens/card.png)
+
+**Look round their cafe, if they chose to share it**
+![Another player's cafe](docs/screens/their-cafe.png)
 
 **The guest book**
 ![Guest book](docs/screens/guest-book.png)
@@ -131,6 +145,9 @@ Screenshots from the current development build in its HD look, running in demo m
 ![The built-in keyboard](docs/screens/keyboard.png)
 ![Choosing which games to show](docs/screens/setup-games.png)
 
+**Back up your profiles**
+![Export and import](docs/screens/backup.png)
+
 **Parental controls**
 ![Parental controls](docs/screens/parents.png)
 
@@ -144,6 +161,12 @@ Screenshots from the current development build in its HD look, running in demo m
 
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
+- **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
+- **Make it yours:** 13 tables, 11 plants, 13 decorations, 10 chair colours, 10 floors, 10 walls, 7 curtain colours (or none), 8 lamp colours, 10 paints and 10 things for the counter, all bought with coins you earn in the game.
+- **Built-in cheats:** for people who don't care about gaming ethically. Free mode, infinite coins, big heads and more. A child's account only gets them if a parent allows it, and never gets mods or plugins.
+- **A doorman with attitude:** he glares, smirks and tells strangers they shall not pass.
+- **A cafe with a life of its own:** visitors blink, hop, hum, nod off, chat across the table and get up to order. Everything they say is written into the game, never typed by a stranger.
+- **Share your cafe (off unless you switch it on):** put your furniture and colours on your card so people can look round. In `ARRANGE`, select `LAYOUTS`, then `CAFE ON MY CARD`. Then on a visitor's card, `THEIR CAFE` shows theirs.
 - **Make your visitor:** build the little pixel person that walks into other people's cafes (skin, hair, eyes, clothes and an extra). In `SETUP`, select `MY VISITOR`. Your profile picture stays too.
 - **Display:** fullscreen, windowed or borderless, under `DISPLAY`. In Steam's Game Mode, Steam decides the screen.
 - **Profile cards:** your own picture and name, a short status, last game played, favorites and what you've played most lately.
