@@ -299,8 +299,8 @@ Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/relea
 
 - **Steam Deck and Linux PCs:** `Deckpass-x86_64.AppImage`
 - **ARM handhelds (experimental):** `Deckpass-aarch64.AppImage`
-- **Windows 10 and 11, installed:** `Deckpass-setup-x64.exe`. It installs for you only, needs no administrator, and can start passing when you sign in.
-- **Windows 10 and 11, portable:** `Deckpass-portable-x64.exe`. Nothing is installed. It unpacks into a `DeckpassData` folder beside itself the first time, keeps your saves there, and passes only while the cafe is open.
+- **Windows 10 and 11, installed:** `Deckpass-Windows-Installer.zip`. Unzip it and run `Deckpass-setup-x64.exe`. It installs for you only, needs no administrator, and can start passing when you sign in.
+- **Windows 10 and 11, portable:** `Deckpass-Windows-Portable.zip`. Unzip it, put `Deckpass-portable-x64.exe` where you want your saves to live, and run it. Nothing is installed. It unpacks into a `DeckpassData` folder beside itself the first time, keeps your saves there, and passes only while the cafe is open.
 
 The Windows files are not code-signed, so Windows SmartScreen may warn that the publisher is unknown (**More info**, then **Run anyway**). Passing uses your PC's Bluetooth; some adapters can find others but can't be found.
 
