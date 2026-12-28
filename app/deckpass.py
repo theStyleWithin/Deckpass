@@ -17,7 +17,10 @@ import pygame  # noqa: E402
 from pygame._sdl2 import controller  # noqa: E402
 
 import art  # noqa: E402
+import awards  # noqa: E402
+import hd  # noqa: E402
 import pads  # noqa: E402
+import plugins  # noqa: E402
 import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
 from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
@@ -76,7 +79,9 @@ class App:
         self.demo = demo
         # the demo keeps its own cafe, so it never touches the real one
         self.root = folder / "demo" if demo else folder
+        self.plugins, self.restart = plugins.Plugins(self), False
         self.rain, self.screens, self.chosen = None, None, False
+        self.chime = None
         try:
             pygame.mixer.pre_init(44100, -16, 2, 1024)
             mixer = True
@@ -91,7 +96,8 @@ class App:
         self.sharp = None                  # a work surface for in-between screen sizes
         self.smooth_cost, self.smooth = 0.0, True
         pygame.display.set_caption("Deckpass")
-        self.canvas = pygame.Surface((W, H))
+        self.canvas = pygame.Surface((W, H), pygame.SRCALPHA)
+        self.scene_art = self.frame = None          # the HD room, and the room with the menus on it
         self.is_deck = pads.on_steam_deck()
         self.handheld = hardware.device() in ("ROG Ally", "Legion Go", "AYN Thor")
         self.is_docked = pads.docked()
@@ -126,6 +132,9 @@ class App:
         self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
         self.me = family.open_me(self.root, pid)
+        if self.plugins.ran and self.me.data["done"] and not self.plugins.allowed():
+            # plugin code is still in memory and cannot be taken back out: start clean
+            self.restart, self.running = True, False
         self.guests = Guests(self.folder)
         gone = [gid for gid in self.me.parent_blocks if gid in self.guests.all]
         for gid in gone:            # a parent blocked them since this cafe was last open
@@ -318,6 +327,10 @@ class App:
             self.screen = LayoutScreen(self, self.screen)
         elif name == "demo" and self.demo:
             self.add_demo_visitor()
+        elif name == "look":
+            self.data["look"] = "classic" if self.data["look"] == "hd" else "hd"
+            art.HD = self.hd_on()
+            self.save()
         elif name == "padtype":
             kinds = list(pads.TITLES)
             d = self.data
@@ -444,6 +457,38 @@ class App:
         if before != (d["pantry"], d["recipes"], d["stamps"]):
             self.save()
 
+    # ---- achievements ----------------------------------------------------------
+    def play_chime(self):
+        """The achievement sound, made the first time it is needed."""
+        if not self.sound_ok or not awards.sound_on(self.root):
+            return
+        if self.chime is None:
+            freq, _, channels = pygame.mixer.get_init()
+            self.chime = pygame.mixer.Sound(buffer=awards.chime(freq, channels).tobytes())
+        self.chime.play()
+
+    def check_awards(self):
+        """Unlock anything newly deserved, and say so: in the game, and outside it if asked."""
+        if not self.chosen or not self.me.data["done"]:
+            return
+        d = self.data
+        seats = len(self.cafe.seats())
+        seated = len(self.guests.all) - len(self.guests.at_gate()) - len(self.staff())
+        new = [k for k in awards.earned(d, list(self.guests.all.values()), self.me.cafe_name(),
+                                        self.player.current is not None, 0 < seats <= seated)
+               if k not in d["awards"]]
+        if not new:
+            return
+        d["awards"] += new
+        for k in new:
+            self.plugins.emit("award", k, awards.TITLES[k])
+        words = awards.TITLES[new[0]] if len(new) == 1 else f"{len(new)} ACHIEVEMENTS"
+        self.news.append(f"UNLOCKED: {words}")
+        if d["notify"]:
+            self.play_chime()
+            awards.pop_up(words.capitalize())
+        self.save()
+
     def turn_away(self, count=1):
         self.turned = min(3, self.turned + count)   # a few scenes, never a long parade
 
@@ -539,6 +584,7 @@ class App:
         else:
             self.news.append("SOMEONE IS AT THE GATE")
         del self.news[:-4]
+        self.plugins.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})
 
     def add_demo_visitor(self):
         n = self.demo_next
@@ -555,6 +601,8 @@ class App:
         g["demo"] = True
         self.save_guests()
         self.announce(g, counted)
+        if counted and self.data["notify"]:
+            self.play_chime()
 
     # ---- sound and saving ---------------------------------------------------
     def volume(self):
@@ -722,6 +770,12 @@ class App:
             self.collect()
         if self.tick % 120 == 0:
             self.is_docked = pads.docked()
+        if self.tick % 45 == 0 and not isinstance(self.screens, Screens):
+            self.check_awards()
+        if self.tick % 30 == 0 and self.chosen and not self.screens:
+            self.plugins.sync()
+        if not self.screens and self.chosen:
+            self.plugins.emit("tick")
         if self.screens or isinstance(self.screen, PickerScreen):
             return
         if self.news and time.monotonic() >= self.message_until:
@@ -738,8 +792,18 @@ class App:
             self.data["coins"] += earned * self.cafe.sale_value()
             self.save()
 
+    def hd_on(self):
+        return self.data["look"] == "hd" and hd.available()
+
+    def scene_surface(self):
+        if self.scene_art is None:
+            self.scene_art = pygame.Surface(hd.SIZE)
+        return self.scene_art
+
     def draw(self):
         s = self.canvas
+        art.HD, art.behind = self.hd_on(), None
+        art.menu_backdrop = lambda: hd.dim(self.data["styles"])
         if isinstance(self.screens, PlayerScreen):
             self.screen.draw(s)             # redrawn each frame, or the shade piles up to black
             self.screens.draw(s)
@@ -747,6 +811,8 @@ class App:
             self.screens.draw(s, self.my_picture())
         else:
             self.screen.draw(s)
+            if self.screen is self.home:
+                self.plugins.emit("draw", s)
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             # along the bottom, clear of cards; above the toolbar while arranging
@@ -755,6 +821,12 @@ class App:
                 y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
             center(s, 320, y + 5, self.message, CREAM)
+        if art.behind is not None:          # the painted room, with words and menus laid over it
+            if self.frame is None:
+                self.frame = pygame.Surface(hd.SIZE)
+            self.frame.blit(art.behind, (0, 0))
+            self.frame.blit(pygame.transform.scale(s, hd.SIZE), (0, 0))
+            s = self.frame
         ww, wh = self.window.get_size()
         scale = max(0.01, min(ww / W, wh / H))
         size = (max(1, int(W * scale)), max(1, int(H * scale)))
@@ -769,10 +841,21 @@ class App:
         some letter strokes 2 pixels wide and others 3. So enlarge by the next whole
         number and shrink that smoothly.
         """
-        whole, rest = divmod(size[0], W)
-        if not rest or size[0] < W or not self.smooth:
+        wide, high = s.get_size()
+        if size == (wide, high):
+            return s
+        if wide > W:                        # the HD frame: smooth it to the screen if that is quick
+            if not self.smooth:
+                return pygame.transform.scale(s, size)
+            started = time.perf_counter()
+            out = pygame.transform.smoothscale(s, size)
+            self.smooth_cost += 0.05 * (time.perf_counter() - started - self.smooth_cost)
+            self.smooth = self.smooth_cost < SMOOTH_LIMIT
+            return out
+        whole, rest = divmod(size[0], wide)
+        if not rest or size[0] < wide or not self.smooth:
             return pygame.transform.scale(s, size)
-        big = (W * (whole + 1), H * (whole + 1))
+        big = (wide * (whole + 1), high * (whole + 1))
         if not self.sharp or self.sharp.get_size() != big:
             self.sharp = pygame.Surface(big, 0, s)
         started = time.perf_counter()
@@ -826,6 +909,9 @@ def main():
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
         app.run(frames=10 if args.smoke else None)
+        if app.restart:     # same process and lock, so nothing else can slip in
+            pygame.quit()
+            os.execv(sys.executable, [sys.executable, *sys.argv])
     except Exception:
         try:
             data_dir().mkdir(parents=True, exist_ok=True)

@@ -7,6 +7,7 @@ import art
 import family
 import playtime
 from art import (BTN, CREAM, DARK, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, text)
+from cafe_screens import dim_behind
 from guests import Guests
 from ui import View
 
@@ -37,7 +38,7 @@ class FamilyView(View):
 
     def panel(self, s, x, y, w, h):
         self.s, self.buttons = s, []
-        s.fill(DARK)
+        dim_behind(self.app, s)
         rect(s, x, y, w, h, CREAM, INK)
         pygame.draw.rect(s, GOLD, (x + 3, y + 3, w - 6, h - 6), 1)
 

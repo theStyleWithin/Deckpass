@@ -40,3 +40,10 @@ The pixel letters are from font8x8_basic by Daniel Hepper, which is in the publi
 
 Run from source with `pygame-ce`, `dbus-fast` and `cryptography` installed: `python app/deckpass.py --windowed`
 Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
+
+## HD look and achievements
+
+- `python3 tools/paint_rooms.py` (from the repo root; needs numpy and scipy) repaints the room
+  layers in `assets/hd`. The game itself only needs pygame. Without those pictures it uses the classic look.
+- `awards.py` holds the achievements and their chime, which is made in code.
+- `plugins.py` loads plugins; `plugins/` at the repo root has the guide, the AI prompt and an example.

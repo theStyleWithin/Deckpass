@@ -15,10 +15,11 @@ from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_property, method, signal
 
 from store import read_json
+import awards
 
 WATCHER = "org.kde.StatusNotifierWatcher"
 ITEM_PATH, MENU_PATH = "/StatusNotifierItem", "/MenuBar"
-STATUS, VISITORS, OPEN, PAUSE, QUIT, BLUETOOTH, LIGHT = 1, 2, 3, 4, 5, 6, 7
+STATUS, VISITORS, OPEN, PAUSE, QUIT, BLUETOOTH, LIGHT, SOUND = 1, 2, 3, 4, 5, 6, 7, 8
 
 CUP = ["......................",
        "......s....s..........",
@@ -137,11 +138,12 @@ class Menu(ServiceInterface):
         self.tray, self.revision = tray, 1
 
     def entries(self):
-        status, visitors, paused, _, radio = self.tray.shown
+        status, visitors, paused, _, radio, _ = self.tray.shown
         light = "🟢 Bluetooth is on" if radio else "🔴 Bluetooth is off"
         return {LIGHT: (light, False), STATUS: (status, False), VISITORS: (visitors, False), OPEN: ("Open Deckpass", True),
                 PAUSE: ("Resume passing" if paused else "Pause passing", True),
                 BLUETOOTH: ("Turn Bluetooth on for me", True),
+                SOUND: ("Notification sound", True),
                 QUIT: ("Quit until next start", True)}
 
     def props(self, number):
@@ -152,6 +154,9 @@ class Menu(ServiceInterface):
         if number == BLUETOOTH:
             props["toggle-type"] = Variant("s", "checkmark")
             props["toggle-state"] = Variant("i", int(self.tray.shown[3]))
+        if number == SOUND:
+            props["toggle-type"] = Variant("s", "checkmark")
+            props["toggle-state"] = Variant("i", int(self.tray.shown[5]))
         return props
 
     @dbus_property(access=PropertyAccess.READ)
@@ -225,7 +230,8 @@ class Tray:
         self.bus, self.note_id, self.sending = None, 0, None
 
     def read(self):
-        """(status line, visitors line, paused by you, may switch Bluetooth on, Bluetooth is on)"""
+        """(status line, visitors line, paused by you, may switch Bluetooth on, Bluetooth is on,
+        notification sound is on)"""
         paused = (self.folder / "paused").exists()
         saved = read_json(self.folder / "status.json", {})
         state = saved.get("state")
@@ -238,7 +244,8 @@ class Tray:
         except OSError:
             waiting = 0
         visitors = {0: "No new visitors", 1: "1 visitor waiting"}.get(waiting, f"{waiting} visitors waiting")
-        return status, visitors, paused, (self.folder / "bluetooth-on").exists(), saved.get("bluetooth") is True
+        return status, visitors, paused, (self.folder / "bluetooth-on").exists(), saved.get("bluetooth") is True, \
+            awards.sound_on(self.folder)
 
     def refresh(self):
         now = self.read()
@@ -266,6 +273,9 @@ class Tray:
                 flag.touch()
                 self.asking = asyncio.ensure_future(self.helper.turn_on())
             self.refresh()
+        elif number == SOUND:
+            awards.switch_sound(self.folder)
+            self.refresh()
         elif number == QUIT:
             self.on_quit()
 
@@ -283,6 +293,10 @@ class Tray:
 
     def notify(self, count):
         """A system notification that counts up, replacing itself instead of piling up."""
+        # the owner of the cafe that is passing chose whether to hear about it
+        self.chime = read_json(self.helper.folder / "cafe.json", {}).get("notify") is True
+        if self.chime and awards.sound_on(self.folder):
+            awards.ring(self.helper.folder)
         if self.bus:
             self.sending = asyncio.ensure_future(self._notify(count))
 
@@ -293,7 +307,8 @@ class Tray:
                 destination="org.freedesktop.Notifications", path="/org/freedesktop/Notifications",
                 interface="org.freedesktop.Notifications", member="Notify", signature="susssasa{sv}i",
                 body=["Deckpass", self.note_id, "", text, "", [],
-                      {"desktop-entry": Variant("s", "deckpass")}, -1])), 10)
+                      {"desktop-entry": Variant("s", "deckpass"),
+                       "suppress-sound": Variant("b", self.chime)}, -1])), 10)
             if reply.message_type != MessageType.ERROR:
                 self.note_id = reply.body[0]
         except Exception as e:      # no notification service: nothing to show it on

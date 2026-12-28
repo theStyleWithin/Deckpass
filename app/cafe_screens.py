@@ -4,7 +4,10 @@ import time
 import pygame
 
 import art
+import avatar
+import awards
 import family
+import hd
 import recipes
 import report
 import pads
@@ -19,8 +22,141 @@ def shown(value, limit=40):
     return "".join(c if c in art.FONT else "?" for c in value)[:limit]
 
 
-def draw_room(app, s):
+def dim_behind(app, s):
+    """A menu that fills the screen: the dimmed cafe behind it in HD, a plain colour if not."""
+    if art.HD:
+        s.fill((0, 0, 0, 0))
+        art.behind = hd.dim(app.data["styles"])
+    else:
+        s.fill(DARK)
+
+
+def draw_room_hd(app, s, spread):
+    """The same cafe, painted: the room on its own surface, the game's words and menus on s."""
+    cafe, data, tick = app.cafe, app.cafe.data, app.tick
+    styles = data["styles"]
+    scene = app.scene_surface()
+    s.fill((0, 0, 0, 0))
+    art.behind = scene
+    hd.room(scene, tick, styles)
+    if data["staff"] == "npc":
+        hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, arm=1), -1.5, .45, 10.45, 24)
+    else:
+        for x, g in zip(hd.STAFF_X, app.staff()[:3]):
+            hd.place(scene, hd.figure(avatar.from_id(g["id"]), apron=hd.APRON), x, .45, 10.45, 24)
+    hd.counter_things(scene, styles, data["counter"], app.me.cafe_name())
+    seats = cafe.seats()
+    sitting = app.sitting(len(seats))
+    occupants = {seats[n]: g for n, g in sitting.items()}
+    order = sorted(range(len(cafe.pieces)),
+                   key=lambda n: (cafe.pieces[n]["kind"] != "rug", cafe.pieces[n]["y"]))
+    for i in order:
+        p = cafe.pieces[i]
+        z, sx = hd.depth_of(p["y"]), hd.across(p["x"], spread)
+        per = hd.per_unit(0, z)
+        kind = p["kind"]
+        if kind == "rug":
+            hd.lie(scene, *hd.decor(kind, p["paint"], styles["lights"]), sx, z, 3.4, 2.0)
+            continue
+        away = (sx - 640) / 640          # shadows fall away from the chandelier
+        if ITEMS[kind][6] != "tables":
+            hd.shadow(scene, sx + away * 20, z, ITEMS[kind][2] / 8 + .5, 140)
+            size = {"jukebox": 15, "shelf": 19, "palm": 18}.get(kind, 17)
+            sprite = hd.decor(kind, p["paint"], styles["lights"])
+            hd.stand(scene, *sprite, sx, hd.project(0, 0, z)[1], per / size)
+            if kind in ("lamp", "jukebox"):
+                hd.glow(scene, sx, hd.project(0, 1.9, z)[1], 70, hd.LAMPS[styles["lights"]], .7)
+            continue
+        hd.lie(scene, *hd.mat(), sx, z, 3.4, 2.1)
+        hd.shadow(scene, sx + away * 60, z - .25, 2.8, 90)
+        hd.shadow(scene, sx, z - .1, 2.1, 170)
+        hd.glow(scene, sx, hd.project(0, 0, z)[1], round(2.3 * per), (130, 66, 30), 1.0, flat=True)
+        for side in (-1, 1):
+            cx = sx + side * hd.SEAT * per
+            hd.shadow(scene, cx, z + .15, .9, 140)
+            hd.stand(scene, *hd.chair(art.CHAIRS[styles["chairs"]]), cx, hd.project(0, 0, z + .28)[1], per / 21)
+            g = occupants.get((i, side))
+            if g:
+                holding = int(g["id"][-1], 16) % 4 != 3
+                hd.stand(scene, *hd.figure(avatar.from_id(g["id"]), sit=True, device=holding),
+                         cx, hd.project(0, .46, z + .1)[1], hd.per_unit(.46, z) / 27)
+                if holding:
+                    hd.glow(scene, cx, hd.project(0, 1.2, z)[1], 34, (90, 180, 255), .55)
+        foot = hd.project(0, 0, z - .2)[1]
+        hd.stand(scene, *hd.table(kind, p["paint"]), sx, foot, per / 31)
+        top = foot - 33 * per / 31         # the middle of the table top
+        hd.stand(scene, *hd.candle(), sx + 3, top + 2, per / 30)
+        flicker = .85 + .15 * ((tick // 3 + i * 5) % 7) / 6
+        candle_y = top - 9 * per / 30
+        hd.glow(scene, sx + 3, candle_y, 54, (255, 150, 60), flicker)
+        scene.fill((150, 110, 60), (round(sx - 8), round(candle_y), 22, 1), special_flags=pygame.BLEND_RGB_ADD)
+        hd.stand(scene, *hd.treat(i % 3), sx + (.4 if i % 2 else -.45) * per, top + .34 * per, per / 28)
+        there = [side for side in (-1, 1) if (i, side) in occupants]
+        for side in there:
+            hd.stand(scene, *hd.cup(), sx + side * .48 * per, top + .16 * per, per / 26)
+        if there:
+            hd.steam(scene, sx + there[0] * .48 * per, top - .1 * per, tick, i * 3)
+    scene.blit(*hd.layer("gate"))
+    for x in (-1.64, 1.66):
+        lx, ly = hd.project(x, 1.75, -.48)
+        hd.glow(scene, lx, ly, 56, (255, 170, 70), .9)
+    waiting = app.guests.at_gate()
+    for n, g in reversed(list(enumerate(waiting[:8]))):
+        x, y, z = hd.WAITING[n]
+        hd.shadow(scene, hd.project(x, y, z)[0], z, .9)
+        hd.place(scene, hd.figure(avatar.from_id(g["id"]), device=n % 3 == 1), x, y, z, 27)
+    if app.scene:
+        see_off_hd(app, scene)
+    else:
+        hd.shadow(scene, hd.project(1.05, 0, .05)[0], .05, 1.1)
+        hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP), 1.05, 0, .05, 24)
+    hd.finish(scene, tick, styles)
+    if app.scene:
+        see_off_words(app, s)
+    return sitting
+
+
+def see_off_at(app):
+    gone = 120 - app.scene
+    return gone, 1.6 + max(0, gone - 35) * .09
+
+
+def see_off_hd(app, scene):
+    gone, x = see_off_at(app)
+    hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, arm=1), -.1, 0, .2, 24)
+    if x < 9.6:
+        hd.place(scene, hd.figure(hd.STRANGER, sad=gone > 20), x, -.35, -1.3, 27)
+        if gone > 20:
+            sx, sy = hd.project(x, 1.0, -1.3)
+            for side in (-34, 34):
+                pygame.draw.circle(scene, (130, 190, 250), (round(sx + side), round(sy + (app.tick * 4) % 22)), 5)
+
+
+def says(s, x, y, words, tail, tab=None, color=INK):
+    """A paper speech box on the menu canvas, with the speaker's name on a tab."""
+    w = art.width(words) + 20
+    foot = int(min(max(tail[0] - 8, x + 6), x + w - 22))     # the tail leaves from the near end
+    pygame.draw.polygon(s, CREAM, [(foot, y + 24), (foot + 16, y + 24), tail])
+    rect(s, x, y, w, 26, CREAM, INK)
+    text(s, x + 10, y + 8, words, color)
+    if tab:
+        rect(s, x + 8, y - 13, art.width(tab) + 14, 16, WOOD, INK)
+        text(s, x + 15, y - 10, tab, CREAM)
+
+
+def see_off_words(app, s):
+    gone, x = see_off_at(app)
+    sx, sy = hd.project(-.1, 2.3, .2)
+    says(s, int(sx / 2) - 140, int(sy / 2) - 36, "YOU SHALL NOT PASS!", (sx / 2 - 6, sy / 2), "DOORMAN", ROSE)
+    if 35 < gone and x < 8:
+        sx, sy = hd.project(x, 1.9, -1.3)
+        says(s, int(sx / 2) - 4, int(sy / 2) - 34, "...AW.", (sx / 2 + 2, sy / 2 - 2), color=(90, 120, 170))
+
+
+def draw_room(app, s, arranging=False):
     """The cafe with its furniture and whoever is seated. Returns {seat: guest}."""
+    if art.HD:
+        return draw_room_hd(app, s, hd.TIGHT if arranging else hd.WIDE)
     cafe, data = app.cafe, app.cafe.data
     art.room(s, app.tick, data["styles"], data["counter"], app.me.cafe_name())
     if data["staff"] == "npc":
@@ -85,6 +221,9 @@ class CafeScreen(View):
         self.app = app
 
     def act(self, name, arg=None):
+        if name == "plugins":
+            self.app.screen = PluginsScreen(self.app, self)
+            return
         self.app.action(name, arg)
 
     def press(self, button):
@@ -107,21 +246,35 @@ class CafeScreen(View):
         for n in sorted(sitting):
             i, side = seats[n]
             p = app.cafe.pieces[i]
-            self.spot((p["x"] + side * 38 - 12, p["y"] - 19, 24, 48), "card", sitting[n]["id"])
+            box = hd.seat_box(p, side) if art.HD else (p["x"] + side * 38 - 12, p["y"] - 19, 24, 48)
+            self.spot(box, "card", sitting[n]["id"])
+        if art.HD and app.data["staff"] == "guests":        # those behind the counter have cards too
+            for n, g in enumerate(app.staff()[:3]):
+                self.spot(hd.staff_box(n), "card", g["id"])
         waiting = app.guests.at_gate()
         if waiting:
             here = min(10, len(waiting))
             for n, g in enumerate(waiting[:8]):
-                self.spot((262 - n * 26, 358, 22, 40), "greet", n)
+                self.spot(hd.waiting_box(n) if art.HD else (262 - n * 26, 358, 22, 40), "greet", n)
             label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
             rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
             text(s, 556 - art.width(label) - 6, 384, label, GOLD)
             if not app.scene:
-                art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
+                if art.HD:          # beside the doorman, clear of the people waiting
+                    sx, sy = hd.project(1.05, 2.0, .05)
+                    says(s, int(sx / 2) + 22, int(sy / 2) - 30, "SOMEONE'S HERE!", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
+                else:
+                    art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
             self.button(4, 258, 70, "GREET", TEAL, "greet", "all")
             self.button(4, 288, 70, "LET ALL", WOOD, "letall")
-            center(s, 39, 316, "IN", CREAM)
-        coins(app, s, 8, 8)
+            if not art.HD:
+                center(s, 39, 316, "IN", CREAM)
+        if art.HD:
+            rect(s, 4, 3, 70, 22, (36, 20, 30), INK)
+            rect(s, 4, 345, 70, 34, (36, 20, 30), INK)
+        coins(app, s, 9 if art.HD else 8, 9 if art.HD else 8)
+        if app.plugins.allowed():
+            self.button(566, 244, 70, "PLUGINS", BTN, "plugins")
         for n, (label, name) in enumerate((("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))):
             self.button(4, 28 + n * 30, 70, label, BTN, name)
         if app.demo:
@@ -130,18 +283,26 @@ class CafeScreen(View):
             self.button(4, 154, 70, "FAMILY", ROSE, "family")
         if len(family.profiles(app.root)) > 1:
             self.button(4, 184, 70, "SWITCH", TEAL, "switch")
+        if hd.available():
+            self.button(4, 214, 70, "HD: ON" if art.HD else "HD: OFF", BTN, "look")
         for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + n * 30, 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
         a, _, x, y, _, _ = pads.LABELS[app.pad_kind()]
-        for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "ARRANGE"))):
-            center(s, 601, 112 + n * 30, label, GOLD)
-            center(s, 601, 124 + n * 30, what, CREAM)
+        if art.HD:      # small key tags on the buttons, so nothing covers the guests
+            for n, label in enumerate(("START", y, x)):
+                w = art.width(label) + 8
+                rect(s, 561 - w, 13 + n * 30, w, 14, (36, 20, 30), INK)
+                text(s, 565 - w, 15 + n * 30, label, GOLD)
+        else:
+            for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "ARRANGE"))):
+                center(s, 601, 112 + n * 30, label, GOLD)
+                center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
             center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM)
         if not sitting and not waiting and time.monotonic() >= app.message_until:
             center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
-        self.spot((232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
+        self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
         if was:                                      # keep the outline on the same thing
             for i, b in enumerate(self.buttons):
                 if b[1:] == was:
@@ -287,6 +448,17 @@ class ArrangeScreen(View):
         else:
             View.move(self, dx, dy)
 
+    def box(self, p):
+        """Where a piece is on screen."""
+        if art.HD:
+            return hd.piece_box(p)
+        half, height = ITEMS[p["kind"]][2:4]
+        return pygame.Rect(p["x"] - half, p["y"], half * 2, height)
+
+    def under(self, pos):
+        """The point of the room's floor being pointed at."""
+        return hd.floor_point(pos) if art.HD else pos
+
     # ---- pointer ------------------------------------------------------------
     def tap(self, pos):
         i = self.at(pos)
@@ -298,14 +470,16 @@ class ArrangeScreen(View):
             self.drop()
             self.grab(arg)
             p = self.cafe.pieces[arg]
-            self.grip = (pos[0] - p["x"], pos[1] - p["y"])
+            x, y = self.under(pos)
+            self.grip = (x - p["x"], y - p["y"])
         else:
             self.act(name, arg)
 
     def hover(self, pos):
         if self.grip and self.held:
             i, partner, _ = self.held
-            self.cafe.move(i, pos[0] - self.grip[0], pos[1] - self.grip[1], partner)
+            x, y = self.under(pos)
+            self.cafe.move(i, int(round(x - self.grip[0])), int(round(y - self.grip[1])), partner)
         elif not self.held:
             View.hover(self, pos)
 
@@ -319,13 +493,15 @@ class ArrangeScreen(View):
         self.s = s
         was = self.focused()[1:] if self.buttons else None
         self.buttons = []
-        draw_room(app, s)
+        draw_room(app, s, arranging=True)
         # rugs first, so whatever stands on one is picked before it
         for i, p in sorted(enumerate(cafe.pieces), key=lambda e: e[1]["kind"] != "rug"):
-            half, height = ITEMS[p["kind"]][2:4]
-            self.spot((p["x"] - half, p["y"], half * 2, height), "piece", i)
-        rect(s, 0, 0, 78, H, DARK)
-        rect(s, 562, 0, 78, H, DARK)
+            self.spot(self.box(p), "piece", i)
+        for x in (0, 562):
+            if art.HD:
+                rect(s, x, 0, 78, H, (44, 26, 34), INK)
+            else:
+                rect(s, x, 0, 78, H, DARK)
         coins(app, s, 8, 6)
         for n, name in enumerate(CATEGORIES):
             picked = n == self.category
@@ -374,13 +550,12 @@ class ArrangeScreen(View):
             if i is None:
                 continue
             p = cafe.pieces[i]
-            half, height = ITEMS[p["kind"]][2:4]
-            pygame.draw.rect(s, GUIDE if self.held else WHITE,
-                             (p["x"] - half - 3, p["y"] - 3, half * 2 + 6, height + 6), 2 if n == 0 else 1)
+            pygame.draw.rect(s, GUIDE if self.held else WHITE, self.box(p).inflate(6, 6), 2 if n == 0 else 1)
         if self.held:
             p = cafe.pieces[self.held[0]]
+            row = int(hd.project(0, 0, hd.depth_of(p["y"]))[1] / 2) if art.HD else p["y"] - 3
             for gx in range(82, 558, 8):
-                s.fill(GUIDE, (gx, p["y"] - 3, 4, 1))
+                s.fill(GUIDE, (gx, row, 4, 1))
 
     def draw_panel(self, category):
         s, data = self.s, self.cafe.data
@@ -414,10 +589,13 @@ class ArrangeScreen(View):
             elif picture:
                 clip = s.get_clip()
                 s.set_clip((567, y + 1, 68, 36))
-                art.icon(s, picture, 601, y + 1)
+                (hd.icon if art.HD else art.icon)(s, picture, 601, y + 1)
                 s.set_clip(clip)
             elif name == "counter":
                 center(s, 601, y + 14, "LV " + str(data["counter"] + 1), CREAM)
+            elif art.HD:
+                face = avatar.figure(hd.BARISTA, apron=hd.APRON)
+                s.blit(face, (584, y + 1), (0, 0, 34, 36))
             else:
                 face = pygame.Surface((24, 30), pygame.SRCALPHA)
                 art.barista(face, -227, -23)
@@ -635,7 +813,7 @@ class CardScreen(View):
 
 class BookScreen(View):
     ROWS = 7
-    TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"))
+    TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"), ("awards", "AWARDS"))
 
     def __init__(self, app, back):
         super().__init__()
@@ -654,6 +832,15 @@ class BookScreen(View):
             self.tab = arg
         elif name == "card":
             self.app.screen = CardScreen(self.app, arg, self)
+        elif name == "notify":
+            self.app.data["notify"] = not self.app.data["notify"]
+            self.app.save()
+            if self.app.data["notify"]:         # so you hear and see what you turned on
+                self.app.play_chime()
+                awards.pop_up("Pop-ups are on")
+        elif name == "sound":
+            awards.switch_sound(self.app.root)
+            self.app.play_chime()           # silent if it was just switched off
 
     def press(self, button):
         if button == "a":
@@ -679,8 +866,8 @@ class BookScreen(View):
             self.button(x, 34, w, label, TEAL if self.tab == key else WOOD, "tab", key)
             x += w + 6
         if self.tab != "guests":
-            getattr(self, "draw_" + self.tab)(s)
             self.button(442, 344, 84, "CLOSE", WOOD, "close")
+            getattr(self, "draw_" + self.tab)(s)
             self.outline()
             return
         text(s, 522 - art.width(f"{len(people)} MET"), 40, f"{len(people)} MET", WOOD)
@@ -732,6 +919,25 @@ class BookScreen(View):
         text(s, 116, 310, "VISITORS BRING INGREDIENTS.", WOOD)
         text(s, 116, 326, "EACH NEW DISH EARNS MORE COINS.", WOOD)
 
+    def draw_awards(self, s):
+        data = self.app.data
+        got = [a for a in data["awards"] if a in awards.KEYS]
+        text(s, 116, 66, f"{len(got)} OF {len(awards.AWARDS)} UNLOCKED", WOOD)
+        rect(s, 116, 80, 408, 2, GOLD)
+        for n, (key, title, _) in enumerate(awards.AWARDS):
+            x, y = 112 + (n // 10) * 210, 86 + (n % 10) * 23
+            done = key in got
+            rect(s, x, y, 206, 21, (250, 210, 130) if done else (235, 220, 192), INK)
+            center(s, x + 103, y + 6, title, INK if done else (150, 128, 108))
+            self.spot((x, y, 206, 21), "award", key)
+        here = self.focused()           # what the outlined one takes
+        how = next((a[2] for a in awards.AWARDS if here and a[0] == here[2]), "PICK ONE TO SEE HOW.")
+        center(s, 320, 322, how, ROSE)
+        on = data["notify"]
+        self.button(116, 344, 166, f"POP-UPS: {'ON' if on else 'OFF'}", TEAL if on else BTN, "notify")
+        loud = awards.sound_on(self.app.root)
+        self.button(290, 344, 134, f"SOUND: {'ON' if loud else 'OFF'}", TEAL if loud else BTN, "sound")
+
     def draw_passport(self, s):
         got = self.app.data["stamps"]
         text(s, 116, 66, f"{len(got)} OF {len(recipes.STAMPS)} STAMPS", WOOD)
@@ -744,6 +950,62 @@ class BookScreen(View):
             center(s, x + 48, y + 22, first, color)
             center(s, x + 48, y + 40, second, color)
         text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
+
+
+class PluginsScreen(View):
+    """A first, simple slot for plugins: see what is in the folder and switch each on."""
+    ROWS = 5
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back, self.page = app, back, 0
+
+    def act(self, name, arg=None):
+        if name == "close":
+            self.app.screen = self.back
+        elif name == "switch":
+            self.app.plugins.switch(arg)
+        elif name == "page":
+            self.page += 1
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "x", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        plugins = self.app.plugins
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        dim_behind(self.app, s)
+        rect(s, 100, 24, 440, 352, CREAM, INK)
+        text(s, 116, 40, "PLUGINS", WOOD)
+        rect(s, 116, 54, 408, 2, GOLD)
+        names = list(plugins.found())
+        pages = max(1, (len(names) + self.ROWS - 1) // self.ROWS)
+        self.page %= pages
+        if not names:
+            center(s, 320, 130, "NONE YET.", INK)
+            center(s, 320, 154, "THIS IS AN OPEN SLOT FOR YOUR OWN.", INK)
+            center(s, 320, 178, "THE GUIDE IS IN THE GITHUB PLUGINS FOLDER.", WOOD)
+        for n, name in enumerate(names[self.page * self.ROWS:][:self.ROWS]):
+            y = 66 + n * 40
+            rect(s, 116, y, 408, 34, (250, 240, 214), INK)
+            module = plugins.loaded.get(name, (None,))[0]
+            title = shown(str(getattr(module, "NAME", name)), 30)
+            about = "STOPPED BY AN ERROR" if name in plugins.broken else str(getattr(module, "ABOUT", ""))
+            text(s, 124, y + 6, title, INK)
+            text(s, 124, y + 20, shown(about, 38), ROSE if name in plugins.broken else WOOD)
+            on = name in plugins.on
+            self.button(458, y + 7, 58, "ON" if on else "OFF", TEAL if on else BTN, "switch", name)
+        center(s, 320, 276, "PLUGINS CAN DO ANYTHING ON THIS DEVICE.", ROSE)
+        center(s, 320, 290, "ONLY ADD ONES YOU TRUST.", ROSE)
+        center(s, 320, 310, "ADD THEM TO " + ("DECKPASS/DEMO/PLUGINS" if self.app.root.name == "demo"
+                                             else "DECKPASS/PLUGINS"), WOOD)
+        if pages > 1:
+            self.button(116, 344, 84, "MORE", BTN, "page")
+        self.button(440, 344, 84, "CLOSE", WOOD, "close")
 
 
 class LayoutScreen(View):

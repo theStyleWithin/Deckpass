@@ -322,7 +322,11 @@ class Screens(View):
 
     def draw(self, canvas, my_picture):
         self.s, self.buttons = canvas, []
-        canvas.fill(DARK)
+        if art.HD and art.menu_backdrop:
+            canvas.fill((0, 0, 0, 0))
+            art.behind = art.menu_backdrop()
+        else:
+            canvas.fill(DARK)
         if self.typing:
             self.draw_keyboard()
         elif self.step == "parents":

@@ -37,9 +37,9 @@ def default_state():
     pieces += [{"kind": "plant", "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
     return {"version": 2, "coins": 200, "pieces": pieces, "stored": {},
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto",
-            "shuffle": False, "repeat": "all", "styles": {g: o[0][0] for g, o in STYLES.items()},
+            "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": []}
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False}
 
 
 def bounds(kind):
@@ -85,10 +85,13 @@ def cleaned(saved):
     data["owned"] = [o for o in data["owned"] if isinstance(o, str)]
     if data["staff"] not in ("npc", "guests"):
         data["staff"] = "npc"
+    if data["look"] not in ("hd", "classic"):
+        data["look"] = "hd"
     if data["repeat"] not in ("all", "one", "off"):
         data["repeat"] = "all"
     for key, known in (("pantry", INGREDIENTS), ("recipes", NAMES), ("stamps", [s[0] for s in STAMPS])):
         data[key] = [v for v in known if v in data[key]]
+    data["awards"] = list(dict.fromkeys(a for a in data["awards"] if isinstance(a, str)))[:100]
     return data
 
 

@@ -51,6 +51,8 @@ find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 mkdir -p AppDir/app/music
 cp "$repo"/app/*.py AppDir/app/
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
+mkdir -p AppDir/app/hd
+cp "$repo"/assets/hd/*.png AppDir/app/hd/
 cp "$repo/LICENSE.md" AppDir/
 
 cat > AppDir/AppRun <<'RUN'

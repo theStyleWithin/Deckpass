@@ -45,7 +45,44 @@ def _letter(ch, color, k):
     return _drawn[key]
 
 
+HD = False      # set by the game each frame: framed panels, shadowed words, the painted room
+behind = None   # the 1280x800 picture to show behind the menus this frame, if any
+menu_backdrop = None  # makes the picture for menus that fill the screen
+_frames = {}
+
+
+def _shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c[:3])
+
+
+def _frame(w, h, color, outline):
+    """A panel or button: parchment or dark wood, with a gold line and corner studs."""
+    key = (w, h, color, outline)
+    if key not in _frames:
+        if len(_frames) > 600:
+            _frames.clear()
+        f = pygame.Surface((w, h), 0, 32)
+        for y in range(h):              # a little lighter at the top, darker at the foot
+            f.fill(_shade(color, 1.09 - .2 * y / h), (0, y, w, 1))
+        rng = random.Random(w * 1000 + h)
+        if sum(color) > 560:            # parchment speckle
+            for _ in range(w * h // 26):
+                f.fill(_shade(color, rng.choice((.94, .96, 1.03))), (rng.randrange(w), rng.randrange(h), 2, 1))
+        pygame.draw.rect(f, (24, 12, 18), (0, 0, w, h), 1)
+        inner = (206, 156, 80) if outline == INK else outline
+        pygame.draw.rect(f, inner, (1, 1, w - 2, h - 2), 1)
+        if w >= 40 and h >= 18:
+            for x in (1, w - 3):
+                for y in (1, h - 3):
+                    f.fill((255, 214, 120), (x, y, 2, 2))
+        _frames[key] = f
+    return _frames[key]
+
+
 def rect(s, x, y, w, h, color, outline=None):
+    if HD and outline and w >= 18 and h >= 14:
+        s.blit(_frame(w, h, tuple(color[:3]), tuple(outline[:3])), (x, y))
+        return
     s.fill(color, (x, y, w, h))
     if outline:
         pygame.draw.rect(s, outline, (x, y, w, h), 1)
@@ -63,6 +100,13 @@ def fit(value, limit):
 
 def text(s, x, y, string, color=INK, k=2):
     """k=2 is normal size and k=4 double; smaller than 2 can't be read, so don't use it."""
+    light = sum(color[:3]) > 560 or sum(color[:3]) > 480 and max(color[:3]) - min(color[:3]) >= 75
+    if HD and light:          # a shadow keeps light words readable over the room
+        at = x + k // 2
+        for ch in string:
+            if ch != " ":
+                s.blit(_letter(ch, (20, 8, 14), k), (at, y + k // 2))
+            at += 4 * k
     for ch in string:
         if ch != " ":
             s.blit(_letter(ch, tuple(color), k), (x, y))
