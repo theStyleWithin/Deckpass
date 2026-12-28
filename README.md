@@ -278,6 +278,12 @@ I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpa
 
 The ROG Ally and Legion Go can use either build: Windows as they come, or Linux such as SteamOS or Bazzite. **The Windows build needs testers on all of them, and on an ordinary Windows PC.**
 
+### Windows testers
+
+I'm a Linux user, so I develop for **Linux first and Windows second**. There's a Windows version so that I'm not being stingy with who gets to play my games. I don't use Windows any more, so I never test on it.
+
+Windows testers are really appreciated. If you find bugs, errors, glitches, anything game-breaking or anything that breaks the immersion, please drop by and [report what you found in Issues](https://github.com/theStyleWithin/Deckpass/issues/new).
+
 **Found a bug on your device? [Report it in Issues](https://github.com/theStyleWithin/Deckpass/issues/new)** so I can improve things for your device. It helps to include:
 
 - your device and operating system
