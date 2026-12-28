@@ -15,7 +15,7 @@ import floor
 import hd
 import looks
 import state
-from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
+from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, center, rect
 from ui import View
 
 W, H = 640, 400                 # the picture, before it is doubled
