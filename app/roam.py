@@ -21,6 +21,7 @@ import floor
 import hd
 import hop
 import looks
+import pat
 import punch
 import state
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
@@ -143,6 +144,10 @@ class RoamScreen(View):
         self.thud = None
         self.hopper = hop.Hopper()
         self.boings = {}
+        self.picking = False                    # you have D-padded to a button, so A presses it
+        self.context = ()                       # what is on offer just now, besides leaving
+        self.petting = None                     # [frames so far, her answer] while you pat her
+        self.petted = None                      # her last answer, so she does not repeat it
         self.bonked = {}                        # key -> [frames ago, times in a row, what they say]
         self.room, self.room_of = None, None
         self.picture = pygame.Surface((W, H))
@@ -188,8 +193,6 @@ class RoamScreen(View):
             def axis(which):
                 v = pad.get_axis(which) / 32767
                 return v if abs(v) > .25 else 0
-            forward += pad.get_button(pygame.CONTROLLER_BUTTON_DPAD_UP) - pad.get_button(pygame.CONTROLLER_BUTTON_DPAD_DOWN)
-            turn += pad.get_button(pygame.CONTROLLER_BUTTON_DPAD_RIGHT) - pad.get_button(pygame.CONTROLLER_BUTTON_DPAD_LEFT)
             forward -= axis(pygame.CONTROLLER_AXIS_LEFTY)
             side += axis(pygame.CONTROLLER_AXIS_LEFTX)
             turn += axis(pygame.CONTROLLER_AXIS_RIGHTX)
@@ -199,6 +202,8 @@ class RoamScreen(View):
 
     def step(self):
         forward, side, turn, tilt, rise = self.controls()
+        if forward or side or turn:             # off you go: A is for jumping again
+            self.picking = False
         if self.seat:                           # you can look around, not wander off
             forward = side = rise = 0
         self.mmm = max(0, self.mmm - 1)
@@ -225,16 +230,18 @@ class RoamScreen(View):
             x, z = self.x, self.z
         elif self.mode == "free":
             self.height = clamp(self.height + rise * 3.5, 24, TALL - 8)
-        elif self.mode == "third":
-            x, z = self.jump_about(dx, dz)
         else:
-            x, z = self.around(x, z)
+            x, z = self.jump_about(dx, dz)
         if not self.seat:
             self.x, self.z = clamp(x, X0 + 14, X1 - 14), clamp(z, Z0 + 14, Z1 + 20)
         self.armed = self.armed and bool(self.holding())
         self.held_for = self.held_for + 1 if self.armed else 0
         if self.held_for > punch.REPEAT:
             self.throw()                        # hold it down and keep swinging
+        if self.petting:
+            self.petting[0] += 1
+            if self.petting[0] >= pat.LASTS or "waitress" in self.brawl.hurt:
+                self.petting = None
         for key, state_ in list(self.bonked.items()):
             state_[0] += 1
             if state_[0] >= bonk.LASTS:
@@ -259,7 +266,7 @@ class RoamScreen(View):
         return any(pad.get_button(b) for pad in self.app.pads.values() for b in buttons)
 
     def jump_about(self, dx, dz):
-        """A frame of third-person moving: momentum, ledges and gravity. Gives the new place."""
+        """A frame of moving on your feet: momentum, ledges and gravity. Gives the new place."""
         body, ledges = self.hopper, self.ledges()
         if (dx or dz) and self.holding():       # hold the attack button to run, as the classics do
             body.run = max(body.run, hop.RUNNING)
@@ -346,12 +353,8 @@ class RoamScreen(View):
         return self.mode != "free" and not self.seat and self.app.punching_allowed()
 
     def holding(self):
-        """Is a punch button being held down?"""
-        keys = pygame.key.get_pressed()
-        if self.mode == "third":                # there A jumps, so X is the fist
-            return keys[pygame.K_x] or any(pad.get_button(pygame.CONTROLLER_BUTTON_X) for pad in self.app.pads.values())
-        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or \
-            any(pad.get_button(pygame.CONTROLLER_BUTTON_A) for pad in self.app.pads.values())
+        """Is a punch button being held down? A jumps, so X is the fist."""
+        return pygame.key.get_pressed()[pygame.K_x] or self.pad_held(pygame.CONTROLLER_BUTTON_X)
 
     def throw(self, hand=None):
         if not self.may_punch():
@@ -371,6 +374,40 @@ class RoamScreen(View):
                 freq, _, channels = pygame.mixer.get_init()
                 self.thud = pygame.mixer.Sound(buffer=punch.thwack(freq, channels).tobytes())
             self.thud.play()
+
+    # ---- head pats ----------------------------------------------------------
+    def near_waitress(self):
+        """Are you by the waitress: on your own two feet, or with the camera up close?"""
+        if self.seat or self.hopper.up or not self.floor() or "waitress" in self.brawl.hurt:
+            return False
+        who = self.folk.get("waitress")
+        # without your own figure in view you stand off a little, or she would be behind the lens
+        reach = pat.REACH if self.mode == "third" else pat.REACH * 2
+        return bool(who) and math.hypot(who["x"] - self.x, who["z"] - self.z) <= reach
+
+    def pet(self):
+        if not self.near_waitress() or self.petting and self.petting[0] < pat.AGAIN:
+            return
+        self.petted = pat.pick(self.petted)
+        self.petting = [0, self.petted]
+        self.app.purr()
+        if self.mode != "third":                # turn to look at her
+            who = self.folk["waitress"]
+            dx, dz = who["x"] - self.x, who["z"] - self.z
+            self.yaw = math.atan2(dx, -dz) % math.tau
+            high = self.camera()[2]
+            self.horizon = clamp(230 - LENS * (high - who.get("top", 60)) / max(50, math.hypot(dx, dz)), 20, 320)
+
+    def patting_hand(self, s):
+        """Your hand, stroking the top of her head."""
+        who = self.folk.get("waitress")
+        if not self.petting or not who or "top" not in who:
+            return
+        t = self.petting[0]
+        at = self.project(who["x"], who["z"], who["top"] - 4)
+        if not at or at[2] < 40:
+            return
+        pat.hand(s, at[0], at[1], LENS / at[2], avatar.SKINS[self.me()["skin"]], t, INK)
 
     # ---- sitting down and ordering --------------------------------------------
     def near_chair(self):
@@ -433,7 +470,14 @@ class RoamScreen(View):
         """(label, colour, action, argument, x, y, width) for where you are just now."""
         if not self.seat:
             key = "Y" if self.nintendo() else "X"           # the left button, by its own name
-            return [(f"{key}: SIT DOWN", TEAL, "sit", None, 245, H - 52, 150)] if self.near_chair() else []
+            offers = []
+            if self.near_waitress():
+                offers.append(("PAT HER", ROSE, "pat"))
+            if self.near_chair():
+                offers.append(("SIT DOWN", TEAL, "sit"))
+            left = 320 - len(offers) * 80 + 5
+            return [(f"{key}: {label}" if n == 0 else label, colour, name, None, left + n * 160, H - 52, 150)
+                    for n, (label, colour, name) in enumerate(offers)]
         out = [("STAND UP", BTN, "stand", None, 8, 38, 108)]
         service = self.app.floor
         if service.waiting_on_you():
@@ -471,15 +515,24 @@ class RoamScreen(View):
                 self.stand()
             else:
                 self.horizon = {"third": 62.0, "first": 170.0}[self.mode]
-        if was in ("free", "third"):            # back on your feet, clear of the furniture
+        self.picking = False
+        if not self.seat:                       # back on your feet, clear of the furniture
             self.land()
 
     def move(self, dx, dy):
         if self.seat:                           # the d-pad picks from the menu
             View.move(self, dx, dy)
+        elif any(self.controls()[:3]):
+            return                              # that was a stick or an arrow key, walking
+        elif self.picking:
+            View.move(self, dx, dy)
+        elif self.buttons:                      # first press: to what is on offer, else along the top
+            self.picking, self.focus = True, 2 if len(self.buttons) > 2 else 0
 
     def act(self, name, arg=None):
-        if name == "sit":
+        if name == "pat":
+            self.pet()
+        elif name == "sit":
             self.sit()
         elif name == "stand" and self.seat:
             self.stand()
@@ -505,21 +558,27 @@ class RoamScreen(View):
     def press(self, button):
         if button == "b" and self.seat:
             self.stand()
-        elif button == "b" and self.mode == "third" and self.nintendo():
+        elif button == "b" and self.picking and not self.nintendo():
+            self.picking = False
+        elif button == "b" and self.mode != "free" and self.nintendo():
             self.hopper.press()                 # their B is the jump; + leaves
         elif button in ("b", "start"):
             self.act("back")
         elif button == "a" and self.seat:
             if len(self.buttons) > 3 and self.focus >= 2:
                 View.press(self, "a")
+        elif button == "a" and self.picking:
+            View.press(self, "a")
+        elif button == "x" and self.near_waitress():
+            self.pet()
         elif button == "x" and self.near_chair():
             self.sit()
         elif button == "y" or button in ("a", "x") and self.mode == "free":
             self.act("view")
-        elif button == "a" and self.mode == "third":
+        elif button == "a" and self.mode != "free":
             self.hopper.press()
         elif button in ("a", "x"):
-            self.armed = button == ("x" if self.mode == "third" else "a")
+            self.armed = button == "x"
             self.throw()
         elif button in ("l", "r"):              # that hand in particular
             self.throw(-1 if button == "l" else 1)
@@ -554,7 +613,7 @@ class RoamScreen(View):
             return (clamp(self.x - fx * back - fz * SHOULDER, X0 + 6, X1 - 6),
                     clamp(self.z - fz * back + fx * SHOULDER, Z0 + 6, Z1 + 190), up + self.hopper.up * .6, yaw)
         eyes = SEATED_EYES if self.seat else EYES
-        return self.x, self.z, float(eyes) if self.mode == "first" else self.height, yaw
+        return self.x, self.z, eyes + self.hopper.up if self.mode == "first" else self.height, yaw
 
     def project(self, x, z, up=0.0):
         """(screen x, screen y, how far) for a place in the room."""
@@ -684,6 +743,8 @@ class RoamScreen(View):
                 if key in self.bonked:
                     ago, _, (_, _, mood) = self.bonked[key]
                     how = dict(how, mood="wow" if ago < 10 else mood)
+            if key == "waitress" and self.petting:
+                how = dict(how, mood=pat.face(self.petting[1], self.petting[0]), step=0, back=False)
             body = part(hd.figure(look, **how), 27, up=up)
             if key:
                 folk[key]["top"] = up + body[3]             # where the top of their head is
@@ -691,6 +752,8 @@ class RoamScreen(View):
                     ago = self.bonked[key][0]
                     image = bonk.squish(body[2], ago)
                     body = body[0], up, image, body[3] * image.get_height() / body[2].get_height()
+                elif key == "waitress" and self.petting:
+                    body = body[0], up, pat.nuzzle(body[2], self.petting[0]), body[3]
             out.append((x, z, [body]))
 
         own = not self.shown
@@ -794,6 +857,12 @@ class RoamScreen(View):
                     says.insert(0, (who["x"], who["z"], who["top"] + 6, "spark", None))
                 else:
                     says.insert(0, (who["x"], who["z"], who["top"] + 6, emote, words))
+        if self.petting and "waitress" in folk:
+            who, (t, (words, _, emote)) = folk["waitress"], self.petting
+            says[:] = [line for line in says if (line[0], line[1]) != (who["x"], who["z"])]
+            says.insert(0, (who["x"], who["z"], who["top"] + 8, None, "PURRRR~" if t < pat.PURR_FOR else words))
+            if t >= pat.PURR_FOR:
+                says.insert(1, (who["x"], who["z"], who["top"] + 34, emote, None))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
             out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
@@ -1023,6 +1092,7 @@ class RoamScreen(View):
         for x, z in ((180, 170), (460, 170), (320, 300)):
             self.glow(s, x, z, TALL - 20, 50, tuple(c * 2 // 5 for c in lamp))
         self.sunbeams(s)
+        self.patting_hand(s)
         self.fist(s)
         if self.brawl.impact and self.brawl.impact[2] < 4:          # a jolt
             s.scroll(5 if self.brawl.impact[2] % 2 else -5, 2)
@@ -1055,17 +1125,15 @@ class RoamScreen(View):
             center(s, 320, 13, label, GOLD)
         from cafe_screens import wall_clock
         wall_clock(self.app, s, 320, 32 if self.guest else 8)
-        hint = "MOVE: STICK OR WASD   TURN: DRAG   B OR ESC: BACK"
-        if self.mode == "third":
-            hint = "MOVE: STICK OR WASD   JUMP: A OR SPACE   B OR ESC: BACK"
-            if self.may_punch():
-                hint = "MOVE: STICK OR WASD   JUMP: A   PUNCH: X, L1, R1   B: BACK"
-            if self.nintendo():
-                hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   +: BACK"
-        elif self.may_punch():
-            hint = "MOVE: STICK OR WASD   PUNCH: A, L1, R1   B OR ESC: BACK"
+        hint = "MOVE: STICK OR WASD   JUMP: A OR SPACE   B OR ESC: BACK"
+        if self.may_punch():
+            hint = "MOVE: STICK OR WASD   JUMP: A   PUNCH: X, L1, R1   B: BACK"
+        if self.nintendo():
+            hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   +: BACK"
         if self.mode == "free":
             hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   B OR ESC: BACK"
+        if self.picking:
+            hint = "D-PAD: CHOOSE   A: PRESS IT   MOVE TO CARRY ON"
         if self.seat:
             waiting = self.ordered()
             if self.app.floor.waiting_on_you():
@@ -1079,7 +1147,10 @@ class RoamScreen(View):
         offer = tuple(b[1:] for b in self.buttons[3:]) if self.seat else ()
         if offer != self.offer:                         # new choices: start on the first of them
             self.offer, self.focus = offer, 3
-        if offer:
+        context = () if self.seat else tuple(b[1] for b in self.buttons[2:])
+        if context != self.context:                     # what you had picked may be gone
+            self.context, self.picking = context, False
+        if offer or self.picking:
             self.outline()
         rect(s, 320 - art.width(hint) // 2 - 8, H - 22, art.width(hint) + 16, 18, INK, BTN)
         center(s, 320, H - 17, hint, CREAM if art.width(hint) < 620 else WHITE)

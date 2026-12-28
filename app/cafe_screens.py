@@ -18,6 +18,8 @@ import floor
 import frames
 import hd
 import life
+import looks
+import pat
 import recipes
 import steam
 import report
@@ -150,16 +152,29 @@ def draw_room_hd(app, s, spread, show=None):
                                   sx, foot, per / 27):
                 return
             hd.shadow(scene, sx, z, .9)
-            hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
+            petting = app.patting if who == "waitress" and goof else None
+            t = app.tick - petting[0] if petting else pat.LASTS
+            if t < pat.LASTS:                       # eyes shut, head pressing up under your hand
+                sprite, make = hd.figure(look, **dict(pose, mood=pat.face(petting[1], t)))
+                hd.stand(scene, ("nuzzle", sprite, t), lambda: pat.nuzzle(hd.made(sprite, make), t), sx, foot, per / 27)
+                skin = avatar.SKINS[(looks.clean(app.me.data["avatar"]) or avatar.from_id(app.card_id))["skin"]]
+                pat.hand(scene, sx, foot - 1.72 * per, per / 36 * 1.3, skin, t, INK)
+                answer, _, mark = petting[1]
+                talk_heads.append((int(sx / 2), int((foot - 2.0 * per) / 2), None,
+                                   "PURRRR~" if t < pat.PURR_FOR else answer))
+                if t >= pat.PURR_FOR:
+                    talk_heads.append((int(sx / 2), int((foot - 2.0 * per) / 2) - 24, mark, None))
+            else:
+                hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
             if carry:               # on a tray, held out
                 scene.fill((180, 190, 200), (round(sx + .25 * per), round(foot - .72 * per), round(.62 * per), 4))
                 item = hd.treat(floor.PASTRIES.index(carry) % 3) if carry in floor.PASTRIES else hd.cup()
                 hd.stand(scene, *item, sx + .56 * per, foot - .72 * per, per / 26)
             if key:
                 app.walking[key] = hd.canvas_box(sx - .6 * per, foot - 1.8 * per, sx + .6 * per, foot)
-            if shout:
+            if shout and t >= pat.LASTS:
                 talk_heads.append((int(sx / 2), int((foot - 1.9 * per) / 2)) + shout)
-            elif emote or words:
+            elif (emote or words) and t >= pat.LASTS:
                 heads.append((int(sx / 2), int((foot - 1.8 * per) / 2), emote, words))
         return y, draw
 
@@ -518,8 +533,12 @@ class CafeScreen(View):
             View.hover(self, pos)
 
     def release(self):
+        press = self.app.antics.press
         if self.app.antics.up(self.app.tick) == "click":
-            View.tap(self, self.pressed)
+            if press and press[0] == "waitress":        # hers alone: a click is a head pat
+                self.app.pat_her()
+            else:
+                View.tap(self, self.pressed)
 
     def act(self, name, arg=None):
         if name == "steam":

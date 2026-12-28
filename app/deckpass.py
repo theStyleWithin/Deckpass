@@ -34,6 +34,7 @@ import plans  # noqa: E402
 import punch  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
+import pat  # noqa: E402
 import plugins  # noqa: E402
 import simulate  # noqa: E402
 import service  # noqa: E402
@@ -323,6 +324,7 @@ class App:
         self.found, self.noted = None, -60.0
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
+        self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
         self.brawl = punch.Brawl()                          # who has just been punched
         self.my_seat = None                                 # the chair you are sitting in
@@ -739,6 +741,22 @@ class App:
     def stand_up(self):
         self.my_seat = None
         self.floor.cancel(floor.YOU)
+
+    def pat_her(self):
+        """A click on the waitress: a head pat. Holding still lifts her instead."""
+        if self.patting and self.tick - self.patting[0] < pat.AGAIN:
+            return
+        self.patted = pat.pick(self.patted)
+        self.patting = [self.tick, self.patted]
+        self.purr()
+
+    def purr(self):
+        if self.sound_ok and awards.sound_on(self.root):
+            if self.purring is None:
+                freq, _, channels = pygame.mixer.get_init()
+                self.purring = pygame.mixer.Sound(buffer=pat.purr(freq, channels).tobytes())
+            self.purring.stop()
+            self.purring.play()
 
     def goof_about(self):
         """Lifting people works only with the painted cafe in view; anything else puts them back."""

@@ -147,13 +147,23 @@ Walk around in third or first person, or fly the free camera. Walk up to a free 
 
 The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
 
+### On-screen buttons
+
+While walking about, the sticks (or WASD) move and turn you, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
+
+### Head pats
+
+Get close to the waitress, in any of the three views, and a **PAT HER** button appears: D-pad to it and press **A**, press **X** (**Y** on a Nintendo pad), or click it. She closes her eyes and purrs, then tells you how she feels about it. Mostly she loves it, and she never gives the same answer twice running.
+
+On the main cafe screen (HD look), **click her once** to pat her; press and hold still lifts her off the floor, as with anyone else.
+
 ### Jumping
 
-In third person your visitor can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch, and **+** to go back.
+On your feet, in first or third person, you can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so. On a Nintendo controller it is **B or A** to jump, **Y** to run and punch, and **+** to go back.
 
 ### Letting off steam
 
-In first person press A to punch whoever is in front of you; in third person press X (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
 
 **For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
 
