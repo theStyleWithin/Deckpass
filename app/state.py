@@ -297,24 +297,23 @@ class Cafe:
         return max(x0, 192), min(y1, 176)
 
     def add(self, kind):
-        """Place a piece from storage, or buy one. Returns its index or None."""
-        need = 2 if self.data["mirror"] else 1
+        """Place one piece from storage, or buy it. Returns its index or None.
+
+        Always one, mirror or not: MIRROR is for moving matching pairs, not for making them.
+        """
         have = self.data["stored"].get(kind, 0)
-        cost = max(0, need - have) * ITEMS[kind][1]
-        if not self.affords(cost) or len(self.pieces) + need > 200:
+        cost = 0 if have else ITEMS[kind][1]
+        if not self.affords(cost) or len(self.pieces) >= 200:
             return None
         x, y = self.free_spot(kind)
         self.remember()
         self.history[-1]["spent"] = self.pay(cost)
-        if have > need:
-            self.data["stored"][kind] = have - need
+        if have > 1:
+            self.data["stored"][kind] = have - 1
         else:
             self.data["stored"].pop(kind, None)
-        first = len(self.pieces)
         self.pieces.append({"kind": kind, "x": x, "y": y, "paint": 0})
-        if need == 2:
-            self.pieces.append({"kind": kind, "x": 640 - x, "y": y, "paint": 0})
-        return first
+        return len(self.pieces) - 1
 
     def put_away(self, i):
         self.remember()
