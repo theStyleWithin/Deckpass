@@ -109,6 +109,10 @@ Screenshots from the current development build in its HD look, running in demo m
 **Table service**
 ![The waitress takes an order and the barista grumbles](docs/screens/table-service.png)
 
+**Walking around your cafe**
+![Third person](docs/screens/camera.png)
+![Free camera](docs/screens/free-camera.png)
+
 **The closet**
 ![Trying on wings and a crown](docs/screens/closet.png)
 
@@ -171,6 +175,7 @@ Screenshots from the current development build in its HD look, running in demo m
 - **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Just for shits and giggles: no real people were harmed in the making of this mindless mouse-dragging fun.
 - **Cafe activity:** the guest book's `ACTIVITY` page counts how often each character has been picked up and dropped. Parents can see a child's from the play time screen. It stays on this device.
 - **Dress up:** the `CLOSET` has 20 hair styles, 20 hair colours, 25 kinds of headwear, glasses, outfits, shoes, ears, wings and other things for your back, and 16 borders for your profile picture, bought with the same coins. Skin tones are free. Trying things on costs nothing.
+- **Walk around inside:** the `CAMERA` button (HD graphics only) gives you third person, first person and a free camera while the cafe carries on, still in the HD-2D look. You can also `WALK IN` to a cafe you visit from someone's card.
 - **Make it yours:** 13 tables, 11 plants, 13 decorations, 10 chair colours, 10 floors, 10 walls, 7 curtain colours (or none), 8 lamp colours, 10 paints and 10 things for the counter, all bought with coins you earn in the game.
 - **Built-in cheats:** for people who don't care about gaming ethically. Free mode, infinite coins, big heads and more. A child's account only gets them if a parent allows it, and never gets mods or plugins.
 - **A doorman with attitude:** he glares, smirks and tells strangers they shall not pass.
