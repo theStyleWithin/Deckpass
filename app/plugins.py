@@ -1,4 +1,7 @@
-"""Plugins: Python files a player drops in the plugins folder and switches on.
+"""Plugins and mods: Python files a player drops in a folder and switches on.
+
+Both work the same way. A plugin adds something; a mod changes how the game plays. Each
+has its own folder, list and button.
 
 The guide for writing them is plugins/README.md in the repository.
 
@@ -21,7 +24,8 @@ class Api:
     """What a plugin is handed. Everything here stays the same within one API number."""
     version = API
 
-    def __init__(self, app, name):
+    def __init__(self, app, name, kind="plugins"):
+        self.kind = kind
         self.app, self.name = app, name         # app is the whole game: it can change in any release
 
     def say(self, message):
@@ -44,15 +48,15 @@ class Api:
     @property
     def folder(self):
         """A folder that is this plugin's own, for whatever it wants to keep."""
-        path = self.app.root / "plugins-data" / self.name
+        path = self.app.root / f"{self.kind}-data" / self.name
         path.mkdir(parents=True, exist_ok=True)
         return path
 
 
 class Plugins:
-    def __init__(self, app):
-        self.app = app
-        self.folder, self.switches = app.root / "plugins", app.root / "plugins.json"
+    def __init__(self, app, kind="plugins"):
+        self.app, self.kind = app, kind         # "plugins" or "mods"
+        self.folder, self.switches = app.root / kind, app.root / f"{kind}.json"
         self.loaded, self.broken = {}, {}       # name -> (module, api), name -> what went wrong
         self.ran = False                        # has any plugin code run since the game started
         on = read_json(self.switches, {}).get("on", [])
@@ -95,7 +99,7 @@ class Plugins:
                 self.load(name, path)
 
     def load(self, name, path):
-        label = f"deckpass_plugin_{name}"
+        label = f"deckpass_{self.kind}_{name}"
         self.ran = True
         try:
             spec = importlib.util.spec_from_file_location(
@@ -105,7 +109,7 @@ class Plugins:
             spec.loader.exec_module(module)
         except (Exception, SystemExit):
             return self.stop(name)
-        self.loaded[name] = module, Api(self.app, name)
+        self.loaded[name] = module, Api(self.app, name, self.kind)
         self.call(name, "start")
 
     def stop(self, name):
@@ -113,7 +117,7 @@ class Plugins:
         self.loaded.pop(name, None)
         self.broken[name] = traceback.format_exc()
         print(f"plugin {name}:\n{self.broken[name]}", file=sys.stderr)
-        self.app.news.append(f"PLUGIN STOPPED: {name.upper()[:24]}")
+        self.app.news.append(f"{self.kind[:-1].upper()} STOPPED: {name.upper()[:24]}")
 
     def call(self, name, hook, *args):
         module, api = self.loaded[name]

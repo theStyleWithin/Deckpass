@@ -69,6 +69,7 @@ class Guests:
         guest.update({k: data[k] for k in ("name", "status", "last", "fav", "most")})
         guest["device"], guest["os"] = data.get("device", ""), data.get("os", "")
         guest["bring"] = data.get("bring", "")
+        guest["look"] = data.get("look")
         guest["has_picture"], guest["picture_mark"] = bool(data["picture"]), mark
         path = self.picture_path(gid)
         if data["picture"]:

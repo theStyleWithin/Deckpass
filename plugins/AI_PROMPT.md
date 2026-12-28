@@ -16,7 +16,9 @@ Read first:
 - `app/README.md`: how the game is laid out and built. `LICENSE.md`: the terms.
 
 How to work:
-- Prefer a plugin: one file or folder under `plugins/`. Change files in `app/` only if the idea
+- A drop-in **mod** (changes how the game plays) is written exactly like a plugin and goes in the
+  player's `mods` folder. Keep its file under `plugins/` in the repository and say which folder it goes in.
+- Prefer a plugin or drop-in mod: one file or folder under `plugins/`. Change files in `app/` only if the idea
   cannot be done as a plugin, and say so first.
 - The canvas is 640x400. Draw text with `art.text(surface, x, y, "TEXT", art.CREAM)`; the game's
   font has a limited character set, so use capitals and plain punctuation.

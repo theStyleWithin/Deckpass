@@ -11,6 +11,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+import looks
 from hardware import DEVICES, OS_MAX
 from recipes import INGREDIENTS
 
@@ -67,7 +68,7 @@ def jpeg_size(data):
     return None
 
 
-def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring=""):
+def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring="", look=None):
     if len(picture) > MAX_PICTURE:
         picture = b""
     body = {"v": VERSION, "key": public_bytes(key).hex(), "name": clean(name, NAME_MAX),
@@ -75,6 +76,8 @@ def build(key, name, status, picture, last="", favorites=(), most=(), device="",
             "last": clean(last, GAME_MAX), "fav": [clean(g, GAME_MAX) for g in favorites][:3],
             "most": [clean(g, GAME_MAX) for g in most][:3],
             "device": device if device in DEVICES else "", "os": clean(system, OS_MAX), "bring": bring if bring in INGREDIENTS else ""}
+    if looks.clean(look):
+        body["look"] = looks.clean(look)
     data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
     signed = key.sign(data) + data
     if len(signed) > MAX_CARD:
@@ -106,4 +109,5 @@ def parse(signed):
             # only a family we know; never free text in that place
             "device": body.get("device") if body.get("device") in DEVICES else "",
             "os": clean(body.get("os"), OS_MAX),
+            "look": looks.clean(body.get("look")),
             "bring": body.get("bring") if body.get("bring") in INGREDIENTS else ""}

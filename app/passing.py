@@ -144,7 +144,8 @@ class Helper:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
         shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
-        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id))
+        self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id),
+                               look=d.get("avatar"))
         self.built = time.monotonic()
 
     def header(self):

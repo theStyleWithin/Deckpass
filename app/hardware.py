@@ -5,7 +5,7 @@ system's name. No serial numbers, model codes or specs are read into the card.
 """
 from pathlib import Path
 
-DEVICES = ("Steam Deck", "ROG Ally", "Legion Go", "AYN Thor", "PC")
+DEVICES = ("Steam Deck", "Steam Machine", "Steam Frame", "ROG Ally", "Legion Go", "AYN Thor", "PC")
 OS_MAX = 20
 LEGION = ("83E1", "83L3", "83N0", "83N1", "83N6", "83Q2", "83Q3")     # Go, Go 2 and Go S
 
@@ -20,15 +20,25 @@ def _read(path):
 def device(root="/"):
     root = Path(root)
     dmi = {name: _read(root / "sys/class/dmi/id" / name)
-           for name in ("sys_vendor", "product_name", "product_version", "product_family", "board_name")}
+           for name in ("sys_vendor", "product_name", "product_version", "product_family", "board_name",
+                        "board_vendor")}
     everything = " ".join(dmi.values()).lower()
     if dmi["sys_vendor"] == "Valve" and dmi["product_name"] in ("Jupiter", "Galileo"):
         return "Steam Deck"
+    # Valve's codenames, as reported; neither has been checked on the real thing
+    model = _read(root / "proc/device-tree/model").lower()      # ARM boards have no DMI
+    valve = "valve" in (dmi["sys_vendor"] + dmi["board_vendor"]).lower() or "valve" in model \
+        or "valve" in _read(root / "proc/device-tree/compatible").lower()
+    named = everything + " " + model
+    if "steam machine" in named or (valve and "fremont" in named):
+        return "Steam Machine"
+    if "steam frame" in named or (valve and "deckard" in named):
+        return "Steam Frame"
     if "rog ally" in everything or "xbox ally" in everything or dmi["board_name"][:4] in ("RC71", "RC72", "RC73"):
         return "ROG Ally"
     if "legion go" in everything or (dmi["sys_vendor"].upper() == "LENOVO" and dmi["product_name"] in LEGION):
         return "Legion Go"
-    if "ayn thor" in _read(root / "proc/device-tree/model").lower():      # ARM: no DMI
+    if "ayn thor" in model:
         return "AYN Thor"
     return "PC"
 

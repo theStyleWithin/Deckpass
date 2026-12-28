@@ -1,7 +1,12 @@
 """First-time setup and the built-in keyboard."""
+import random
+
 import pygame
 
 import art
+import avatar
+import hd
+import looks
 import games
 import hardware
 import pads
@@ -165,9 +170,11 @@ class Screens(View):
                 self.child_on(lambda: None)
         elif name == "adult":               # no PIN needed, nothing locked
             if d["child"]:
-                self.with_pin(lambda: (self.toggle_child(), self.act("go", "tick")))
+                self.with_pin(lambda: (self.toggle_child(), self.act("go", self.after_adult())))
             else:
-                self.act("go", "tick")
+                self.act("go", self.after_adult())
+        elif name == "parent_button":
+            d["hide_parent"] = not d["hide_parent"]
         elif name == "tick":
             def flip():
                 d["role"] = "adult" if d["role"] == "parent" else "parent"
@@ -197,6 +204,8 @@ class Screens(View):
                 self.note = "TURN OFF CHILD MODE FIRST"
             else:
                 d[arg] = not d[arg]
+        elif name == "simulated":           # only a parent, and only for this account
+            self.with_pin(lambda: d.update(simulated=not d["simulated"]))
         elif name == "mode":
             d["passing"] = arg
         elif name == "hour":
@@ -228,6 +237,16 @@ class Screens(View):
                 self.note = "CHILD MODE NEEDS A PIN"
             else:
                 self.step, self.focus = arg, 0
+        elif name == "maker":
+            if not looks.clean(d["avatar"]):    # start from someone, not a blank
+                self.surprise()
+            self.step, self.focus = "look", 0
+        elif name == "change":
+            key, by = arg
+            count = next(c for k, _, c in looks.CHOICES if k == key)
+            d["avatar"] = {**d["avatar"], key: (d["avatar"][key] + by) % count}
+        elif name == "surprise":
+            self.surprise()
         elif name == "abandon":
             self.cancel()
         elif name == "finish":
@@ -258,6 +277,13 @@ class Screens(View):
             normal = profile.blank()
             d.update({name: bool(d["before_child"].get(name, normal[name])) for name in profile.STRICT})
             d["before_child"] = {}
+
+    def surprise(self):
+        self.d["avatar"] = avatar.from_id(random.random())
+
+    def after_adult(self):
+        """Once set up, the parent question is remembered rather than asked again."""
+        return "open" if self.d["done"] else "tick"
 
     def next_picture(self):
         choices = BUILT_IN + self.pictures
@@ -291,6 +317,8 @@ class Screens(View):
              }.get(button, lambda: None)()
         elif self.step == "games" and button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
+        elif button == "b" and self.step == "look":
+            self.step, self.focus = "who", 0
         elif button == "b" and self.step in ("blocks", "banned"):
             self.act("blocks", "parents")
         elif button == "b" and self.step == "parents":
@@ -350,7 +378,8 @@ class Screens(View):
         self.title(1, "WHO ARE YOU?")
         rect(s, 84, 78, 102, 102, WOOD_L, INK)
         s.blit(pygame.transform.scale(my_picture, (96, 96)), (87, 81))
-        self.button(84, 190, 102, "PICTURE", WOOD, "picture")
+        self.button(84, 185, 102, "PICTURE", WOOD, "picture")
+        self.button(84, 215, 102, "MY VISITOR", TEAL, "maker")
         text(s, 84, 316, "YOUR CARD ALSO SAYS WHAT YOU PLAY ON:", ROSE)
         for n, (label, field) in enumerate((("NAME", "name"), ("STATUS", "status"),
                                              ("CAFE NAME", "cafe"))):
@@ -372,6 +401,38 @@ class Screens(View):
         self.button(478, 334, 82, "NEXT", TEAL, "go", "games")
         if self.cancel:
             self.button(474, 36, 86, "CANCEL", ROSE, "abandon")
+
+    def draw_look(self, _):
+        s = self.s
+        mine = self.d["avatar"]
+        center(s, 320, 36, "MAKE YOUR VISITOR", WOOD)
+        rect(s, 76, 52, 168, 230, (62, 38, 52), INK)
+        figure = hd.made(("maker", tuple(mine.values())), lambda: avatar.figure(mine, device=True))
+        big = pygame.transform.scale(figure, (figure.get_width() * 4, figure.get_height() * 4))
+        pygame.draw.ellipse(s, (34, 20, 30), (110, 252, 100, 18))
+        s.blit(big, (160 - big.get_width() // 2, 62))
+        center(s, 160, 292, "THIS IS WHO WALKS INTO", WOOD)
+        center(s, 160, 306, "OTHER PEOPLE'S CAFES.", WOOD)
+        colours = {"skin": avatar.SKINS, "colour": avatar.HAIR_COLOURS, "eyes": avatar.EYES,
+                   "top": avatar.CLOTHES, "legs": avatar.CLOTHES}
+        names = {"hair": avatar.HAIR, "hat": avatar.HATS}
+        for n, (key, label, _) in enumerate(looks.CHOICES):
+            y = 52 + n * 34
+            rect(s, 254, y, 306, 28, (250, 240, 214), INK)
+            text(s, 260, y + 10, label, ROSE)
+            self.button(360, y + 3, 24, "<", WOOD, "change", (key, -1))
+            self.button(532, y + 3, 24, ">", WOOD, "change", (key, 1))
+            if key in names:
+                center(s, 458, y + 10, names[key][mine[key]], INK)
+            else:
+                wide = len(colours[key]) * 16
+                for i, colour in enumerate(colours[key]):
+                    x = 458 - wide // 2 + i * 16
+                    rect(s, x + 2, y + 8, 12, 12, colour, INK)
+                    if i == mine[key]:
+                        pygame.draw.rect(s, INK, (x, y + 6, 16, 16), 2)
+        self.button(254, 340, 148, "SURPRISE ME", WOOD, "surprise")
+        self.button(412, 340, 148, "DONE", TEAL, "go", "who")
 
     def draw_games(self, _):
         s = self.s
@@ -406,6 +467,13 @@ class Screens(View):
         rect(s, 170, 220, 300, 2, GOLD)
         center(s, 320, 232, "OPTIONAL: A PIN LOCKS SETTINGS.", WOOD)
         self.button(220, 254, 200, "CHANGE PIN" if self.d["pin"] else "SET PIN", WOOD, "field", "pin", h=28)
+        if self.d["done"] and not child and self.d["role"] != "child":
+            parent = self.d["role"] == "parent"
+            self.button(170, 292, 300, f"PARENT OR GUARDIAN: {'YES' if parent else 'NO'}", BTN, "go", "tick", h=22)
+            if not parent:          # only someone with nobody to look after can put it away
+                hidden = self.d["hide_parent"]
+                self.button(170, 318, 300, f"PARENT BUTTON: {'HIDDEN' if hidden else 'SHOWN'}",
+                            TEAL if hidden else BTN, "parent_button", h=22)
         self.button(84, 334, 82, "BACK", WOOD, "go", "games")
 
     def draw_tick(self, _):
@@ -450,25 +518,31 @@ class Screens(View):
                 ("approve", "APPROVE NEW PEOPLE", "A PARENT OKAYS EACH CARD FIRST"),
                 ("hide_machine", "HIDE MY DEVICE AND OS", "YOUR CARD SAYS NEITHER")]
         for n, (key, label, sub) in enumerate(rows):
-            y = 50 + n * 28
+            y = 49 + n * 25
             if key == "child":
-                rect(s, 58, y - 2, 520, 27, (250, 210, 130), INK)
+                rect(s, 58, y - 2, 520, 25, (250, 210, 130), INK)
             text(s, 68, y + 1, label)
             text(s, 68, y + 13, sub, WOOD)
             on = d["child"] if key == "child" else self.me.rule(key)
             self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN,
                         "child" if key == "child" else "rule", key, h=22)
-        text(s, 68, 251, "PASSING")
+        if d["child"] or d["role"] in ("child", "parent"):      # a parent's choice, account by account
+            y = 49 + len(rows) * 25
+            text(s, 68, y + 1, "SIMULATED PASSING")
+            text(s, 68, y + 13, "PRETEND VISITORS, FAMILY GAMES", WOOD)
+            on = d["simulated"]
+            self.button(500, y + 2, 70, "ON" if on else "OFF", TEAL if on else BTN, "simulated", h=22)
+        text(s, 68, 255, "PASSING")
         for x, label, mode in ((200, "ALWAYS", "always"), (278, "SET HOURS", "hours"), (380, "OFF", "off")):
             picked = d["passing"] == mode
-            self.button(x, 246, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
+            self.button(x, 250, len(label) * 8 + 14, label, TEAL if picked else WHITE, "mode", mode,
                         h=20, ink=WHITE if picked else INK)
         if d["passing"] == "hours":
             for end, x in ((0, 120), (1, 340)):
-                self.button(x, 269, 24, "-", WOOD, "hour", (end, -1), h=18)
-                center(s, x + 70, 273, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
-                self.button(x + 116, 269, 24, "+", WOOD, "hour", (end, 1), h=18)
-        center(s, 320, 293, "A SLEEPING DEVICE CAN'T PASS.", WOOD)
+                self.button(x, 274, 24, "-", WOOD, "hour", (end, -1), h=18)
+                center(s, x + 70, 278, f"{'FROM' if end == 0 else 'TO'} {d['hours'][end]:02d}:00", TEAL)
+                self.button(x + 116, 274, 24, "+", WOOD, "hour", (end, 1), h=18)
+        center(s, 320, 295, "A SLEEPING DEVICE CAN'T PASS.", WOOD)
         self.button(62, 306, 94, f"PEOPLE {len(d['blocked'])}", ROSE, "blocks", "blocks", h=22)
         self.button(160, 306, 94, f"GAMES {len(d['blocked_games'])}", GOLD, "blocks", "banned", h=22, ink=INK)
         self.button(262, 306, 150, "CHANGE PIN" if d["pin"] else "SET PIN", WOOD, "field", "pin", h=22)

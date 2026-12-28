@@ -6,9 +6,11 @@ import pygame
 import art
 import avatar
 import awards
+import backup
 import family
 import hd
 import recipes
+import steam
 import report
 import pads
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
@@ -43,7 +45,7 @@ def draw_room_hd(app, s, spread):
         hd.place(scene, hd.figure(hd.BARISTA, apron=hd.APRON, arm=1), -1.5, .45, 10.45, 24)
     else:
         for x, g in zip(hd.STAFF_X, app.staff()[:3]):
-            hd.place(scene, hd.figure(avatar.from_id(g["id"]), apron=hd.APRON), x, .45, 10.45, 24)
+            hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON), x, .45, 10.45, 24)
     hd.counter_things(scene, styles, data["counter"], app.me.cafe_name())
     seats = cafe.seats()
     sitting = app.sitting(len(seats))
@@ -78,7 +80,7 @@ def draw_room_hd(app, s, spread):
             g = occupants.get((i, side))
             if g:
                 holding = int(g["id"][-1], 16) % 4 != 3
-                hd.stand(scene, *hd.figure(avatar.from_id(g["id"]), sit=True, device=holding),
+                hd.stand(scene, *hd.figure(avatar.of(g), sit=True, device=holding),
                          cx, hd.project(0, .46, z + .1)[1], hd.per_unit(.46, z) / 27)
                 if holding:
                     hd.glow(scene, cx, hd.project(0, 1.2, z)[1], 34, (90, 180, 255), .55)
@@ -104,7 +106,7 @@ def draw_room_hd(app, s, spread):
     for n, g in reversed(list(enumerate(waiting[:8]))):
         x, y, z = hd.WAITING[n]
         hd.shadow(scene, hd.project(x, y, z)[0], z, .9)
-        hd.place(scene, hd.figure(avatar.from_id(g["id"]), device=n % 3 == 1), x, y, z, 27)
+        hd.place(scene, hd.figure(avatar.of(g), device=n % 3 == 1), x, y, z, 27)
     if app.scene:
         see_off_hd(app, scene)
     else:
@@ -220,9 +222,31 @@ class CafeScreen(View):
         super().__init__()
         self.app = app
 
+    steam_sent = False
+
+    def add_to_steam(self):
+        """Steam cannot tell us it worked, so a second press warns about a second copy."""
+        if self.steam_sent is True:
+            self.steam_sent = "warned"
+            self.app.say("ALREADY SENT. PRESS AGAIN FOR ANOTHER COPY")
+            return
+        result = steam.add()
+        self.steam_sent = result == "sent"
+        self.app.say({"sent": "SENT TO STEAM. LOOK IN YOUR LIBRARY", "no steam": "STEAM WAS NOT FOUND",
+                      "failed": "COULD NOT ADD IT"}[result])
+
     def act(self, name, arg=None):
-        if name == "plugins":
-            self.app.screen = PluginsScreen(self.app, self)
+        if name == "steam":
+            self.add_to_steam()
+            return
+        if name == "backup":
+            self.app.open_backup()
+            return
+        if name == "display":
+            self.app.screen = DisplayScreen(self.app, self)
+            return
+        if name in ("plugins", "mods"):
+            self.app.screen = PluginsScreen(self.app, self, name)
             return
         self.app.action(name, arg)
 
@@ -273,9 +297,20 @@ class CafeScreen(View):
             rect(s, 4, 3, 70, 22, (36, 20, 30), INK)
             rect(s, 4, 345, 70, 34, (36, 20, 30), INK)
         coins(app, s, 9 if art.HD else 8, 9 if art.HD else 8)
+        self.button(566, 244, 70, "DISPLAY", BTN, "display")
+        if steam.offered() and not backup.is_child(app.me):
+            self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
+        if not backup.is_child(app.me):
+            self.button(566, 334, 70, "BACKUP", BTN, "backup")
         if app.plugins.allowed():
-            self.button(566, 244, 70, "PLUGINS", BTN, "plugins")
-        for n, (label, name) in enumerate((("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))):
+            self.button(566, 274, 70, "MODS", BTN, "mods")
+            self.button(566, 304, 70, "PLUGINS", BTN, "plugins")
+        d = app.me.data
+        # an adult with no child to look after may put the parent button away (in setup)
+        put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
+        top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("PAD", "padtype"))
+               if not (put_away and b[1] == "parents")]
+        for n, (label, name) in enumerate(top):
             self.button(4, 28 + n * 30, 70, label, BTN, name)
         if app.demo:
             self.button(4, 124, 70, "+ DEMO", BTN, "demo")
@@ -690,7 +725,7 @@ class CardScreen(View):
             app.screen = self.back
             return
         locked, waiting = app.me.rule("blurred"), self.waiting()
-        visible = g["revealed"] and not locked and not waiting
+        visible = app.visible(g)
         shade = pygame.Surface((W, H), pygame.SRCALPHA)
         shade.fill((20, 12, 20, 175))
         s.blit(shade, (0, 0))
@@ -703,7 +738,9 @@ class CardScreen(View):
         else:
             name = shown(g["name"], 16) if visible else "HIDDEN"
         text(s, 266, 50, name, k=2)
-        if g.get("demo"):
+        if g.get("simulated"):
+            text(s, 266, 70, "SIMULATED", ROSE)
+        elif g.get("demo"):
             text(s, 266, 70, "DEMO GUEST", ROSE)
         elif g["count"] > 1:
             back = "BACK AGAIN" if g.get("waiting") else "REGULAR"
@@ -878,15 +915,14 @@ class BookScreen(View):
         for n, g in enumerate(people[self.page * self.ROWS:][:self.ROWS]):
             y = 66 + n * 37
             rect(s, 114, y, 412, 34, WHITE, INK)
-            visible = g["revealed"] and not app.me.rule("blurred") and \
-                not (app.me.rule("approve") and not g["approved"])
+            visible = app.visible(g)
             rect(s, 118, y + 4, 26, 26, WOOD_L, INK)
             s.blit(app.picture(g, visible, 24), (119, y + 5))
             number = self.page * self.ROWS + n + 1
             name = f"VISITOR {number}" if app.me.rule("hide_names") else \
                 shown(g["name"], 16) if visible else "HIDDEN"
             text(s, 154, y + 5, name)
-            when = "DEMO" if g.get("demo") else time.strftime("%d/%m/%y", time.localtime(g["last_seen"]))
+            when = "SIMULATED" if g.get("simulated") else "DEMO" if g.get("demo") else time.strftime("%d/%m/%y", time.localtime(g["last_seen"]))
             text(s, 154, y + 20, when, WOOD)
             times = "1 VISIT" if g["count"] == 1 else f"{g['count']} VISITS"
             text(s, 516 - art.width(times), y + 12, times, ROSE)
@@ -952,19 +988,175 @@ class BookScreen(View):
         text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
 
 
-class PluginsScreen(View):
-    """A first, simple slot for plugins: see what is in the folder and switch each on."""
-    ROWS = 5
+class BackupScreen(View):
+    """Export to one file, or bring a file back. Children's profiles are never in it."""
 
     def __init__(self, app, back):
         super().__init__()
+        self.app, self.back = app, back
+        self.step, self.note, self.files, self.incoming = "menu", "", [], None
+
+    def go(self, step):
+        self.step, self.focus, self.sure = step, 0, False
+
+    def export(self, everyone):
+        app = self.app
+        app.save()
+        app.save_guests()
+        pids, locked = backup.exportable(app.root, app.profile, everyone)
+        try:
+            path = backup.export(app.root, pids, backup.folder_for_files())
+        except (OSError, ValueError):
+            self.note = "COULD NOT SAVE THE FILE"
+            return
+        self.saved, self.locked = path, locked
+        self.go("saved")
+
+    def act(self, name, arg=None):
+        app = self.app
+        self.note = ""
+        if name == "close":
+            app.screen = self.back
+        elif name == "back":
+            self.go("menu")
+        elif name == "export":
+            self.export(arg)
+        elif name == "import":
+            try:
+                self.files = backup.found()[:5]
+            except OSError:
+                self.files = []
+            self.go("files")
+        elif name == "file":
+            try:
+                self.incoming = backup.read(arg)
+                self.go("confirm")
+            except ValueError:
+                self.note = "THAT IS NOT A DECKPASS BACKUP"
+        elif name == "restore":
+            replaces = any(what == "replace" for _, _, what in backup.plan(app.root, app.profile, self.incoming))
+            if replaces and not self.sure:
+                self.sure = True
+            else:
+                app.import_backup(self.incoming)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "x", "start"):
+            self.act("close" if self.step == "menu" else "back")
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        dim_behind(self.app, s)
+        rect(s, 100, 24, 440, 352, CREAM, INK)
+        text(s, 116, 40, "BACKUP", WOOD)
+        rect(s, 116, 54, 408, 2, GOLD)
+        getattr(self, "draw_" + self.step)(s)
+        if self.note:
+            center(s, 320, 318, self.note, ROSE)
+
+    def draw_menu(self, s):
+        self.button(150, 72, 340, "EXPORT THIS PROFILE", TEAL, "export", False, h=30)
+        self.button(150, 110, 340, "EXPORT ALL ADULT PROFILES", WOOD, "export", True, h=30)
+        self.button(150, 148, 340, "IMPORT A BACKUP", BTN, "import", h=30)
+        for n, line in enumerate(("CAFE, GUEST BOOK AND SETTINGS GO IN THE FILE.",
+                                  "CHILD PROFILES ARE NEVER INCLUDED.", "",
+                                  "THE FILE IS YOU: ANYONE WITH IT CAN PASS",
+                                  "AS YOU. KEEP IT PRIVATE.")):
+            center(s, 320, 200 + n * 16, line, ROSE if n > 2 else WOOD)
+        self.button(278, 340, 84, "CLOSE", WOOD, "close")
+
+    def draw_saved(self, s):
+        center(s, 320, 110, "SAVED.", TEAL)
+        center(s, 320, 140, "THE FILE IS IN " + ("DOWNLOADS:" if self.saved.parent.name == "Downloads"
+                                                 else "YOUR HOME FOLDER:"), INK)
+        center(s, 320, 160, shown(self.saved.name, 50), WOOD)
+        if self.locked:
+            center(s, 320, 200, f"{self.locked} PROFILE WITH ITS OWN PIN WAS LEFT OUT." if self.locked == 1
+                   else f"{self.locked} PROFILES WITH THEIR OWN PIN LEFT OUT.", ROSE)
+            center(s, 320, 216, "EXPORT EACH FROM INSIDE IT.", ROSE)
+        center(s, 320, 250, "KEEP IT PRIVATE.", ROSE)
+        self.button(278, 340, 84, "BACK", WOOD, "back")
+
+    def draw_files(self, s):
+        if not self.files:
+            center(s, 320, 130, "NO BACKUP FOUND.", INK)
+            center(s, 320, 160, "PUT THE .DECKPASS FILE IN DOWNLOADS.", WOOD)
+        for n, path in enumerate(self.files):
+            self.button(130, 70 + n * 38, 380, shown(path.name, 45), BTN, "file", path, h=30)
+        self.button(278, 340, 84, "BACK", WOOD, "back")
+
+    def draw_confirm(self, s):
+        steps = backup.plan(self.app.root, self.app.profile, self.incoming)
+        words = {"add": "WILL BE ADDED", "replace": "REPLACES WHAT IS HERE",
+                 "locked": "LEFT: OPEN IT FIRST", "full": "LEFT: NO ROOM"}
+        for n, (source, _, what) in enumerate(steps[:6]):
+            y = 70 + n * 32
+            rect(s, 130, y, 380, 28, (250, 240, 214), INK)
+            text(s, 138, y + 10, shown(self.incoming[source]["name"] or "SOMEONE", 16), INK)
+            text(s, 502 - art.width(words[what]), y + 10, words[what], ROSE if what != "add" else TEAL)
+        if any(what in ("add", "replace") for _, _, what in steps):
+            self.button(330, 340, 190, "PRESS AGAIN TO DO IT" if self.sure else "IMPORT", ROSE, "restore")
+        center(s, 320, 278, "THE GAME RESTARTS AFTERWARDS.", WOOD)
+        self.button(120, 340, 84, "BACK", WOOD, "back")
+
+
+class DisplayScreen(View):
+    """Full screen, a window, or a window without a frame."""
+    MODES = (("fullscreen", "FULLSCREEN", "THE GAME FILLS THE SCREEN"),
+             ("windowed", "WINDOWED", "A WINDOW YOU CAN MOVE AND RESIZE"),
+             ("borderless", "BORDERLESS", "SCREEN-SIZED WINDOW, NO FRAME"))
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+
+    def act(self, name, arg=None):
+        if name == "close":
+            self.app.screen = self.back
+        elif name == "mode":
+            self.app.set_display(arg)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "x", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        dim_behind(self.app, s)
+        rect(s, 140, 60, 360, 280, CREAM, INK)
+        text(s, 156, 76, "DISPLAY", WOOD)
+        rect(s, 156, 90, 328, 2, GOLD)
+        for n, (mode, label, about) in enumerate(self.MODES):
+            y = 104 + n * 54
+            on = self.app.display_mode == mode
+            self.button(156, y, 328, label, TEAL if on else BTN, "mode", mode)
+            center(s, 320, y + 28, about, WOOD)
+        center(s, 320, 272, "IN STEAM'S GAME MODE,", ROSE)
+        center(s, 320, 286, "STEAM DECIDES THE SCREEN.", ROSE)
+        self.button(278, 304, 84, "CLOSE", WOOD, "close")
+
+
+class PluginsScreen(View):
+    """A first, simple slot for mods or plugins: see what is in the folder and switch each on."""
+    ROWS = 5
+
+    def __init__(self, app, back, kind="plugins"):
+        super().__init__()
         self.app, self.back, self.page = app, back, 0
+        self.kind = kind
+        self.slot = app.mods if kind == "mods" else app.plugins
 
     def act(self, name, arg=None):
         if name == "close":
             self.app.screen = self.back
         elif name == "switch":
-            self.app.plugins.switch(arg)
+            self.slot.switch(arg)
         elif name == "page":
             self.page += 1
 
@@ -975,12 +1167,12 @@ class PluginsScreen(View):
             self.act("close")
 
     def draw(self, s):
-        plugins = self.app.plugins
+        plugins = self.slot
         self.back.draw(s)
         self.s, self.buttons = s, []
         dim_behind(self.app, s)
         rect(s, 100, 24, 440, 352, CREAM, INK)
-        text(s, 116, 40, "PLUGINS", WOOD)
+        text(s, 116, 40, self.kind.upper(), WOOD)
         rect(s, 116, 54, 408, 2, GOLD)
         names = list(plugins.found())
         pages = max(1, (len(names) + self.ROWS - 1) // self.ROWS)
@@ -989,6 +1181,8 @@ class PluginsScreen(View):
             center(s, 320, 130, "NONE YET.", INK)
             center(s, 320, 154, "THIS IS AN OPEN SLOT FOR YOUR OWN.", INK)
             center(s, 320, 178, "THE GUIDE IS IN THE GITHUB PLUGINS FOLDER.", WOOD)
+            center(s, 320, 210, "A MOD CHANGES HOW THE GAME PLAYS." if self.kind == "mods"
+                   else "A PLUGIN ADDS SOMETHING TO IT.", WOOD)
         for n, name in enumerate(names[self.page * self.ROWS:][:self.ROWS]):
             y = 66 + n * 40
             rect(s, 116, y, 408, 34, (250, 240, 214), INK)
@@ -999,10 +1193,10 @@ class PluginsScreen(View):
             text(s, 124, y + 20, shown(about, 38), ROSE if name in plugins.broken else WOOD)
             on = name in plugins.on
             self.button(458, y + 7, 58, "ON" if on else "OFF", TEAL if on else BTN, "switch", name)
-        center(s, 320, 276, "PLUGINS CAN DO ANYTHING ON THIS DEVICE.", ROSE)
+        center(s, 320, 276, f"{self.kind.upper()} CAN DO ANYTHING ON THIS DEVICE.", ROSE)
         center(s, 320, 290, "ONLY ADD ONES YOU TRUST.", ROSE)
-        center(s, 320, 310, "ADD THEM TO " + ("DECKPASS/DEMO/PLUGINS" if self.app.root.name == "demo"
-                                             else "DECKPASS/PLUGINS"), WOOD)
+        center(s, 320, 310, "ADD THEM TO DECKPASS/" + ("DEMO/" if self.app.root.name == "demo" else "")
+               + self.kind.upper(), WOOD)
         if pages > 1:
             self.button(116, 344, 84, "MORE", BTN, "page")
         self.button(440, 344, 84, "CLOSE", WOOD, "close")

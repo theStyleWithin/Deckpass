@@ -28,22 +28,25 @@ by me.
 
 ## Plugin or mod?
 
-- A **plugin** is a file you drop in. The game stays as it is, so it survives updates better.
-- A **mod** is a change to the game's own code in your fork. Anything goes.
+- A **plugin** adds something. A **mod** changes how the game plays. Both are files you drop in,
+  written the same way, each with its own folder and button (`PLUGINS`, `MODS`). A mod reaches
+  into the game through `api.app`, so it may need updating when the game changes.
+- You can also change the game's own code in your fork. Anything goes.
 
 ## Installing a plugin
 
-1. Put `yourplugin.py` (or a folder with an `__init__.py`) in `~/.local/share/deckpass/plugins/`.
-2. In the game, select `PLUGINS` and switch it on.
+1. Put `yourfile.py` (or a folder with an `__init__.py`) in `~/.local/share/deckpass/plugins/`,
+   or `~/.local/share/deckpass/mods/` for a mod.
+2. In the game, select `PLUGINS` or `MODS` and switch it on.
 
-With `--demo`, the folder is `~/.local/share/deckpass/demo/plugins/`.
+With `--demo`, the folders are under `~/.local/share/deckpass/demo/`.
 
 **A plugin can do anything on your device that you can. Only add ones you trust or have read.**
 None runs until you switch it on, and the background passing helper never loads them.
 
-**Children's profiles reject plugins.** There is no button and nothing runs. If a plugin had run
-before you switched to a child, the game restarts first. A mod is different: it changes the game
-itself, so check what a modded build does before a child plays it.
+**Children's profiles reject plugins and mods.** There is no button and nothing runs. If a plugin had run
+before you switched to a child, the game restarts first. A fork with changed code is different:
+the game cannot reject its own code, so check such a build before a child plays it.
 
 ## What a plugin can use (API 1)
 

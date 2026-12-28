@@ -40,7 +40,8 @@ def docked(pattern="/sys/class/drm/card*-*/status"):
 
 def kind_from_name(name):
     n = name.lower()
-    if "steam deck" in n or "steam virtual" in n:
+    # Valve's new Steam Controller has the Deck's button names too
+    if "steam deck" in n or "steam virtual" in n or "steam controller" in n:
         return "deck"
     if any(k in n for k in ("playstation", "ps3", "ps4", "ps5", "dualsense", "dualshock")):
         return "playstation"

@@ -18,12 +18,14 @@ from pygame._sdl2 import controller  # noqa: E402
 
 import art  # noqa: E402
 import awards  # noqa: E402
+import backup  # noqa: E402
 import hd  # noqa: E402
 import pads  # noqa: E402
 import plugins  # noqa: E402
+import simulate  # noqa: E402
 import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
-from cafe_screens import ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
+from cafe_screens import BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
 from guests import Guests, ordinal, seating  # noqa: E402
 import card  # noqa: E402
 import family  # noqa: E402
@@ -36,7 +38,7 @@ from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from setup_screens import Screens  # noqa: E402
 from state import Cafe  # noqa: E402
-from store import data_dir, read_json, single_instance  # noqa: E402
+from store import data_dir, read_json, single_instance, write_json  # noqa: E402
 
 SALE_EVERY = 45      # seconds between purchases by each seated visitor
 SCENE = 120          # frames the doorman takes to see someone off
@@ -73,6 +75,9 @@ def rain_sound():
     return pygame.mixer.Sound(buffer=out.tobytes())
 
 
+DISPLAY_MODES = ("fullscreen", "windowed", "borderless")
+
+
 class App:
     def __init__(self, folder, windowed=False, demo=False):
         folder = Path(folder)
@@ -80,8 +85,11 @@ class App:
         # the demo keeps its own cafe, so it never touches the real one
         self.root = folder / "demo" if demo else folder
         self.plugins, self.restart = plugins.Plugins(self), False
+        self.mods = plugins.Plugins(self, "mods")
+        self.addons = (self.mods, self.plugins)     # mods first, so plugins see the changed game
         self.rain, self.screens, self.chosen = None, None, False
         self.chime = None
+        self.frozen = False
         try:
             pygame.mixer.pre_init(44100, -16, 2, 1024)
             mixer = True
@@ -90,9 +98,11 @@ class App:
             mixer = False
         pygame.init()
         controller.init()
-        # full screen at the display's own size, whatever handheld or monitor that is
-        self.window = pygame.display.set_mode(*(((1280, 800), pygame.RESIZABLE) if windowed
-                                                else ((0, 0), pygame.FULLSCREEN)))
+        # as last chosen: full screen unless told otherwise. --windowed wins for this run only
+        saved = read_json(self.root / "display.json", {}).get("mode")
+        self.display_mode = "windowed" if windowed else saved if saved in DISPLAY_MODES else "fullscreen"
+        self.doubled = False
+        self.open_window()
         self.sharp = None                  # a work surface for in-between screen sizes
         self.smooth_cost, self.smooth = 0.0, True
         pygame.display.set_caption("Deckpass")
@@ -119,11 +129,85 @@ class App:
         # opening the cafe ends a pause; Game Mode has no tray to resume from
         (self.root / "paused").unlink(missing_ok=True)
         family.tidy(self.root)
+        imported = self.root / "imported.json"
+        arrived = imported.is_file()
+        imported.unlink(missing_ok=True)
         self.adding = None              # a profile being set up, if any
         self.open_profile(family.load(self.root)["active"])
         if len(family.profiles(self.root)) > 1:     # ask who's playing before anyone plays
             self.screens, self.chosen = None, False
             self.screen = PickerScreen(self)
+        if arrived:
+            self.say("BACKUP IMPORTED")
+
+    # ---- backups -------------------------------------------------------------
+    def open_backup(self):
+        """Export and import. Never from a child's cafe, and behind a PIN where there is one."""
+        if backup.is_child(self.me):
+            return
+
+        def show():
+            self.screen = BackupScreen(self, self.home)
+
+        if self.me.data["role"] != "parent" and family.children(self.root):
+            return self.ask_parent(show, "A PARENT'S PIN")
+        self.ask(self.me, show)
+
+    def import_backup(self, incoming):
+        """Write the profiles in, then start again so nothing old is saved over them."""
+        self.leave()
+        self.chosen, self.frozen = False, True
+        try:
+            backup.restore(self.root, self.profile, incoming)
+        except OSError as e:
+            print(f"import: {e}", file=sys.stderr)
+        self.restart, self.running = True, False
+
+    # ---- the window ------------------------------------------------------------
+    def open_window(self):
+        try:
+            desktop = pygame.display.get_desktop_sizes()[0]
+        except (IndexError, pygame.error):
+            desktop = (1280, 800)
+        size, flags = {
+            "fullscreen": ((0, 0), pygame.FULLSCREEN),
+            "windowed": ((min(1280, desktop[0]), min(800, desktop[1])), pygame.RESIZABLE),
+            "borderless": (desktop, pygame.NOFRAME),
+        }[self.display_mode]
+        # On a 4K television, draw at half size and let the graphics chip double it:
+        # enlarging every frame in software is what would make the cafe choppy there
+        large = self.display_mode != "windowed" and (desktop[0] > 2560 or desktop[1] > 1600)
+        if large:
+            size, flags = (desktop[0] // 2, desktop[1] // 2), flags | pygame.SCALED
+        if large != self.doubled:       # SDL cannot change this on a window that is already open
+            pygame.display.quit()
+            pygame.display.init()
+            pygame.display.set_caption("Deckpass")
+            pygame.key.stop_text_input()
+            self.doubled = large
+        self.window = pygame.display.set_mode(size, flags)
+        if self.display_mode == "borderless" and not large:
+            try:        # over the whole screen; some desktops place windows themselves
+                pygame.Window.from_display_module().position = (0, 0)
+            except (AttributeError, pygame.error):
+                pass
+
+    def set_display(self, mode):
+        """Change how the game sits on the screen, and remember it for this device."""
+        if mode not in DISPLAY_MODES or mode == self.display_mode:
+            return
+        before, self.display_mode = self.display_mode, mode
+        try:
+            self.open_window()
+        except pygame.error as e:
+            print(f"display: {e}", file=sys.stderr)
+            self.display_mode = before
+            self.open_window()
+            return self.say("THIS SCREEN CAN'T DO THAT")
+        try:
+            write_json(self.root / "display.json", {"mode": mode})
+        except OSError:
+            self.say("COULD NOT SAVE")
 
     # ---- profiles ------------------------------------------------------------
     def open_profile(self, pid):
@@ -132,7 +216,7 @@ class App:
         self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
         self.me = family.open_me(self.root, pid)
-        if self.plugins.ran and self.me.data["done"] and not self.plugins.allowed():
+        if any(a.ran for a in self.addons) and self.me.data["done"] and not self.plugins.allowed():
             # plugin code is still in memory and cannot be taken back out: start clean
             self.restart, self.running = True, False
         self.guests = Guests(self.folder)
@@ -147,6 +231,7 @@ class App:
         self.sales = 0.0
         self.turned, self.scene = 0, 0      # people to turn away, frames left of the current one
         self.demo_next = len(self.guests.all)
+        self.simulate_in = simulate.FIRST_AFTER
         self.message, self.message_until, self.news = "", 0, []
         self.helper_state, self.checked = "", 0.0
         self.chosen = True          # someone is really playing, not just at the picker
@@ -481,7 +566,8 @@ class App:
             return
         d["awards"] += new
         for k in new:
-            self.plugins.emit("award", k, awards.TITLES[k])
+            for a in self.addons:
+                a.emit("award", k, awards.TITLES[k])
         words = awards.TITLES[new[0]] if len(new) == 1 else f"{len(new)} ACHIEVEMENTS"
         self.news.append(f"UNLOCKED: {words}")
         if d["notify"]:
@@ -493,12 +579,35 @@ class App:
         self.turned = min(3, self.turned + count)   # a few scenes, never a long parade
 
     def save_guests(self):
+        if self.frozen:
+            return
         try:
             self.guests.save()
         except OSError:
             self.say("COULD NOT SAVE")
 
+    def simulate(self, dt):
+        """Bring a pretend visitor now and then, on an account where a parent asked for it."""
+        if not (self.chosen and self.me.data["done"] and self.me.data["simulated"]) or self.screens:
+            return
+        self.simulate_in -= dt
+        if self.simulate_in > 0:
+            return
+        self.simulate_in = simulate.EVERY
+        data = simulate.next_visitor(list(self.guests.all.values()), time.strftime("%Y-%m-%d"),
+                                     self.me.blocked_ids())
+        if not data or data["id"] in self.me.blocked_ids():
+            return
+        g, counted = self.guests.meet(data)
+        g.update(simulated=True, revealed=True, approved=True)
+        self.save_guests()
+        self.announce(g, counted)
+        if counted and self.data["notify"]:
+            self.play_chime()
+
     def visible(self, g):
+        if g.get("simulated"):      # made from our own lists: nothing a stranger wrote
+            return True
         return bool(g["revealed"] and not self.me.rule("blurred")
                     and not (self.me.rule("approve") and not g["approved"]))
 
@@ -584,7 +693,8 @@ class App:
         else:
             self.news.append("SOMEONE IS AT THE GATE")
         del self.news[:-4]
-        self.plugins.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})
+        for a in self.addons:
+            a.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})
 
     def add_demo_visitor(self):
         n = self.demo_next
@@ -614,6 +724,8 @@ class App:
         self.message, self.message_until = message, time.monotonic() + 3
 
     def save(self):
+        if self.frozen:             # a backup was just written over these files
+            return
         if not self.cafe.save():
             self.say("COULD NOT SAVE")
 
@@ -766,6 +878,7 @@ class App:
         self.player.update()
         self.repeat_held(dt)
         self.count_time()
+        self.simulate(dt)
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
         if self.tick % 120 == 0:
@@ -773,9 +886,11 @@ class App:
         if self.tick % 45 == 0 and not isinstance(self.screens, Screens):
             self.check_awards()
         if self.tick % 30 == 0 and self.chosen and not self.screens:
-            self.plugins.sync()
+            for a in self.addons:
+                a.sync()
         if not self.screens and self.chosen:
-            self.plugins.emit("tick")
+            for a in self.addons:
+                a.emit("tick")
         if self.screens or isinstance(self.screen, PickerScreen):
             return
         if self.news and time.monotonic() >= self.message_until:
@@ -812,7 +927,8 @@ class App:
         else:
             self.screen.draw(s)
             if self.screen is self.home:
-                self.plugins.emit("draw", s)
+                for a in self.addons:
+                    a.emit("draw", s)
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             # along the bottom, clear of cards; above the toolbar while arranging

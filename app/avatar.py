@@ -3,6 +3,8 @@ import random
 
 import pygame
 
+from looks import CHOICES, clean
+
 INK = (30, 16, 20)
 SKINS = [(250, 214, 184), (240, 192, 154), (214, 158, 114), (170, 112, 78), (122, 78, 56), (90, 58, 44)]
 HAIR_COLOURS = [(44, 38, 56), (96, 58, 40), (158, 70, 48), (222, 168, 76), (206, 202, 210), (70, 110, 170),
@@ -12,10 +14,7 @@ CLOTHES = [(58, 138, 128), (176, 76, 84), (92, 98, 162), (212, 160, 72), (90, 14
 HAIR = ["SHORT", "LONG", "BUN", "SPIKY", "CURLY", "BOB"]
 HATS = ["NONE", "BEANIE", "CAP", "PHONES", "BOW"]
 EYES = [(86, 130, 160), (110, 80, 50), (80, 130, 90), (120, 100, 160)]
-# the choices, in the order they are offered: (key, title, how many)
-CHOICES = [("skin", "SKIN", len(SKINS)), ("hair", "HAIR", len(HAIR)), ("colour", "HAIR COLOUR", len(HAIR_COLOURS)),
-           ("eyes", "EYES", len(EYES)), ("top", "TOP", len(CLOTHES)), ("legs", "LEGS", len(CLOTHES)),
-           ("hat", "EXTRA", len(HATS))]
+assert [c for _, _, c in CHOICES] == [len(x) for x in (SKINS, HAIR, HAIR_COLOURS, EYES, CLOTHES, CLOTHES, HATS)]
 
 
 def from_id(card_id):
@@ -27,17 +26,9 @@ def from_id(card_id):
     return look
 
 
-def clean(value):
-    """A look from someone else's card, or None. Only small whole numbers get through."""
-    if not isinstance(value, dict):
-        return None
-    look = {}
-    for key, _, count in CHOICES:
-        v = value.get(key)
-        if type(v) is not int or not 0 <= v < count:
-            return None
-        look[key] = v
-    return look
+def of(guest):
+    """A guest's own figure if their card carried one, else a steady one of our choosing."""
+    return clean(guest.get("look")) or from_id(guest["id"])
 
 
 def outlined(s):

@@ -46,4 +46,8 @@ Build the AppImage: `app/build_appimage.sh WORK_DIR OUTPUT_DIR`
 - `python3 tools/paint_rooms.py` (from the repo root; needs numpy and scipy) repaints the room
   layers in `assets/hd`. The game itself only needs pygame. Without those pictures it uses the classic look.
 - `awards.py` holds the achievements and their chime, which is made in code.
+- `looks.py` is the figure's choices (carried in the card), `avatar.py` draws them; the maker is in setup.
 - `plugins.py` loads plugins; `plugins/` at the repo root has the guide, the AI prompt and an example.
+- `simulate.py` makes the pretend visitors of simulated passing. Its game list is what children read.
+- `backup.py` exports and imports profiles. It must never include a child's; see `NAMES` for all a file may hold.
+- `steam.py` is ADD TO STEAM: it asks Steam to add the AppImage, and edits none of Steam's files.
