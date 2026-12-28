@@ -306,15 +306,15 @@ The Windows files are not code-signed, so Windows SmartScreen may warn that the 
 
 ### Packages for your distribution
 
-The same game, packaged so it installs with a menu entry. Each comes for x86_64, and all but the Flatpak for ARM too (ARM has not been run on hardware).
+The same game, packaged so it installs with a menu entry. Download the zip for your system, **unzip it**, then install the file inside. `ARM` zips are for ARM devices and have not been run on hardware.
 
-| Your system | File | Install with |
+| Your system | Download | Then install with |
 |---|---|---|
-| Debian, Ubuntu, Mint, Pop!_OS | `.deb` | `sudo apt install ./deckpass_0.1.0_amd64.deb` |
-| Fedora, openSUSE | `.rpm` | `sudo dnf install ./deckpass-0.1.0-1.x86_64.rpm` (openSUSE: `zypper install`) |
-| Arch, CachyOS, EndeavourOS | `.pkg.tar.zst` | `sudo pacman -U deckpass-bin-0.1.0-1-x86_64.pkg.tar.zst` |
-| Other distributions | `.tar.gz` | unpack, then `sudo ./install.sh` |
-| Anything with Flatpak | `.flatpak` | `flatpak install --user ./Deckpass-0.1.0-x86_64.flatpak` (passes only while open) |
+| Debian, Ubuntu, Mint, Pop!_OS | `Deckpass-Debian-Ubuntu-x86_64.zip` or `-ARM.zip` | `sudo apt install ./deckpass_0.1.0_*.deb` |
+| Fedora, openSUSE | `Deckpass-Fedora-openSUSE-x86_64.zip` or `-ARM.zip` | `sudo dnf install ./deckpass-0.1.0-1.*.rpm` (openSUSE: `zypper install`) |
+| Arch, CachyOS, EndeavourOS | `Deckpass-Arch-x86_64.zip` or `-ARM.zip` | `sudo pacman -U deckpass-bin-0.1.0-1-*.pkg.tar.zst` |
+| Other distributions | `Deckpass-AnyLinux-x86_64.zip` or `-ARM.zip` | `tar xzf deckpass-0.1.0-linux-*.tar.gz`, then `sudo ./deckpass-0.1.0-linux-*/install.sh` |
+| Anything with Flatpak | `Deckpass-Flatpak-x86_64.zip` | `flatpak install --user ./Deckpass-0.1.0-x86_64.flatpak` (passes only while open) |
 
 On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub.
 
