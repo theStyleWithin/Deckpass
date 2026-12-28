@@ -5,6 +5,7 @@ looks along them. Clouds and peaks, floating isles, a lake and meadows; here a l
 moves. Only for looking at: nobody can walk out into it.
 """
 import math
+import random
 
 import pygame
 
@@ -14,11 +15,15 @@ import hd
 WIDE, HIGH = 2700, 560          # one turn of the camera, and top to bottom
 HORIZON = 368                   # the row of the painting that sits on the game's horizon
 SMALL = 1.5                     # plan units to the 1280x800 picture, where it is drawn at full sharpness
-FALLS = (800, 232, 348, 46)     # the near waterfall in the painting: x, lip, foot, width
+FALLS = (800, 204, 348)         # the near falls in the painting: x, the lip, the foot
+# its sheets of water, as the painter pours them: aside, how far down from and to, half widths
+SHEETS = ((0, 0, .46, 17, 24), (-14, .45, .74, 20, 26), (24, .48, .80, 8, 13), (-20, .73, 1, 34, 46),
+          (38, .79, 1, 11, 17), (-84, .36, 1, 2.5, 7), (92, .44, 1, 2, 5))
 # what drifts past: petals, seeds, leaves or snow
 DRIFT = {"spring": (255, 190, 216), "summer": (255, 250, 220), "autumn": (240, 150, 60),
          "winter": (246, 250, 255), "plain": (255, 250, 220)}
 _cache = {}
+_made = {}
 
 
 def picture(phase=None, season=None):
@@ -67,17 +72,70 @@ def draw(s, yaw, horizon, tick):
             s.fill(DRIFT.get(clock.season(), DRIFT["plain"]), (x, top + (y - top + tick * 1.2) % 640, 5, 4))
 
 
+def flowing(n, wide, high):
+    """One sheet's moving water: soft bright strands that run on for ever when slid downwards."""
+    key = "sheet", n
+    if key not in _made:
+        rng = random.Random(31 + n)
+        strip = pygame.Surface((wide, high), pygame.SRCALPHA)
+        for _ in range(wide * high // 90):
+            x, y, long = rng.randrange(wide), rng.randrange(high), rng.randrange(8, 30)
+            thick, alpha = rng.choice((1, 2, 2, 3)), rng.randrange(35, 130)
+            for i in range(long):                   # fading in at the head and out at the tail
+                a = int(alpha * math.sin(math.pi * (i + .5) / long))
+                strip.fill((255, 255, 255, a), (x, (y + i) % high, thick, 1))
+        _made[key] = strip
+    return _made[key]
+
+
+def shape(n, wide, high, half_top, half_foot):
+    """The outline of a sheet, soft at its sides and at both ends."""
+    key = "shape", n
+    if key not in _made:
+        mask = pygame.Surface((wide, high), pygame.SRCALPHA)
+        for y in range(high):
+            t = y / max(1, high - 1)
+            half = half_top + (half_foot - half_top) * t ** 1.6
+            ends = min(1.0, (y + 3) / 14, (high - y) / 10)
+            for k, a in ((1.0, 70), (.82, 150), (.6, 255)):
+                mask.fill((255, 255, 255, int(a * ends)), (wide / 2 - half * k, y, half * k * 2, 1))
+        _made[key] = mask
+    return _made[key]
+
+
 def fall(s, x, top, tick, night):
-    """Streaks running down the near falls and spray at its foot, over the painted water."""
-    _, lip, foot, width = FALLS
-    lip, foot, half = top + lip * SMALL, top + foot * SMALL, width * SMALL / 2
-    if not -half * 3 < x < s.get_width() + half * 3:
+    """Water sliding down the near falls, spray thrown up at its foot and mist drifting off."""
+    _, lip, foot = FALLS
+    drop = (foot - lip) * SMALL
+    lip, foot = top + lip * SMALL, top + foot * SMALL
+    if not -300 < x < s.get_width() + 300:
         return
-    white = (150, 176, 232) if night else (255, 255, 255)
-    for n in range(22):
-        run = (tick * (4.4 + n % 3 * .8) + n * 106) % (foot - lip)
-        spread = .65 + .35 * run / (foot - lip)
-        s.fill(white, (x + ((n * 29) % 21 - 10) / 10 * half * spread, lip + run, 3, min(14, foot - lip - run)))
-    for n in range(14):
-        k = ((tick + n * 11) % 40) / 40
-        s.fill(white, (x + ((n * 37) % 29 - 14) / 14 * half * (1.2 + k), foot - math.sin(k * math.pi) * (12 + n % 4 * 6), 5, 4))
+    tint = (150, 176, 232) if night else (255, 255, 255)
+    for n, (aside, t0, t1, a, b) in enumerate(SHEETS):
+        wide, high = int(b * SMALL * 2) + 2, int(drop * (t1 - t0))
+        strip = flowing(n, wide, high)
+        run = int(tick * (5 + n % 3)) % high
+        water = pygame.Surface((wide, high), pygame.SRCALPHA)
+        water.blit(strip, (0, run))
+        water.blit(strip, (0, run - high))
+        water.blit(shape(n, wide, high, a * SMALL, b * SMALL), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        water.fill((*tint, 255), special_flags=pygame.BLEND_RGBA_MULT)
+        s.blit(water, (x + aside * SMALL - wide / 2, lip + drop * t0))
+    if "puff" not in _made:
+        puff = pygame.Surface((64, 40), pygame.SRCALPHA)
+        for i in range(10, 0, -1):
+            pygame.draw.ellipse(puff, (255, 255, 255, 11), pygame.Rect(0, 0, i * 6.4, i * 4).move(32 - i * 3.2, 20 - i * 2))
+        _made["puff"] = puff
+    puff = _made["puff"].copy()
+    puff.fill((*tint, 255), special_flags=pygame.BLEND_RGBA_MULT)
+    for n in range(12):                 # mist rising off the pool and thinning away
+        k = ((tick * .8 + n * 29) % 150) / 150
+        size = .7 + k * 1.4
+        cloud = pygame.transform.smoothscale(puff, (int(64 * size), int(40 * size)))
+        cloud.set_alpha(int(255 * math.sin(k * math.pi)))
+        px = x - 20 * SMALL + ((n * 43) % 23 - 11) * 8 + math.sin(tick / 90 + n) * 10
+        s.blit(cloud, (px - cloud.get_width() / 2, foot - 8 - k * 46 - cloud.get_height() / 2))
+    for n in range(26):                 # drops flung out where it lands
+        k = ((tick * 1.4 + n * 13) % 40) / 40
+        aside = ((n * 37) % 53 - 26) / 26
+        s.fill(tint, (x - 20 * SMALL + aside * 60 * SMALL * (.6 + k * .5), foot - math.sin(k * math.pi) * (10 + n % 5 * 6), 2, 2))

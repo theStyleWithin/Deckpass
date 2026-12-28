@@ -90,6 +90,17 @@ class Mayhem:
         self.flying = [x, z, up, *v, self.held, 0]
         self.held = None
 
+    def punched(self, what, at, away, wide, which=None, hit=None):
+        """A fist through glass: a window (which one, and where on it) or the bakery case."""
+        x, z, up = at
+        if what == "window":
+            self.windows[which] = hit
+        else:
+            self.case = True
+        self.flash = 6
+        self.shatter(x, z, up, away, 40, wide)
+        return "glass", what, None
+
     # ---- a frame ----------------------------------------------------------------------
     def step(self, room, folk, tables):
         """Move everything. Gives what broke this frame, as (sound, "window"/"case"/"cup"/"bonk"), or None.
@@ -124,7 +135,7 @@ class Mayhem:
         wall = "back" if nz <= z0 else "front" if nz >= z1 else "left" if nx <= x0 else "right" if nx >= x1 else None
         if wall:
             along = (nx - x0 if wall in ("back", "front") else nz - z0) % (x1 - x0)
-            for n, (left, right, top, bottom) in enumerate(windows):
+            for n, (left, right, top, bottom) in enumerate(windows.get(wall, ()) if isinstance(windows, dict) else windows):
                 if left - x0 - 4 <= along <= right - x0 + 4 and bottom - 6 <= nup <= top + 6 \
                         and (wall, n) not in self.windows:
                     self.windows[wall, n] = along, nup
@@ -193,7 +204,7 @@ def draw_bit(s, at, size, angle, colour, resting):
     pygame.draw.line(s, (255, 255, 255), points[0], points[1])
 
 
-def break_window(image, box, at, seed):
+def break_window(image, box, at, seed, dark=(6, 8, 20)):
     """Knock a window out of a painted wall: jagged teeth round the frame, a ragged hole, cracks."""
     rng = random.Random(seed)
     box = pygame.Rect(box).clip(image.get_rect())
@@ -205,7 +216,8 @@ def break_window(image, box, at, seed):
         a = i * math.tau / 18
         r = (rng.uniform(.34, .72) if i % 2 else rng.uniform(.2, .4))
         hole.append((min(wide - 1, max(0, cx + math.cos(a) * wide * r)), min(high - 1, max(0, cy + math.sin(a) * high * r))))
-    pygame.draw.polygon(pane, (6, 8, 20), hole)                 # the dark outside
+    if dark:
+        pygame.draw.polygon(pane, dark, hole)                   # the dark outside
     pygame.draw.polygon(pane, (210, 240, 250), hole, 1)         # the broken edge catching light
     for i in range(0, 18, 2):                                   # cracks running off to the frame
         x, y = hole[i + 1]

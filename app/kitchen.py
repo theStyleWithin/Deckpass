@@ -156,7 +156,7 @@ class KitchenRoom(roam.Room):
     """Tiled walls, a chequered floor and the way back."""
 
     def __init__(self, walls=0, floor_look=0):
-        self.windows, self.turned = [], {}
+        self.windows, self.turned, self.glass = [], {}, {}       # no windows back here
         tile = layout.WALLS[walls][2]
         _, _, light, dark_look = layout.FLOORS[floor_look]
         wall = pygame.Surface((640, 200))

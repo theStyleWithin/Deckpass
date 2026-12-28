@@ -172,7 +172,7 @@ class Helper(passcore.Passer):
 
                 return await asyncio.wait_for(self.exchange(device.address, write, read), 60)
         except Exception as e:
-            print(f"pass failed: {type(e).__name__}: {e}", flush=True)
+            self.note(f"PASS = FALSE at step '{self.stage}': {type(e).__name__}: {e}")
             return False
 
     async def look(self):

@@ -10,9 +10,11 @@ import json
 import os
 import random
 import time
+import traceback
 from pathlib import Path
 
 import card
+import debuglog
 import state
 import awards
 import clock
@@ -47,6 +49,13 @@ class Passer:
         self.adapter, self.active, self.denied = None, False, False
         self.radio = False       # is Bluetooth on, for the tray light
         self.on_visitor = None   # told how many have arrived today
+        self.stage = "connect"   # how far the latest meeting got, for DEBUG MODE
+        self.debugging, self.said_state = False, None
+
+    def note(self, message, out_loud=True):
+        if out_loud:
+            print(message, flush=True)
+        debuglog.log("helper", message)
 
     # ---- settings and our own card ------------------------------------------
     def adopt(self, folder):
@@ -100,7 +109,9 @@ class Passer:
         peer = value.decode("ascii", "replace")[:16]
         if self.active and peer.isalnum() and peer not in self.blocked():
             self.allowed[device] = peer
+            self.note("another Deckpass connected to us and said hello", False)
         else:
+            self.note("turned away a hello (blocked, unreadable or passing off)", False)
             self.allowed.pop(device, None)
 
     def serve(self, data):
@@ -142,29 +153,51 @@ class Passer:
 
         write(uuid, bytes) and read(uuid) are the radio's. True if this need not be tried again soon.
         """
+        self.stage = "saying hello"
         await write(HELLO, self.id.encode())
+        self.stage = "reading their header"
         head = json.loads(await read(HEADER))
         peer, size = str(head["id"]), int(head["size"])
         if (not peer.isalnum() or len(peer) != 16 or not 64 < size <= card.MAX_CARD
                 or peer == self.id):
+            if peer == self.id:
+                self.note("PASS = FALSE: that is a copy of this profile (restored from a backup?)")
+            else:
+                self.note("PASS = FALSE: their header was not valid")
             return True
         if peer in self.blocked():
             self.turn_away(peer)        # their card is never read
+            self.note("PASS = FALSE: they are blocked here")
             return True
         if self.seen_today(peer):
+            self.note("PASS = FALSE (nothing new): already passed this person today")
             return True
         data = b""
+        self.stage = f"reading their card, {size} bytes"
         for i in range((size + card.PIECE - 1) // card.PIECE):
             data += await read(chunk_uuid(i))
+        self.stage = "checking their card"
         if len(data) != size or hashlib.sha256(data).hexdigest() != head["sha256"]:
             raise ValueError("damaged")
         if card.parse(data)["id"] != peer:
             raise ValueError("wrong sender")
         self.deliver(peer, data)
+        self.note("PASS = TRUE: their card is in")
         return True
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
+        debugging = debuglog.on()
+        if debugging and not self.debugging:
+            self.note(debuglog.header(), False)
+            self.said_state = None
+        self.debugging = debugging
+        said = state, self.radio
+        if debugging and said != self.said_state:
+            self.said_state = said
+            paused = " (paused from the tray)" if (self.root / "paused").exists() else ""
+            self.note(f"passing is {state}, Bluetooth {'on' if self.radio else 'off'}, "
+                      f"setting {self.me.data['passing']}{paused}, set up {bool(self.me.data['done'])}", False)
         write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
 
     async def step(self):
@@ -186,6 +219,7 @@ class Passer:
             return
         if not self.active:
             await self.start()
+            self.note("passing on: advertising and looking")
         if time.monotonic() - self.built > 60 or (self.folder / "card.dirty").exists():
             (self.folder / "card.dirty").unlink(missing_ok=True)
             self.build_card()
@@ -200,6 +234,7 @@ class Passer:
     async def met(self, device, meet):
         """Meet them, and remember when to bother them again: soon, after a failed attempt."""
         await asyncio.sleep(random.uniform(0, min(2, TICK)))  # avoid meeting head-on
+        self.stage = "connect"
         done = await meet()
         self.tried[device] = time.monotonic() - (0 if done else max(0, AGAIN_AFTER - 60))
 
@@ -213,7 +248,7 @@ class Passer:
             except Exception as e:  # Bluetooth off, adapter gone, BlueZ restarted
                 why = f"passing paused: {type(e).__name__}: {e}"
                 if why != said:     # once is enough: the log must not grow all day
-                    print(why, flush=True)
+                    self.note(f"PASS = FALSE: {why}")
                 said = why
                 await self.stop()
                 await self.check_radio()
@@ -247,6 +282,12 @@ async def asked_to_quit(note, quit_asked):
     quit_asked.set()
 
 
+def stopped(task):
+    if not task.cancelled() and task.exception():
+        e = task.exception()
+        debuglog.log("helper", "CRASH\n" + "".join(traceback.format_exception(e)))
+
+
 async def serve(make, tray_class):
     """make() gives the radio's helper; tray_class draws the icon."""
     helper = None
@@ -259,10 +300,15 @@ async def serve(make, tray_class):
                  asyncio.ensure_future(remind(lambda: family.active_folder(data_dir())))]
         if os.name == "nt":                 # no service manager to stop us: we are asked by a note
             tasks.append(asyncio.ensure_future(asked_to_quit(data_dir() / "helper.quit", quit_asked)))
+        for task in tasks:
+            task.add_done_callback(stopped)
         await quit_asked.wait()             # "Quit" in the tray menu
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+    except Exception:
+        debuglog.crash("helper")
+        raise
     finally:
         if helper:
             await helper.stop()

@@ -6,12 +6,14 @@ inbox for the cafe to pick up. No internet, no root.
 """
 import asyncio
 import subprocess
+import time
 
 from dbus_fast import BusType, DBusError, Message, MessageType, PropertyAccess, Variant
 from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
+import debuglog
 import family
 import passcore
 from passcore import AGAIN_AFTER, BASE, HEADER, HELLO, SERVICE, TICK, chunk_uuid, remind  # noqa: F401
@@ -231,7 +233,7 @@ class Helper(passcore.Passer):
 
             return await self.exchange(device, write, lambda uuid: self.read(chars[uuid]))
         except Exception as e:      # a peer must never be able to stop the helper
-            print(f"pass failed: {type(e).__name__}: {e}", flush=True)
+            self.note(f"PASS = FALSE at step '{self.stage}': {type(e).__name__}: {e}")
             return False
         finally:
             try:
@@ -243,19 +245,38 @@ class Helper(passcore.Passer):
                 pass
 
     # ---- looking around ------------------------------------------------------
+    scanned = -1e9
+
+    def summary(self, objects):
+        """Once a minute, for DEBUG MODE: what the radio can see."""
+        adapter = objects.get(self.adapter, {})
+        value = lambda face, name: getattr(adapter.get(face, {}).get(name), "value", "?")
+        near = [f["org.bluez.Device1"] for f in objects.values()
+                if "org.bluez.Device1" in f and "RSSI" in f["org.bluez.Device1"]]
+        ours = sum(1 for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value)
+        self.note(f"scan: {len(near)} Bluetooth devices in range, {ours} running Deckpass; "
+                  f"advertising {value('org.bluez.LEAdvertisingManager1', 'ActiveInstances')}, "
+                  f"looking {value('org.bluez.Adapter1', 'Discovering')}", False)
+        if not ours:
+            self.note("PASS = FALSE: no other Deckpass seen", False)
     async def look(self):
         try:
             await self.call(self.adapter, "org.bluez.Adapter1", "StartDiscovery")
         except RuntimeError as e:
             if "InProgress" not in str(e):
                 raise
-        for path, faces in (await self.objects()).items():
+        objects = await self.objects()
+        if debuglog.on() and time.monotonic() - self.scanned >= 60:
+            self.scanned = time.monotonic()
+            self.summary(objects)
+        for path, faces in objects.items():
             device = faces.get("org.bluez.Device1")
             if not device or "RSSI" not in device or "UUIDs" not in device:
                 continue
             if SERVICE not in device["UUIDs"].value:
                 continue
             if self.due_again(path):
+                self.note(f"found another Deckpass nearby (signal {device['RSSI'].value}), connecting")
                 await self.met(path, lambda path=path: self.meet(path))
 
 

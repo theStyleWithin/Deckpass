@@ -1,4 +1,5 @@
 """The cafe itself, arranging it, a visitor's card, the guest book and saved layouts."""
+import debuglog
 import time
 
 import pygame
@@ -576,7 +577,10 @@ class CafeScreen(View):
         if name == "display":
             self.app.screen = DisplayScreen(self.app, self)
             return
-        if name == "journal":
+        if name == "debug":
+            debuglog.switch(not debuglog.on())
+            self.app.say("DEBUG ON: PASSING IS BEING LOGGED" if debuglog.on() else "DEBUG OFF: LOG IS IN THE DATA FOLDER")
+        elif name == "journal":
             self.app.screen = journal_screen.JournalScreen(self.app, self)
             return
         if name == "cheats":
@@ -643,6 +647,7 @@ class CafeScreen(View):
             self.button(566, 164, 70, "DATES", BTN, "calendar")
             self.button(566, 194, 70, "JOURNAL", BTN, "journal")
         self.button(566, 236, 70, "DISPLAY", BTN, "display")
+        self.button(4, 262, 70, "DEBUG", TEAL if debuglog.on() else BTN, "debug", h=22)
         if steam.offered() and not backup.is_child(app.me):
             self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
         if not backup.is_child(app.me):

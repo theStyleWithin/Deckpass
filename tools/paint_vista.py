@@ -50,14 +50,6 @@ def rgb(c):
     return np.array(c, np.float32) / 255
 
 
-def cel(amount, steps=4, soft=.16):
-    """Cel shading: a smooth light cut into flat steps, each joined by a narrow blend."""
-    v = np.clip(amount, 0, 1) * (steps - 1)
-    base = np.floor(v)
-    t = np.clip((v - base - .5) / soft + .5, 0, 1)
-    return (base + t) / (steps - 1)
-
-
 class Noise:
     """Smooth noise that meets itself going round."""
 
@@ -108,14 +100,14 @@ class Painting:
         self.img = np.zeros((H, W, 3), np.float32)
         self.light = np.zeros((H, W, 3), np.float32)        # lamps and windows, added last
         self.fine = self.noise(360, 70, 3)
-        self._cracks = None
+        self._relief = None
         self.haze = rgb(self.p["haze"])
         self.key, self.shade = np.array(self.p["key"], np.float32), np.array(self.p["shade"], np.float32)
 
     # -- helpers ----------------------------------------------------------
     def lit(self, colour, amount):
         """A colour in this hour's light: amount 0 is shadow, 1 is full sun."""
-        amount = cel(amount)[..., None] if np.ndim(amount) else float(cel(amount))
+        amount = np.clip(amount, 0, 1)[..., None] if np.ndim(amount) else amount
         return rgb(colour) * (self.shade + (self.key - self.shade) * amount)
 
     def put(self, mask, colour):
@@ -133,18 +125,20 @@ class Painting:
             pygame.draw.polygon(surf, (255, 255, 255), [(x + dx, y) for x, y in points])
         return pygame.surfarray.array3d(surf)[..., 0].T.astype(np.float32) / 255
 
-    def ink(self, mask, veil, width=1.0, strength=.85):
-        """A drawn line round a shape, fainter the farther off it is."""
-        ys = np.nonzero(mask.max(axis=1) > 0)[0]
-        if not len(ys):
-            return
-        a, b = max(0, ys[0] - 4 * S), min(H, ys[-1] + 4 * S)
-        part = mask[a:b]
-        r = max(1, int(width * S))
-        round_ = np.pad(part, ((0, 0), (r, r)), mode="wrap")     # round the turn, never top to bottom
-        edge = np.clip(maximum_filter(round_, size=2 * r + 1, mode="nearest")[:, r:-r] - part, 0, 1)
-        k = (edge * strength * (1 - min(1.0, veil * 1.6)))[..., None]
-        self.img[a:b] = self.img[a:b] * (1 - k) + rgb((44, 38, 70)) * k
+    def relief(self):
+        """Rock: a height map of bumps and ridges, and how the sun falls across it."""
+        if self._relief is None:
+            height = np.zeros((H, W), np.float32)
+            for cells, deep in ((70, 15.0), (170, 7.0), (420, 3.0), (900, 1.2)):
+                n = self.noise(cells, max(2, int(cells * .13)), 2)       # taller than wide, as cliffs split
+                height += (1 - np.abs(n * 2 - 1)) ** 1.5 * deep * S
+            gy, gx = np.gradient(height)
+            nz = 1.0 / np.sqrt(gx * gx + gy * gy + 1)
+            lit = (gx * .66 + gy * .52 + .55) * nz        # sun high and to the left
+            hollow = np.clip((height - gaussian_filter(height, 5 * S)) / (6 * S), -1, 1)
+            self._relief = np.clip(lit + hollow * .3, 0, 1).astype(np.float32)
+            self._height = height
+        return self._relief
 
     def veil(self, top, foot, strength, colour=None):
         """Mist lying between two rows, thickest at the foot."""
@@ -188,6 +182,8 @@ class Painting:
         xx, yy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
         wisps = np.clip(self.noise(9, 30, 5) - .52, 0, 1) * 2.2 * np.clip(1 - yy / Y0, 0, 1)
         self.put(np.clip(wisps * .6, 0, 1).astype(np.float32), bright)
+        billow = self.noise(150, 34, 5, gain=.62) - .5
+        detail = self.noise(70, 18, 5, gain=.6) - .5
         for n in range(15):                         # banks of cumulus, piled up from a flat foot
             cx = (n + self.rng.uniform(-.3, .3)) / 15 * W
             foot = self.rng.uniform(150, 262) * S
@@ -203,14 +199,16 @@ class Painting:
                 sx, sy = xx[a:b, 0:len(cols)] * 0 + cols + wob_x[a:b, cols % W], yy[a:b, cols % W] + wob_y[a:b, cols % W]
                 part = 1 - np.hypot(sx - x, (sy - y) * 1.1) / r
                 field[a:b, cols % W] = np.maximum(field[a:b, cols % W], part)
-            body = np.clip(field * 7, 0, 1) * np.clip((foot + 6 * S - yy + wob_y * .5) / (14 * S), 0, 1)
-            soft = gaussian_filter(np.clip(field, 0, 1) * body, 5 * S)
+            field = field + billow * 1.25 * np.clip(field + .7, 0, 1)
+            body = np.clip(field * 2.4, 0, 1) * np.clip((foot + 10 * S - yy + wob_y * .5) / (26 * S), 0, 1)
+            body = gaussian_filter(body.astype(np.float32), 1.2 * S)
+            soft = gaussian_filter(np.clip(field + detail * .9, 0, 1) * body, 4 * S)
             above = np.roll(soft, 16 * S, axis=0)          # what is overhead shades what is below
             left = np.roll(soft, -12 * S, axis=1)
-            tone = np.clip(.62 + (soft - above) * 2.4 + (soft - left) * 1.2 - np.clip((yy - foot + 40 * S) / (60 * S), 0, 1) * .5, 0, 1)
-            colour = dim + (bright - dim) * cel(tone, 4, .22)[..., None]
+            tone = np.clip(.60 + detail * .7 + (soft - above) * 2.8 + (soft - left) * 1.2 - np.clip((yy - foot + 40 * S) / (60 * S), 0, 1) * .5, 0, 1)
+            colour = dim + (bright - dim) * (tone * tone * (3 - 2 * tone))[..., None]
             rim = np.clip(body - np.roll(body, 3 * S, axis=0), 0, 1)
-            colour = colour + (rgb(self.p["sun"]) - colour) * (rim * .8)[..., None]
+            colour = colour + (rgb(self.p["sun"]) - colour) * (rim * .5)[..., None]
             self.put((body * .96).astype(np.float32), colour.astype(np.float32))
 
     # -- rock ---------------------------------------------------------------
@@ -226,7 +224,7 @@ class Painting:
         lean = (np.arange(W)[None, :] + (self.yy - line[None, :]) * np.tanh(slope * 1.5)[None, :] * .9).astype(int) % W
         rows = np.arange(H)[:, None]
         streak = gullies[np.clip(rows // 6, 0, H - 1), lean]
-        facing = np.clip(.5 + slope[None, :] * .55 + (streak - .5) * 2.6, 0, 1)
+        facing = np.clip((self.relief() - .5) * 1.5 + .5 + slope[None, :] * .35 + (streak - .5) * .9, 0, 1)
         colour = self.lit(rock, facing) * (.92 + .16 * self.fine[..., None])
         if snow:
             cap = np.clip((tall * S * snow - (base * S - self.yy) * -1 * -1) / (6 * S), 0, 1)
@@ -235,15 +233,7 @@ class Painting:
             colour = colour + (self.lit((246, 250, 255), facing * .85 + .15) - colour) * cap[..., None]
         fade = veil + (1 - veil) * np.clip((depth - .25) * 1.1, 0, .72)
         colour = colour + (self.haze - colour) * np.clip(fade, 0, 1)[..., None]
-        self.ink(mask, veil * .7, 1.0, .7)
         self.put(mask, colour.astype(np.float32))
-
-    def cracks(self):
-        """Fine dark seams that break a rock face into blocks."""
-        if self._cracks is None:
-            a, b = self.noise(300, 34, 3), self.noise(110, 80, 3)
-            self._cracks = np.maximum(np.clip(1 - np.abs(a - .5) * 34, 0, 1), np.clip(1 - np.abs(b - .5) * 40, 0, 1))
-        return self._cracks
 
     def pillar(self, x, top, foot, wide, veil, tree=True):
         """A tall stone column with a wooded crown, as if the valley had been carved round it."""
@@ -260,14 +250,12 @@ class Painting:
         across = (((cols - x + W / 2) % W) - W / 2) / (wide / 2)
         strata = self.noise(3, 60, 4)
         flutes = self.noise(240, 5, 4)
-        facing = np.clip(.55 + across * .55 + (flutes - .5) * 5.5, 0, 1)
-        colour = self.lit((176, 148, 140), facing) * (.55 + .9 * strata)[..., None]
+        facing = np.clip(self.relief() * 1.25 - .15 + across * .4 + (flutes - .5) * 1.2, 0, 1)
+        colour = self.lit((176, 148, 140), facing) * (.8 + .4 * strata)[..., None]
         moss = np.clip((self.noise(90, 40, 4) - .56) * 7, 0, 1) * np.clip(1 - (self.yy - top) / (foot - top) * 1.3, 0, 1)
         colour = colour + (self.lit(self.q["leaf"][1], facing) - colour) * moss[..., None]
         fade = veil + (1 - veil) * np.clip((self.yy - top) / (foot - top) - .35, 0, 1) * 1.1
         colour = colour + (self.haze - colour) * np.clip(fade, 0, .96)[..., None]
-        colour = colour * (1 - .34 * self.cracks()[..., None] * (1 - veil))
-        self.ink(mask, veil)
         self.put(mask, colour.astype(np.float32))
         if tree:
             for _ in range(int(wide / S / 5) + 3):
@@ -287,13 +275,11 @@ class Painting:
         cols = np.arange(W)[None, :]
         across = (((cols - x + W / 2) % W) - W / 2) / (wide / 2)
         flutes = self.noise(230, 9, 4)
-        facing = np.clip(.5 + across * .6 + (flutes - .5) * 5.5, 0, 1)
+        facing = np.clip(self.relief() * 1.25 - .15 + across * .45 + (flutes - .5) * 1.2, 0, 1)
         colour = self.lit((150, 116, 134), facing) * (.82 + .36 * self.noise(40, 70, 3))[..., None]
         low = np.clip((self.yy - y) / (wide * .6), 0, 1)
         colour = colour * (1 - .4 * low[..., None])
         colour = colour + (self.haze - colour) * np.clip(veil + low * .25, 0, 1)[..., None]
-        colour = colour * (1 - .34 * self.cracks()[..., None] * (1 - veil))
-        self.ink(mask, veil)
         self.put(mask, colour.astype(np.float32))
         top = [(x + math.cos(a) * wide / 2 * 1.03, y + math.sin(a) * wide * .085) for a in np.linspace(0, 2 * math.pi, 40)]
         cap = self.poly(top)
@@ -341,28 +327,53 @@ class Painting:
         def haze(c):
             return (c + (self.haze - c) * veil).astype(np.float32)
 
-        trunk = haze(self.lit((112, 76, 66), .5))
-        for i in range(8):
-            self.disc(x + math.sin(i * .5) * size * .03, foot - size * .08 * i, max(1, size * (.075 - .005 * i)), trunk)
-        self.disc(x + size * .1, foot, size * .34, haze(self.lit(self.q["grass"][1], .1)), .5, .22)
-        crowns = ((0, -.94, .40), (-.30, -.70, .28), (.30, -.72, .28), (0, -.66, .30))
-        leaves = int(min(380, 20 + size / S * 4.4))
-        if size > 14 * S and veil < .5:             # the drawn line round the crown
-            line = haze(rgb((40, 44, 66)))
-            for dx, dy, r in crowns:
-                self.disc(x + dx * size, foot + dy * size, r * size * .92 + 1.3 * S, line, .9)
-        for dx, dy, r in crowns:
-            self.disc(x + dx * size, foot + dy * size, r * size * .92, haze(self.lit(dark, .15)))
-        for i in range(leaves):                     # dabs of leaf, lighter toward the sky and the sun
-            dx, dy, r = crowns[i % 4]
-            a, d = self.rng.uniform(0, 6.283), math.sqrt(self.rng.random()) * r
-            ox, oy = math.cos(a) * d, math.sin(a) * d * .9
-            sunny = .42 + (ox / r) * .35 - (oy / r) * .55 + self.rng.uniform(-.14, .14)
-            col = self.lit(dark, .5) + (self.lit(light, .95) - self.lit(dark, .5)) * float(cel(sunny, 4, .1))
-            lx, ly, lr = x + (dx + ox) * size, foot + (dy + oy) * size, size * self.rng.uniform(.03, .075)
-            self.disc(lx, ly, lr, haze(col.astype(np.float32)), 1.0, .72)
-            if i % 9 == 0 and sunny > .6:           # a glint on the sunny leaves
-                self.disc(lx - lr * .3, ly - lr * .3, lr * .45, haze(np.clip(col * 1.22, 0, 1).astype(np.float32)))
+        self.disc(x + size * .12, foot, size * .42, haze(self.lit(self.q["grass"][1], .05)), .55, .2)
+        for i in range(12):                          # trunk, lit down one side
+            px, py, r = x + math.sin(i * .5) * size * .02, foot - size * .05 * i, max(1, size * (.062 - .003 * i))
+            self.disc(px, py, r, haze(self.lit((96, 66, 58), .25)))
+            self.disc(px - r * .35, py, r * .55, haze(self.lit((150, 108, 88), .8)))
+        # the crown: clumps of leaves, each a rough ball, lit from the upper left
+        balls = [(0, -.94, .34), (-.28, -.72, .26), (.30, -.74, .27), (0, -.66, .28)]
+        for _ in range(13):
+            a, d = self.rng.uniform(0, 6.283), self.rng.uniform(.2, .36)
+            balls.append((math.cos(a) * d, -.78 + math.sin(a) * d * .7, self.rng.uniform(.10, .17)))
+        a, b = max(0, int(foot - size * 1.42)), min(H, int(foot - size * .3))
+        cols = np.arange(int(x - size * .66), int(x + size * .66))
+        if b - a < 2 or len(cols) < 2:
+            return
+        high, wide = b - a, len(cols)
+        grain = max(1.0, size * .028)
+        fuzz = gaussian_filter(self.rng.standard_normal((high, wide)), grain * .5)
+        fuzz = (fuzz / (fuzz.std() + 1e-6)).astype(np.float32)
+        warp_x = gaussian_filter(self.rng.standard_normal((high, wide)), grain)
+        warp_x = (warp_x / (warp_x.std() + 1e-6) * grain * 1.3).astype(np.float32)
+        xs, ys = cols[None, :] + warp_x, np.arange(a, b, dtype=np.float32)[:, None] + warp_x[::-1]
+        height = np.full((high, wide), -1e9, np.float32)
+        shade = np.zeros((high, wide), np.float32)
+        cover = np.zeros((high, wide), np.float32)
+        for dx, dy, r in sorted(balls, key=lambda ball: ball[1]):
+            r *= size
+            u, v = (xs - (x + dx * size)) / r, (ys - (foot + dy * size)) / r
+            d2 = u * u + v * v
+            inside = d2 < 1
+            z = np.sqrt(np.clip(1 - d2, 0, 1))
+            near = z * r + (dy + .8) * size * .9
+            front = inside & (near > height)
+            height = np.where(front, near, height)
+            shade = np.where(front, np.clip(-u * .42 - v * .66 + z * .5, 0, 1), shade)
+            cover = np.maximum(cover, np.clip((1 - np.sqrt(d2)) * r / grain + .5, 0, 1))
+        overall = np.clip(.75 - (ys - (foot - size * .8)) / size * .9, 0, 1)
+        sunny = np.clip(shade * .72 + overall * .36 + fuzz * .17 - .08, 0, 1)
+        deep, pale = self.lit(dark, .12), self.lit(light, 1.0)
+        mid = self.lit(dark, .8)
+        colour = np.where((sunny < .5)[..., None], deep + (mid - deep) * (sunny * 2)[..., None],
+                          mid + (pale - mid) * (sunny * 2 - 1)[..., None])
+        colour += (np.clip(fuzz - 1.2, 0, 1) * np.clip(sunny - .4, 0, 1) * .5)[..., None]     # leaves catching the sun
+        colour += (self.haze - colour) * veil
+        gaps = np.clip(1 - np.clip(-fuzz - 1.4, 0, 1) * (1 - shade), 0, 1)
+        m = (cover * gaps)[..., None]
+        region = self.img[a:b, cols % W]
+        self.img[a:b, cols % W] = region + (colour - region) * m
 
     def hill(self, base, tall, cells, veil, light=1.0):
         line = base * S - self.noise.line(cells, 3) * tall * S
@@ -371,15 +382,15 @@ class Painting:
         slope = gaussian_filter(np.gradient(line), 8 * S, mode="wrap")
         bright, dark = self.q["grass"]
         sunny = np.clip(.78 + slope[None, :] * 1.6 - depth * .55 + (self.noise(26, 16, 4) - .5) * 1.5, 0, 1)
-        colour = self.lit(dark, .55) + (self.lit(bright, light) - self.lit(dark, .55)) * cel(sunny, 5, .18)[..., None]
+        colour = self.lit(dark, .55) + (self.lit(bright, light) - self.lit(dark, .55)) * sunny[..., None]
         patches = np.clip((self.noise(90, 34, 3) - .55) * 9, 0, 1)
-        colour = colour * (1 - .10 * patches * (1 - veil))[..., None]
+        grain = self.noise(1500, 130, 2)
+        colour = colour * (1 - .14 * patches * (1 - veil) + (grain - .5) * .5 * (1 - veil))[..., None]
         blades = self.noise(900, 150, 2)
         colour = colour * (.86 + .28 * blades)[..., None]
         rim = np.clip(1 - (self.yy - line[None, :]) / (3 * S), 0, 1) * mask
         colour = colour + (self.lit(bright, 1) * 1.14 - colour) * rim[..., None]
         colour = colour + (self.haze - colour) * veil
-        self.ink(mask, veil, .8, .55)
         self.put(mask, colour.astype(np.float32))
         return line
 
@@ -391,98 +402,212 @@ class Painting:
                 self.tree(xx, y, size * self.rng.uniform(.65, 1.3), veil)
 
     # -- places --------------------------------------------------------------
+    def timber(self, points, veil, tone, sunny, planks=4.0, upright=False):
+        """A face of wood: boards with their seams, grain and knots, in this hour's light."""
+        mask = self.poly(points)
+        ys, xs = np.nonzero(mask > 0)
+        if not len(ys):
+            return
+        a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        m = mask[a:b, c:d]
+        yy, xx = np.arange(a, b)[:, None], np.arange(c, d)[None, :]
+        along = np.broadcast_to(xx if upright else yy, m.shape) / (planks * S)
+        board = np.floor(along).astype(int)
+        round_ = np.sin((along - board) * math.pi)                    # each board or log catches the light
+        shades = self.rng.uniform(.82, 1.16, 512)[board % 512]
+        grain = self.fine[a:b, c:d]
+        shade = shades * (.62 + .48 * round_ ** .6) * (.82 + .36 * grain)
+        shade = np.where(along - board < .16, shade * .55, shade)    # the seam between
+        colour = self.lit(tone, sunny) * shade[..., None]
+        colour = colour + (self.haze - colour) * veil
+        region = self.img[a:b, c:d]
+        self.img[a:b, c:d] = region + (colour - region) * m[..., None]
+
+    def flat(self, points, veil, tone, sunny):
+        colour = self.lit(tone, sunny)
+        self.put(self.poly(points), (colour + (self.haze - colour) * veil).astype(np.float32))
+
+    def window(self, x, y, w, h, veil):
+        """A small framed window with shutters; lamplit after dark."""
+        self.flat([(x - 1.4 * S, y - 1.4 * S), (x + w + 1.4 * S, y - 1.4 * S), (x + w + 1.4 * S, y + h + 1.4 * S), (x - 1.4 * S, y + h + 1.4 * S)], veil, (86, 52, 36), .6)
+        pane = self.poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+        if self.hour in ("night", "sunset"):
+            self.light += pane[..., None] * rgb((255, 178, 80))
+        else:
+            colour = self.lit((84, 112, 148), .55)
+            self.put(pane, (colour + (self.haze - colour) * veil).astype(np.float32))
+        for bar in ([(x + w * .45, y), (x + w * .55, y), (x + w * .55, y + h), (x + w * .45, y + h)],
+                    [(x, y + h * .45), (x + w, y + h * .45), (x + w, y + h * .55), (x, y + h * .55)]):
+            self.flat(bar, veil, (110, 72, 48), .7)
+
     def house(self, x, foot, w, veil, roof):
-        x, foot, w = x * S, foot * S, w * S
-        h = w * .72
-
-        def haze(c):
-            return (c + (self.haze - c) * veil).astype(np.float32)
-
-        self.ink(self.poly([(x, foot), (x, foot - h), (x - w * .1, foot - h * .94), (x + w * .31, foot - h * 1.75),
-                            (x + w * .64, foot - h * 1.66), (x + w * 1.06, foot - h * .86), (x + w, foot - h * .06), (x + w * .62, foot)]), veil, .9)
-        self.put(self.poly([(x, foot), (x, foot - h), (x + w * .62, foot - h), (x + w * .62, foot)]), haze(self.lit((250, 234, 208), .85)))
-        self.put(self.poly([(x + w * .62, foot), (x + w * .62, foot - h), (x + w, foot - h * .9), (x + w, foot - h * .06)]), haze(self.lit((214, 190, 176), .3)))
-        self.put(self.poly([(x - w * .1, foot - h * .94), (x + w * .31, foot - h * 1.75), (x + w * .72, foot - h * .94)]), haze(self.lit(roof, .8)))
-        self.put(self.poly([(x + w * .31, foot - h * 1.75), (x + w * .72, foot - h * .94), (x + w * 1.06, foot - h * .86), (x + w * .64, foot - h * 1.66)]), haze(self.lit(roof, .35)))
-        for dx in (.1, .38):
-            win = self.poly([(x + w * dx, foot - h * .62), (x + w * (dx + .14), foot - h * .62),
-                             (x + w * (dx + .14), foot - h * .28), (x + w * dx, foot - h * .28)])
-            if self.hour in ("night", "sunset"):
-                self.light += win[..., None] * rgb((255, 190, 90))
-            else:
-                self.put(win, haze(self.lit((92, 116, 160), .6)))
+        """A log cabin: a stone footing, stacked logs, a boarded gable and a deep shingled roof."""
+        x, foot, w = x * S, foot * S, w * S * 1.22
+        h = w * .62
+        front, side = w * .62, w * .38
+        logs = (156, 102, 62)
+        self.disc(x + w * .55, foot + 2 * S, w * .66, self.lit(self.q["grass"][1], .05).astype(np.float32), .55, .16)
+        self.flat([(x, foot), (x, foot - h * .14), (x + front, foot - h * .14), (x + front, foot)], veil, (150, 142, 146), .75)
+        self.flat([(x + front, foot), (x + front, foot - h * .14), (x + w, foot - h * .12), (x + w, foot - h * .04)], veil, (150, 142, 146), .2)
+        self.timber([(x, foot - h * .14), (x, foot - h), (x + front, foot - h), (x + front, foot - h * .14)], veil, logs, .85)
+        self.timber([(x + front, foot - h * .14), (x + front, foot - h), (x + w, foot - h * .92), (x + w, foot - h * .12)], veil, logs, .25)
+        peak = (x + front * .5, foot - h * 1.66)
+        self.timber([(x, foot - h), peak, (x + front, foot - h)], veil, (176, 122, 78), .75, 3.2, upright=True)
+        for end in (x, x + front):                                  # where the logs cross at the corners
+            for i in range(int(h * .86 / (4 * S))):
+                self.disc(end, foot - h * .16 - (i + .5) * 4 * S, 1.9 * S,
+                          (self.lit((204, 154, 104), .7) * (1 - veil) + self.haze * veil).astype(np.float32))
+        # the chimney, then the roof over everything
+        cx = x + w * .72
+        self.flat([(cx, foot - h * 1.2), (cx, foot - h * 1.86), (cx + w * .1, foot - h * 1.86), (cx + w * .1, foot - h * 1.2)], veil, (146, 130, 132), .6)
+        self.timber([peak, (x + w * .98, foot - h * 1.56), (x + w * 1.1, foot - h * .84), (x + front * 1.1, foot - h * .9)], veil, roof, .35, 2.6)
+        self.timber([(x - w * .1, foot - h * .9), peak, (peak[0], peak[1] + 4 * S), (x - w * .05, foot - h * .83)], veil, roof, .95, 2.0, upright=True)
+        self.timber([peak, (x + front * 1.1, foot - h * .9), (x + front * 1.04, foot - h * .83), (peak[0], peak[1] + 4 * S)], veil, roof, .7, 2.0, upright=True)
+        self.window(x + front * .12, foot - h * .72, front * .22, h * .3, veil)
+        self.window(x + front * .68, foot - h * .72, front * .22, h * .3, veil)
+        self.window(x + front * .41, foot - h * 1.24, front * .18, h * .24, veil)
+        self.timber([(x + front * .41, foot - h * .14), (x + front * .41, foot - h * .6), (x + front * .6, foot - h * .6), (x + front * .6, foot - h * .14)], veil, (104, 62, 40), .7, 2.4, upright=True)
+        self.window(x + front + side * .34, foot - h * .66, side * .3, h * .28, veil)
+        if self.hour != "night":                                    # woodsmoke
+            for i in range(7):
+                self.disc(cx + w * .05 + i * i * .5 * S, foot - h * 1.95 - i * 6 * S, (3 + i * 1.3) * S,
+                          rgb(self.p["cloud"][0]).astype(np.float32), .34 - i * .04)
 
     def village(self, x, foot, veil):
-        roofs = ((206, 88, 92), (88, 128, 178), (206, 122, 76), (120, 96, 160))
-        for i, (dx, dy, w) in enumerate(((-86, -6, 26), (-52, -16, 22), (-24, 0, 32), (16, -12, 24), (48, 2, 28), (84, -8, 20), (6, 12, 22))):
+        roofs = ((132, 78, 56), (104, 82, 70), (150, 96, 60), (116, 70, 62))
+        for i, (dx, dy, w) in enumerate(((-92, -8, 28), (-56, -18, 24), (20, -15, 26), (86, -9, 22), (-24, 0, 34), (50, 3, 31), (8, 13, 24))):
             self.house(x + dx, foot + dy, w, veil, roofs[i % 4])
-        # a bell tower over the roofs
-        tx, ty = (x - 4) * S, (foot - 18) * S
-        stone = (self.lit((240, 228, 214), .75) + (self.haze - self.lit((240, 228, 214), .75)) * veil).astype(np.float32)
-        self.put(self.poly([(tx - 7 * S, ty), (tx - 5 * S, ty - 56 * S), (tx + 5 * S, ty - 56 * S), (tx + 7 * S, ty)]), stone)
-        roof = (self.lit((74, 110, 168), .8) + (self.haze - self.lit((74, 110, 168), .8)) * veil).astype(np.float32)
-        self.put(self.poly([(tx - 9 * S, ty - 54 * S), (tx, ty - 82 * S), (tx + 9 * S, ty - 54 * S)]), roof)
-        self.light += self.poly([(tx - 2 * S, ty - 46 * S), (tx + 2 * S, ty - 46 * S), (tx + 2 * S, ty - 38 * S), (tx - 2 * S, ty - 38 * S)])[..., None] * rgb((255, 196, 100)) * (self.hour != "day")
+            for _ in range(2):                                      # trees among the roofs
+                self.tree(x + dx + self.rng.uniform(-22, 34), foot + dy + self.rng.uniform(3, 9), self.rng.uniform(9, 17), veil)
+        self.jetty(x - 44, foot + 17, veil)
+
+    def jetty(self, x, y, veil):
+        x, y = x * S, y * S
+        for i in range(5):
+            px = x + i * 9 * S
+            self.timber([(px, y), (px + 2.6 * S, y), (px + 2.6 * S, y + 9 * S), (px, y + 9 * S)], veil, (112, 76, 52), .4, 2, upright=True)
+        self.timber([(x - 3 * S, y - 3 * S), (x + 40 * S, y - 3 * S), (x + 40 * S, y + 1.6 * S), (x - 3 * S, y + 1.6 * S)], veil, (170, 120, 80), .85, 3, upright=True)
 
     def windmill(self, x, foot, veil):
+        """A boarded mill, shingle capped, with lattice sails."""
         x, foot = x * S, foot * S
-
-        def haze(c):
-            return (c + (self.haze - c) * veil).astype(np.float32)
-
-        self.put(self.poly([(x - 15 * S, foot), (x - 9 * S, foot - 58 * S), (x + 9 * S, foot - 58 * S), (x + 15 * S, foot)]), haze(self.lit((244, 230, 212), .8)))
-        self.put(self.poly([(x - 13 * S, foot - 56 * S), (x, foot - 76 * S), (x + 13 * S, foot - 56 * S)]), haze(self.lit((190, 86, 90), .75)))
+        self.flat([(x - 17 * S, foot), (x - 16 * S, foot - 9 * S), (x + 16 * S, foot - 9 * S), (x + 17 * S, foot)], veil, (150, 142, 146), .6)
+        self.timber([(x - 15 * S, foot - 8 * S), (x - 9 * S, foot - 58 * S), (x + 2 * S, foot - 58 * S), (x + 3 * S, foot - 8 * S)], veil, (170, 116, 74), .85, 3.6, upright=True)
+        self.timber([(x + 3 * S, foot - 8 * S), (x + 2 * S, foot - 58 * S), (x + 9 * S, foot - 58 * S), (x + 15 * S, foot - 8 * S)], veil, (170, 116, 74), .25, 3.6, upright=True)
+        self.timber([(x - 14 * S, foot - 56 * S), (x, foot - 78 * S), (x + 14 * S, foot - 56 * S)], veil, (118, 74, 54), .7, 3)
+        self.window(x - 6 * S, foot - 36 * S, 7 * S, 9 * S, veil)
+        hub = (x, foot - 58 * S)
         for a in (.5, 2.07, 3.64, 5.21):
             ux, uy = math.cos(a), math.sin(a)
-            hub = (x, foot - 58 * S)
-            self.put(self.poly([(hub[0] + ux * r * S - uy * w * S, hub[1] + uy * r * S + ux * w * S)
-                                for r, w in ((6, 0), (44, 0), (44, 9), (10, 6))]), haze(self.lit((255, 248, 232), .95)))
-        self.disc(x, foot - 58 * S, 4 * S, haze(self.lit((140, 96, 70), .6)))
+
+            def at(r, w):
+                return hub[0] + (ux * r - uy * w) * S, hub[1] + (uy * r + ux * w) * S
+
+            self.flat([at(3, -1.2), at(46, -1.2), at(46, 1.2), at(3, 1.2)], veil, (96, 62, 42), .7)
+            self.flat([at(12, 9), at(46, 9), at(46, 10.4), at(12, 10.4)], veil, (150, 108, 76), .8)
+            for r in range(12, 47, 5):
+                self.flat([at(r, 1), at(r + 1.4, 1), at(r + 1.4, 10), at(r, 10)], veil, (196, 160, 120), .85)
+        self.disc(hub[0], hub[1], 4 * S, self.lit((100, 66, 46), .6).astype(np.float32))
 
     def bluff(self, x, lip, foot):
-        """The near falls: a green-topped crag standing out of the far shore, water pouring over it."""
+        """The near falls: a great green-topped cliff, the river pouring down it in steps."""
         x, lip, foot = x * S, lip * S, foot * S
-        rock = [(x - 130 * S, foot), (x - 100 * S, lip + 62 * S), (x - 72 * S, lip + 16 * S), (x - 46 * S, lip - 10 * S),
-                (x - 24 * S, lip + 2 * S), (x + 24 * S, lip + 2 * S), (x + 44 * S, lip - 22 * S), (x + 66 * S, lip - 4 * S),
-                (x + 92 * S, lip + 36 * S), (x + 140 * S, foot)]
+        rock = [(x - 190 * S, foot), (x - 160 * S, lip + 88 * S), (x - 120 * S, lip + 34 * S), (x - 92 * S, lip - 6 * S),
+                (x - 56 * S, lip - 18 * S), (x - 34 * S, lip + 2 * S), (x + 34 * S, lip + 2 * S), (x + 60 * S, lip - 30 * S),
+                (x + 96 * S, lip - 12 * S), (x + 130 * S, lip + 40 * S), (x + 196 * S, foot)]
         rough = []                                  # broken up, as rock is
         for (ax, ay), (bx, by) in zip(rock, rock[1:]):
-            for i in range(6):
-                t = i / 6
-                jag = self.rng.uniform(-11, 11) * S if i else 0
+            for i in range(9):
+                t = i / 9
+                jag = self.rng.uniform(-8, 8) * S if i else 0
                 rough.append((ax + (bx - ax) * t + jag, min(foot, ay + (by - ay) * t + jag * .8)))
         mask = self.poly(rough + [rock[-1]])
-        cols = np.arange(W)[None, :]
-        across = (cols - x) / (130 * S)
-        flutes, strata = self.noise(200, 7, 4), self.noise(30, 55, 3)
-        facing = np.clip(.55 + across * .4 + (flutes - .5) * 5, 0, 1)
-        colour = self.lit((158, 134, 140), facing) * (.6 + .8 * strata)[..., None]
-        moss = np.clip((self.noise(70, 24, 4) - .47) * 9, 0, 1) * np.clip(1.1 - (self.yy - lip) / (foot - lip), 0, 1)
-        colour = colour + (self.lit(self.q["grass"][1], facing) - colour) * moss[..., None]
-        ledges = np.clip((self.noise(16, 26, 4) - .53) * 8, 0, 1)
-        colour = colour * ((1 - .35 * ledges) * (1 - .4 * self.cracks()))[..., None]
-        self.ink(mask, 0, 1.4)
+        cols = np.arange(W, dtype=np.float32)[None, :]
+        across = (cols - x) / (190 * S)
+        light = self.relief()
+        strata = self.noise(30, 70, 4)
+        facing = np.clip(light * 1.3 - .2 + across * .3, 0, 1)
+        stone = self.noise(24, 14, 3)[..., None]
+        colour = self.lit((132, 118, 124), facing) * (1 - stone) + self.lit((176, 146, 126), facing) * stone
+        colour *= (.72 + .56 * strata)[..., None]
+        low = np.clip((self.yy - lip) / (foot - lip), 0, 1)
+        moss = np.clip((self.noise(90, 40, 4) - .47) * 7 + (light - .55) * 2, 0, 1) * np.clip(1.15 - low, 0, 1)
+        green = self.lit(self.q["grass"][1], facing) * (.75 + .5 * self.noise(700, 200, 2))[..., None]
+        colour = colour + (green - colour) * moss[..., None]
+        wet = np.exp(-(across * 3.6) ** 2)
+        colour *= (1 - .38 * wet * np.clip(low * 1.6, 0, 1))[..., None]
+        colour += (self.haze - colour) * (.08 + .12 * low)[..., None]
         self.put(mask, colour.astype(np.float32))
-        for _ in range(34):                         # shrubs clinging to the ledges
-            dx = self.rng.uniform(34, 100) * self.rng.choice((-1, 1))
-            self.tree(x / S + dx, lip / S + abs(dx) * .7 + self.rng.uniform(-6, 40), self.rng.uniform(9, 17), .08)
+        for side in (-1, 1):                        # woods along the top and shrubs on every ledge
+            for dx, dy in ((40, -2), (56, -26), (74, -28), (90, -14), (104, 0), (122, 28)):
+                self.tree(x / S + side * dx + self.rng.uniform(-6, 6), lip / S + dy + 8, self.rng.uniform(22, 38), .05)
+        for _ in range(90):
+            dx = self.rng.uniform(46, 165) * self.rng.choice((-1, 1))
+            y = lip / S + max(0, abs(dx) - 60) * .75 + self.rng.uniform(2, 100)
+            if y < foot / S:
+                self.tree(x / S + dx, y, self.rng.uniform(8, 19), .08)
+
+        drop = foot - lip
+        self.pour(x, lip, lip + drop * .46, 17 * S, 24 * S)              # the great drop
+        self.ledge(x, lip + drop * .46, 40 * S)
+        self.pour(x - 14 * S, lip + drop * .45, lip + drop * .74, 20 * S, 26 * S)
+        self.pour(x + 24 * S, lip + drop * .48, lip + drop * .80, 8 * S, 13 * S)
+        self.ledge(x - 14 * S, lip + drop * .74, 46 * S)
+        self.pour(x - 20 * S, lip + drop * .73, foot, 34 * S, 46 * S)    # and the wide skirt into the lake
+        self.pour(x + 38 * S, lip + drop * .79, foot, 11 * S, 17 * S)
+        self.pour(x - 84 * S, lip + drop * .36, foot, 2.5 * S, 7 * S)    # threads off to the side
+        self.pour(x + 92 * S, lip + drop * .44, foot, 2 * S, 5 * S)
+
+    def pour(self, x, top, foot, half_top, half_foot):
+        """One sheet of falling water: many strands, thick at the lip, breaking into spray."""
+        a, b = int(top), min(H, int(foot))
+        cols = np.arange(int(x - half_foot - 8 * S), int(x + half_foot + 8 * S))
+        t = np.clip((np.arange(a, b) - top) / max(1.0, foot - top), 0, 1)[:, None].astype(np.float32)
+        half = half_top + (half_foot - half_top) * t ** 1.6
+        u = (cols[None, :] - x) / half
+        high, wide = b - a, len(cols)
+
+        def strands(across, down):
+            grid = self.rng.random((high // down + 3, wide // across + 3))
+            yy, xx = np.meshgrid(np.arange(high) / down, np.arange(wide) / across, indexing="ij")
+            return map_coordinates(grid, [yy, xx], order=3, mode="nearest").astype(np.float32)
+
+        fine, broad, spray = strands(2 * S, 22 * S), strands(7 * S, 44 * S), strands(2 * S, 3 * S)
+        ragged = (broad - .5) * .7 + (fine - .5) * .5
+        body = np.clip((1.05 - np.abs(u) + ragged * (.35 + t * .5)) * 2.6, 0, 1)
+        thick = np.clip(.62 + (fine - .5) * 1.5 + (broad - .5) * 1.1 - t * .12, 0, 1)
+        alpha = body * (.28 + .72 * thick)
+        alpha *= np.clip(t * (b - a) / (2.0 * S) + .35, 0, 1)
+        shadow = self.lit((96, 150, 178), .7)
+        white = self.lit((244, 252, 255), 1.0) + .06
+        tone = np.clip(thick * .9 + .12 - np.clip(u, 0, 1) * .3 + np.clip(spray - .62, 0, 1) * t * 2, 0, 1)
+        colour = shadow + (white - shadow) * tone[..., None]
+        region = self.img[a:b, cols % W]
+        self.img[a:b, cols % W] = region + (colour - region) * alpha[..., None]
+
+    def ledge(self, x, y, wide):
+        """Where the water strikes rock: foam, a few dark boulders, a puff of spray."""
+        foam = (self.lit((236, 250, 255), 1.0) + .05).astype(np.float32)
         for side in (-1, 1):
-            for dx, dy in ((30, -2), (44, -18), (60, -6), (72, 8), (86, 30)):
-                self.tree(x / S + side * dx + self.rng.uniform(-4, 4), lip / S + dy + 6, self.rng.uniform(18, 30), .06)
-        water = self.lit((226, 246, 255), .95) + .1
-        strands = np.clip(self.noise(520, 5, 3) * 2.2 - .6, 0, 1)
-        sheet = self.poly([(x - 16 * S, lip), (x + 16 * S, lip), (x + 23 * S, foot), (x - 23 * S, foot)])
-        self.put((sheet * (.55 + .45 * strands)).astype(np.float32), water.astype(np.float32))
-        self.put((self.poly([(x - 16 * S, lip), (x + 16 * S, lip), (x + 17 * S, lip + 6 * S), (x - 17 * S, lip + 6 * S)])), water.astype(np.float32))
+            for _ in range(5):
+                bx, by = x + side * self.rng.uniform(.6, 1.15) * wide, y + self.rng.uniform(2, 10) * S
+                r = self.rng.uniform(4, 9) * S
+                self.disc(bx, by, r, self.lit((92, 84, 96), .2).astype(np.float32), 1.0, .7)
+                self.disc(bx - r * .2, by - r * .2, r * .65, self.lit((150, 138, 140), .7).astype(np.float32), 1.0, .6)
+        for _ in range(90):
+            dx = self.rng.normal(0, wide * .36)
+            self.disc(x + dx, y + self.rng.normal(0, 2.5 * S), self.rng.uniform(1, 3.4) * S, foam, .6, .6)
+        self.mist(x / S, y / S + 2, wide / S * .7, .55)
 
     def splash(self, x, foot):
         """Foam and spray where the near falls meet the lake."""
         foam = (self.lit((232, 248, 255), .95) + .08).astype(np.float32)
-        for _ in range(150):
-            dx = self.rng.normal(0, 24)
+        for _ in range(420):
+            dx = self.rng.normal(-12, 36)
             self.disc((x + dx) * S, (foot + abs(self.rng.normal(0, 3.5))) * S, self.rng.uniform(2, 6) * S, foam, .75, .55)
-        self.mist(x - 16, foot - 8, 30, .75)
-        self.mist(x + 20, foot - 4, 26, .65)
+        self.mist(x - 34, foot - 14, 48, .8)
+        self.mist(x + 26, foot - 10, 40, .7)
+        self.mist(x - 6, foot - 30, 36, .4)
 
     def lake(self, top, foot):
         a, b = int(top * S), int(foot * S)
@@ -523,11 +648,22 @@ class Painting:
             x = self.rng.uniform(0, W)
             y = line[int(x) % W] + self.rng.uniform(2, drop) * S
             r = self.rng.uniform(lo, hi) * S
-            ink = rgb((44, 38, 70))
-            self.disc(x, y, r + 1.1 * S, ink, .85, .68)
-            self.disc(x, y, r, self.lit((150, 142, 156), .2).astype(np.float32), 1.0, .68)
-            self.disc(x - r * .12, y - r * .18, r * .74, self.lit((176, 166, 172), .66).astype(np.float32), 1.0, .6)
-            self.disc(x - r * .28, y - r * .3, r * .34, self.lit((206, 196, 196), 1.0).astype(np.float32), 1.0, .55)
+            self.disc(x, y + r * .3, r * 1.25, self.lit(self.q["grass"][1], .05).astype(np.float32), .6, .42)
+            for i in range(26):                     # a lumpy boulder, built of its own facets
+                a, d = self.rng.uniform(0, 6.283), math.sqrt(self.rng.random()) * r * .68
+                ox, oy = math.cos(a) * d, math.sin(a) * d * .55
+                sunny = float(np.clip(.45 - ox / r * .5 - oy / r * 1.1 + self.rng.uniform(-.2, .2), 0, 1))
+                self.disc(x + ox, y + oy, r * self.rng.uniform(.26, .46), self.lit((168, 152, 142), sunny).astype(np.float32), 1.0, .72)
+            self.tufts_at(x, y + r * .42, r)
+
+    def tufts_at(self, x, y, wide):
+        """Grass grown up round the foot of something."""
+        bright, dark = self.q["grass"]
+        for _ in range(int(wide / S) + 6):
+            gx = x + self.rng.uniform(-1.1, 1.1) * wide
+            colour = self.lit(bright if self.rng.random() < .5 else dark, self.rng.uniform(.5, 1.0)).astype(np.float32)
+            for i in range(5):
+                self.disc(gx + self.rng.uniform(-.6, .6) * i * S, y - i * 1.7 * S, (1.3 - i * .2) * S, colour)
 
     def lilies(self, count, top, foot):
         for _ in range(count // 4):
@@ -570,12 +706,12 @@ class Painting:
         mid = self.hill(HZ + 44, 30, 9, .14)
         self.wood(mid, 210, 20, .14, 12)
         for x in (610, 1360):
-            self.village(x, HZ + 42, .12)
-        self.windmill(2010, HZ + 40, .12)
-        self.house(1958, HZ + 44, 26, .12, (88, 128, 178))
-        self.house(2040, HZ + 46, 22, .12, (206, 88, 92))
+            self.village(x, HZ + 42, .07)
+        self.windmill(2012, HZ + 40, .07)
+        self.house(1950, HZ + 44, 27, .1, (104, 82, 70))
+        self.house(2042, HZ + 46, 23, .1, (132, 78, 56))
         self.veil((HZ + 20) * S, (HZ + 48) * S, .34)
-        self.bluff(800, HZ - 68, HZ + 52)
+        self.bluff(800, HZ - 96, HZ + 52)
         self.lake(HZ + 46, HZ + 112)
         self.splash(800, HZ + 48)
         if self.season != "winter":
@@ -587,8 +723,8 @@ class Painting:
         near = self.hill(HZ + 132, 34, 7, 0, 1.06)
         self.wood(near, 70, 30, .03, 16)
         front = self.hill(HZ + 176, 36, 5, 0, .96)
-        self.stones(near, 90, 4, 11, 14)
-        self.stones(front, 60, 5, 17, 40)
+        self.stones(near, 34, 4, 9, 14)
+        self.stones(front, 22, 6, 18, 40)
         self.flowers(4200, HZ + 122, HIGH - 4)
         self.tufts(5200, HZ + 132, HIGH)
         for x in (150, 505, 1090, 1420, 1760, 2210, 2560):

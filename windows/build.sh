@@ -37,6 +37,7 @@ printf 'python312.zip\r\n.\r\nLib\\site-packages\r\n..\\app\r\n' > root/python/p
 
 # Linux-only parts of the game stay out
 cp "$repo"/app/*.py root/app/
+git -C "$repo" describe --tags > root/app/RELEASE 2>/dev/null || rm -f root/app/RELEASE   # for DEBUG MODE
 rm root/app/passing.py root/app/tray.py
 cp "$repo"/assets/music/*.mp3 root/app/music/
 cp "$repo"/assets/hd/*.png "$repo"/assets/hd/*.jpg "$repo"/assets/hd/*.ogg root/app/hd/

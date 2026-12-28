@@ -37,10 +37,12 @@ from ui import View
 W, H = 640, 400                 # the picture, before it is doubled
 LENS = 430.0
 UNIT = 36.0                     # game points in one unit of the painted room
-X0, X1, Z0, Z1 = 30, 610, 50, 420
+X0, X1, Z0, Z1 = 12, 628, 50, 420
 TALL = 180                      # wall height
 FLOOR_DEEP = 520                # the floor runs on a little past the door
 COUNTER_Z, COUNTER_X, COUNTER_HIGH = 92, (240, 400), 40
+SIDE_WINDOWS = (110, 340)       # where the two go along a side or front wall, of its 640
+CALENDAR_AT = 262               # and where the calendar hangs on the left one, between them
 TURN = math.radians(1.5)        # the floor is turned in steps this big
 MODES = (("third", "THIRD PERSON"), ("first", "FIRST PERSON"), ("free", "FREE CAMERA"))
 MENU = floor.DRINKS + floor.PASTRIES
@@ -80,12 +82,33 @@ class Room:
             rise = [TALL * (1 - (py - offset[1]) / high) for py in (a.y, b.bottom)]
             self.windows.append((*span, *rise))
         wall = pygame.transform.smoothscale(wall.subsurface((0, 0, wall.get_width(), high)), (640, 200))
-        self.walls = {}
+        self.walls, self.glass = {}, {"back": self.windows}     # the windows on each wall
+        glazed = self._glazed(wall)
         for name, shade in (("back", 255), ("left", 180), ("right", 160), ("front", 110)):
-            self.walls[name] = wall.copy()
+            self.walls[name] = (wall if name == "back" else glazed).copy()
             self.walls[name].fill((shade, shade, shade), special_flags=pygame.BLEND_RGB_MULT)
         self.floor = self._floor(styles, pieces)
         self.turned = {}
+
+    def _glazed(self, wall):
+        """The other three walls: plain panelling with a couple of windows, to match the back one."""
+        high = wall.get_height()
+        plain = wall.subsurface((388, 0, 16, high))     # between a window and the shelves
+        turned = pygame.transform.flip(plain, True, False)
+        out = pygame.Surface((640, high))
+        for n in range(40):
+            out.blit(turned if n % 2 else plain, (n * 16, 0))
+        left, right = ((v - X0) / (X1 - X0) * 640 for v in self.windows[2][:2])
+        a, b = max(0, int(left) - 16), min(640, int(right) + 16)
+        panel = wall.subsurface((a, 0, b - a, high))
+        places = []
+        for at in SIDE_WINDOWS:
+            out.blit(panel, (at, 0))
+            start = X0 + (at + left - a) / 640 * (X1 - X0)
+            places.append((start, start + (right - left) / 640 * (X1 - X0), *self.windows[2][2:]))
+        for name in ("left", "right", "front"):
+            self.glass[name] = places
+        return out
 
     def _floor(self, styles, pieces):
         """A plan of the floor, unrolled from the painted one so the boards or tiles match."""
@@ -396,7 +419,37 @@ class RoamScreen(View):
             return
         yaw = self.camera()[3]
         way = -1 if self.mode == "third" and self.toward else 1
-        self.brawl.throw(self.folk, self.x, self.z, (math.sin(yaw) * way, -math.cos(yaw) * way), hand)
+        ahead = math.sin(yaw) * way, -math.cos(yaw) * way
+        busy = self.brawl.swing is not None
+        self.brawl.throw(self.folk, self.x, self.z, ahead, hand)
+        if not busy and not self.glass_due and self.may_smash() and not self.someone_ahead():
+            target = self.glass_ahead(*ahead)
+            if target:
+                self.glass_due = [5, target]            # it lands a moment into the swing
+
+    glass_due = None
+
+    def glass_ahead(self, fx, fz):
+        """The unbroken window, or the case, that a punch this way would reach."""
+        if (not self.mayhem.case and fz < -.5 and 0 < self.z - COUNTER_Z <= 55
+                and COUNTER_X[1] - bakecase.WIDE - 8 <= self.x <= COUNTER_X[1] + 8):
+            at = self.x, COUNTER_Z + 3, COUNTER_HIGH * .6
+            return "case", at, (0, 1), bakecase.WIDE, None, None
+        best = None
+        for name, away, far in (("back", (0, 1), (Z0 - self.z) / fz if fz < -.3 else None),
+                                ("front", (0, -1), (FLOOR_DEEP - self.z) / fz if fz > .3 else None),
+                                ("left", (1, 0), (X0 - self.x) / fx if fx < -.3 else None),
+                                ("right", (-1, 0), (X1 - self.x) / fx if fx > .3 else None)):
+            if far is None or not 0 <= far <= 110 or best and far >= best[0]:
+                continue
+            x, z = self.x + fx * far, self.z + fz * far
+            along = (x - X0 if name in ("back", "front") else z - Z0) % (X1 - X0)
+            for n, (left, right, top, bottom) in enumerate(self.room.glass[name] if self.room else ()):
+                if (name, n) not in self.mayhem.windows and left - X0 - 8 <= along <= right - X0 + 8:
+                    up = (top + bottom) / 2
+                    at = min(X1 - 6, max(X0 + 6, x)), min(FLOOR_DEEP - 6, max(Z0 + 6, z)), up
+                    best = far, ("window", at, away, right - left, (name, n), (along, up))
+        return best and best[1]
 
     def smack(self, key):
         """A punch landed: the sound, and a mark on the activity page."""
@@ -543,7 +596,7 @@ class RoamScreen(View):
         start = self.x + math.sin(yaw) * 10, self.z - math.cos(yaw) * 10, up
         targets = []
         for name in ("back", "front", "left", "right"):
-            for n, (left, right, top, bottom) in enumerate(self.room.windows if self.room else ()):
+            for n, (left, right, top, bottom) in enumerate(self.room.glass[name] if self.room else ()):
                 if (name, n) in self.mayhem.windows:
                     continue
                 along, high = (left + right) / 2 - X0, (top + bottom) / 2
@@ -561,11 +614,36 @@ class RoamScreen(View):
         big = pygame.transform.scale(way, (int(way.get_width() * 1.55 * 640 / (X1 - X0)), 128))
         wall.blit(big, big.get_rect(midbottom=((kitchen.DOOR_AT[0] - X0) / (X1 - X0) * 640, 200)))
 
+    def hang_calendar(self):
+        """Today, on the left wall. That wall is seen from its far side, so it is painted back to front."""
+        today = clock.now()
+        page = pygame.Surface((64, 76))
+        page.fill(INK)
+        page.fill((244, 236, 220), (3, 3, 58, 70))
+        page.fill((176, 66, 74), (3, 3, 58, 18))
+        month = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()[today.tm_mon - 1]
+        art.center(page, 32, 7, month, CREAM, 2)
+        art.center(page, 32, 26, str(today.tm_mday), INK, 4)
+        for row in range(3):
+            for col in range(7):
+                mark = (176, 66, 74) if row * 7 + col == today.tm_mday % 21 else (150, 134, 120)
+                page.fill(mark, (8 + col * 7, 52 + row * 6, 4, 3))
+        for x in (16, 46):
+            pygame.draw.circle(page, GOLD, (x, 3), 3)
+        self.room.walls["left"].blit(pygame.transform.flip(page, True, False), (CALENDAR_AT - 32, 62))
+
+    def near_calendar(self):
+        if self.seat or self.leaving or self.guest or self.shown:
+            return False
+        z = Z0 + CALENDAR_AT / 640 * (X1 - X0)
+        far = self.mode != "third"
+        return self.x - X0 <= (130 if far else 80) and abs(self.z - z) <= (90 if far else 55)
+
     def crack(self, which, hit):
         """Paint a broken window onto its wall."""
         wall, n = which
         image = self.room.walls[wall]
-        left, right, top, bottom = self.room.windows[n]
+        left, right, top, bottom = self.room.glass[wall][n]
         wide, high = image.get_size()
         px, py = wide / (X1 - X0), high / TALL
         box = (int((left - X0) * px), int((TALL - top) * py), int((right - left) * px), int((top - bottom) * py))
@@ -573,9 +651,14 @@ class RoamScreen(View):
 
     def breakages(self):
         """A frame of what is in the air."""
-        room = (X0, X1, Z0, FLOOR_DEEP, TALL, self.room.windows if self.room else [], COUNTER_Z, COUNTER_X,
+        room = (X0, X1, Z0, FLOOR_DEEP, TALL, self.room.glass if self.room else {}, COUNTER_Z, COUNTER_X,
                 COUNTER_HIGH, bakecase.WIDE, hop.TABLE_TOP)
         broke = self.mayhem.step(room, self.folk, self.tables())
+        if self.glass_due:
+            self.glass_due[0] -= 1
+            if self.glass_due[0] <= 0:
+                what, at, away, wide, which, hit = self.glass_due[1]
+                self.glass_due, broke = None, self.mayhem.punched(what, at, away, wide, which, hit)
         if not broke:
             return
         sound, what, hit = broke
@@ -583,6 +666,9 @@ class RoamScreen(View):
             which = list(self.mayhem.windows)[-1]
             self.crack(which, self.mayhem.windows[which])
         self.mayhem.react(smash.CRY[what], self.folk, hit)
+        self.crash(sound)
+
+    def crash(self, sound):
         app = self.app
         if app.sound_ok and awards.sound_on(app.root):
             if sound not in self.boings:
@@ -650,6 +736,7 @@ class RoamScreen(View):
         self.drag = self.pressed = None
         self.app.screen = kitchen.KitchenScreen(self.app, self)
 
+    peered = False
     way = "FRONT DOOR: PORCH"               # how the hint says where to go
 
     def step_out(self):
@@ -746,8 +833,12 @@ class RoamScreen(View):
             out.append(("PAT HER", ROSE, "pat"))
         if self.near_door():
             out.append(("OPEN DOOR", WOOD, "door"))
-        if self.near_chair():
+        chair = self.near_chair()
+        if chair:
             out.append(("SIT DOWN", TEAL, "sit"))
+        if self.near_calendar():            # it shares its corner with a chair: the nearer one gets X
+            wall = not chair or self.x - X0 < math.dist(chair[1:3], (self.x, self.z))
+            out.insert(len(out) - bool(chair and wall), ("CALENDAR", GOLD, "wall_calendar"))
         if self.may_smash() and not self.mayhem.held and not self.mayhem.flying:
             if self.cup_near() is not None:
                 out.append(("TAKE CUP", WOOD, "grab"))
@@ -835,6 +926,10 @@ class RoamScreen(View):
             self.asking = False
         elif name == "leave" and self.asking:
             self.leave()
+        elif name == "wall_calendar" and self.near_calendar():
+            import calendar_screen
+            self.drag = self.pressed = None
+            self.app.screen = calendar_screen.CalendarScreen(self.app, self)
         elif name == "card":
             self.card, self.focus = not self.card, 2
         elif name == "kitchen" and self.near_kitchen():
@@ -907,7 +1002,7 @@ class RoamScreen(View):
         elif button in ("a", "x"):
             self.armed = button == "x"
             self.throw()
-        elif button in ("l", "r"):              # that hand in particular
+        elif button in ("l", "r") and self.mode != "free":      # that hand; up there they are the lift
             self.throw(-1 if button == "l" else 1)
 
     def tap(self, pos):
@@ -1210,13 +1305,14 @@ class RoamScreen(View):
                     says.insert(0, (who["x"], who["z"], who["top"] + 6, "spark", None))
                 else:
                     says.insert(0, (who["x"], who["z"], who["top"] + 6, emote, words))
-        if self.petting and "waitress" in folk:
+        if self.petting and "top" in folk.get("waitress", {}):      # not if she was just knocked over
             who, (t, (words, _, emote)) = folk["waitress"], self.petting
             says[:] = [line for line in says if (line[0], line[1]) != (who["x"], who["z"])]
             says.insert(0, (who["x"], who["z"], who["top"] + 8, None, "PURRRR~" if t < pat.PURR_FOR else words))
             if t >= pat.PURR_FOR:
                 says.insert(1, (who["x"], who["z"], who["top"] + 34, emote, None))
-        out.append((door.AT[0], door.AT[1], [part(door.picture(clock.phase(), "EXIT" if self.guest else "PORCH"), 28)]))
+        if not self.peered:                   # seen from the porch, the door is at our backs
+            out.append((door.AT[0], door.AT[1], [part(door.picture(clock.phase(), "EXIT" if self.guest else "PORCH"), 28)]))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
             out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
@@ -1402,7 +1498,7 @@ class RoamScreen(View):
 
     def someone_ahead(self):
         """Is there somebody just in front of you, near enough to reach?"""
-        yaw = self.view[3]
+        yaw = self.camera()[3]
         way = -1 if self.toward else 1
         fx, fz = math.sin(yaw) * way, -math.cos(yaw) * way
         for who in self.folk.values():
@@ -1424,6 +1520,8 @@ class RoamScreen(View):
             self.room, self.room_of = Room(styles, pieces), key
             if not self.shown:
                 self.hang_door()
+            if not self.guest and not self.shown:
+                self.hang_calendar()
             for which, hit in self.mayhem.windows.items():
                 self.crack(which, hit)
         hd.BIG_HEADS = self.app.cafe.cheat("bigheads")
@@ -1515,8 +1613,10 @@ class RoamScreen(View):
             if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
                 wide = art.width(words or "") + 24
                 bx, by = int(clamp(at[0], wide // 2, W - wide // 2)), int(clamp(at[1], 40, H - 60))
-                while any(abs(bx - px) * 2 < wide + pw and abs(by - py) < 20 for px, py, pw in placed):
-                    by += 21 if by < 80 else -21
+                crowded = lambda y: any(abs(bx - px) * 2 < wide + pw and abs(y - py) < 20 for px, py, pw in placed)
+                # up first, then down; never a hunt that can go back and forth for ever
+                tries = [by - 21 * n for n in range(8) if by - 21 * n >= 40] + [by + 21 * n for n in range(1, 9)]
+                by = next((y for y in tries if not crowded(y)), by)
                 placed.append((bx, by, wide))
                 bubble(s, bx, by, emote, words)
         name = dict(MODES)[self.mode]

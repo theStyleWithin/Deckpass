@@ -62,6 +62,8 @@ from porch import PorchScreen
 from setup_screens import Screens  # noqa: E402
 import boss  # noqa: E402
 import state  # noqa: E402
+import trackpad  # noqa: E402
+import debuglog  # noqa: E402
 import traylink  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance, write_json  # noqa: E402
@@ -131,6 +133,7 @@ class App:
             mixer = False
         pygame.init()
         controller.init()
+        self.trackpad, self.pointer, self.pointed = trackpad.Pad() if pads.on_steam_deck() else None, None, 0.0
         # as last chosen: full screen unless told otherwise. --windowed wins for this run only
         saved = read_json(self.root / "display.json", {}).get("mode")
         self.display_mode = "windowed" if windowed else saved if saved in DISPLAY_MODES else "fullscreen"
@@ -987,6 +990,7 @@ class App:
             return
         self.turn_away(turned)
         for g, counted in met:
+            debuglog.log("game", "a visitor arrived at the cafe" + ("" if counted else " (already counted)"))
             self.announce(g, counted)
 
     def announce(self, g, counted):
@@ -1167,6 +1171,30 @@ class App:
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self.target().release()
 
+    def read_trackpad(self):
+        """The Deck's right trackpad, as mouse events of our own."""
+        if not self.trackpad:
+            return
+        happened = self.trackpad.poll()
+        names = [p.name.lower() for p in self.pads.values()]
+        if not any("steam deck" in n for n in names) or any("virtual" in n for n in names):
+            return                      # Steam's own layout is looking after the trackpads
+        if not pygame.key.get_focused():
+            return
+        width, height = self.window.get_size()
+        for what, *move in happened:
+            if self.pointer is None:
+                self.pointer = [width / 2, height / 2]
+            self.pointed = time.monotonic()
+            if what == "move":
+                k = width / 1280
+                self.pointer = [min(width - 1, max(0, self.pointer[0] + move[0] * k)),
+                                min(height - 1, max(0, self.pointer[1] + move[1] * k))]
+                self.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=tuple(self.pointer)))
+            else:
+                kind = pygame.MOUSEBUTTONDOWN if what == "down" else pygame.MOUSEBUTTONUP
+                self.handle(pygame.event.Event(kind, pos=tuple(self.pointer), button=1))
+
     def stick_direction(self, pad):
         """The way a stick is pushed. It has to come well back before it counts as let go,
         and near a diagonal it stays with the way it was already going."""
@@ -1213,6 +1241,7 @@ class App:
     def update(self, dt):
         self.tick += 1
         self.mind_the_tray()
+        self.read_trackpad()
         self.hail.update(self.tick, self.screen is self.home and not self.screens and self.chosen
                          and not (self.hidden or self.in_tray))
         self.player.update()
@@ -1299,6 +1328,12 @@ class App:
                 y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
             center(s, 320, y + 5, self.message, CREAM)
+        if self.pointer and time.monotonic() - self.pointed < 4:
+            # drawn by us: with the trackpad off as far as the system knows, its own arrow cannot move
+            x, y = self.to_canvas(self.pointer)
+            arrow = [(x, y), (x, y + 15), (x + 4, y + 11), (x + 7, y + 17), (x + 10, y + 16), (x + 7, y + 10), (x + 12, y + 10)]
+            pygame.draw.polygon(s, CREAM, arrow)
+            pygame.draw.polygon(s, INK, arrow, 1)
         ww, wh = self.window.get_size()
         if art.behind is not None:          # the painted room, with words and menus laid over it
             if self.large is None:
@@ -1422,7 +1457,9 @@ def main():
             return
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
+        debuglog.log("game", "game opened\n" + debuglog.header())
         app.run(frames=10 if args.smoke else None)
+        debuglog.log("game", "game closed")
         if app.restart:     # same process and lock, so nothing else can slip in
             service.settle()
             pygame.quit()
@@ -1432,6 +1469,7 @@ def main():
             lock = None
             subprocess.Popen(service.command()[:1] + sys.argv[1:], close_fds=True)
     except Exception:
+        debuglog.crash("game")
         try:
             data_dir().mkdir(parents=True, exist_ok=True)
             (data_dir() / "error.log").write_text(traceback.format_exc())

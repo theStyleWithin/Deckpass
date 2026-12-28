@@ -159,9 +159,27 @@ Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the co
 
 Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so.
 
+### Chess on the porch
+
+Sit at the porch table with the board. The cat girl spots you through the window, comes out and asks for a game: **PLAY CHESS** or **NOT NOW**. The board is seen from above, with your coffee beside it. Full rules (castling, en passant, crowning, checkmate and the draws), a **GENTLE** or **SHARP** opponent, **TAKE BACK**, and your game is kept while Deckpass stays open. Pick with the d-pad and A, the mouse or the trackpad.
+
+### Journal and calendar, in the world
+
+The other porch table has your game journal on it, by one of its chairs: sit there and **OPEN JOURNAL**. Inside, a wall calendar showing today hangs on the left wall: walk up to it and choose **CALENDAR**. Both open the same screens as the main screen's buttons, and closing them puts you back where you were. Neither is ever shared.
+
+### Debug mode (for testers)
+
+**DEBUG**, on the left of the main screen, turns green and starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see once a minute, and any crash. It opens with the Deckpass version, the kind of device (Steam Deck, PC and so on), the system and its version, the Bluetooth software version and, on Linux, Game Mode or desktop mode. It keeps logging from the background while passing runs, until you press **DEBUG** again.
+
+Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
+
+### Steam Deck trackpad
+
+The right trackpad moves a pointer: press or tap it to click, hold it pressed to drag. Deckpass reads the pad itself, because the library that reads the Deck's buttons switches the trackpads off while a game is open. If you launch through Steam, your Steam controller layout decides what the trackpads do instead: set the right one to *Mouse*.
+
 ### The porch
 
-The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted valley: clouds and snow peaks, floating isles, a waterfall tumbling into a mirror lake, villages and flower meadows, changing with the hour and the season. You can hear the falls in the distance, only while you are out there (`SOUND` in the awards tab turns them off too). You cannot walk out into it; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in.
+The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted valley: clouds and snow peaks, floating isles, a waterfall tumbling into a mirror lake, villages and flower meadows, changing with the hour and the season. You can hear the falls in the distance, only while you are out there (`SOUND` in the awards tab turns them off too). You cannot walk out into it; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in, and the windows either side of it look into the cafe as it is right now. The mischief works out here too: take a cup off the porch table and throw it, or punch the glass, and they hear it inside. Indoors a punch breaks the windows and the display case as well (the same switch as punching, so a child needs a parent's say-so). The side and front walls inside now have windows of their own.
 
 There is no back button while walking about, so a stray press of B cannot throw you out. The way home is at the **WAY HOME** signpost on the porch: **MAIN SCREEN**, then choose **STAY** or **MAIN SCREEN**. A customer gets waved off on the way. (Visiting a friend's cafe, their front door leads straight back.)
 
