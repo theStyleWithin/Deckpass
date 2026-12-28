@@ -159,9 +159,11 @@ Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the co
 
 Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ALLOW PUNCHING** switch, so a child's account needs a parent's say-so.
 
-### Leaving: the door
+### The porch
 
-There is no back button while walking about, so a stray press of B cannot throw you out. By the doorman stands a door marked **EXIT** (behind you when you come in). Walk up to it, **OPEN DOOR**, and choose **STAY** or **MAIN SCREEN**.
+The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted valley: peaks, a floating isle with its waterfall, a lake and blossom trees, changing with the hour and the season. You cannot walk out into it; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in.
+
+There is no back button while walking about, so a stray press of B cannot throw you out. The way home is at the **WAY HOME** signpost on the porch: **MAIN SCREEN**, then choose **STAY** or **MAIN SCREEN**. A customer gets waved off on the way. (Visiting a friend's cafe, their front door leads straight back.)
 
 ### On-screen buttons
 
@@ -169,7 +171,7 @@ While walking about, the sticks (or WASD) move and turn you, and the **D-pad** p
 
 ### Customer mode
 
-**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving through the door gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, on the left of the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the porch gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
 
 ### Payday
 

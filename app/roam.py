@@ -650,6 +650,18 @@ class RoamScreen(View):
         self.drag = self.pressed = None
         self.app.screen = kitchen.KitchenScreen(self.app, self)
 
+    way = "FRONT DOOR: PORCH"               # how the hint says where to go
+
+    def step_out(self):
+        """Through the front door, onto the porch."""
+        import porch
+        self.mayhem.held = None
+        self.brawl.release(self.floor(), self.app.chairs())
+        self.brawl.clear()
+        self.drag = self.pressed = None
+        self.picking = False
+        self.app.screen = porch.PorchScreen(self.app, self)
+
     # ---- the door out ----------------------------------------------------------
     def near_door(self):
         if self.seat or self.leaving or self.hopper.up:
@@ -668,7 +680,7 @@ class RoamScreen(View):
         rect(s, 170, 130, 300, 132, CREAM, INK)
         pygame.draw.rect(s, GOLD, (173, 133, 294, 126), 2)
         center(s, 320, 146, "HEADING OUT?", INK)
-        center(s, 320, 164, "BACK OUT OF THEIR CAFE?" if self.guest else "THE DOOR GOES TO THE MAIN SCREEN.", WOOD)
+        center(s, 320, 164, "BACK OUT OF THEIR CAFE?" if self.guest else "BACK TO THE MAIN SCREEN?", WOOD)
         self.button(186, 196, 120, "STAY", TEAL, "stay", h=30)
         self.button(334, 196, 120, "LEAVE" if self.guest else "MAIN SCREEN", ROSE, "leave", h=30)
         center(s, 320, 240, "PICK ONE AND PRESS A, OR CLICK", WOOD)
@@ -815,7 +827,9 @@ class RoamScreen(View):
             self.picking, self.focus = True, 1 if len(self.buttons) > 1 else 0
 
     def act(self, name, arg=None):
-        if name == "door" and self.near_door():
+        if name == "door" and self.near_door() and not self.guest:
+            self.step_out()
+        elif name == "door" and self.near_door():
             self.asking, self.picking, self.drag, self.focus = True, False, None, 0
         elif name == "stay":
             self.asking = False
@@ -878,7 +892,7 @@ class RoamScreen(View):
         elif button == "b" and self.mode != "free" and self.nintendo():
             self.hopper.press()                 # their B is the jump; + leaves
         elif button in ("b", "start"):          # never a way out by accident: that is what the door is for
-            self.app.say("TO LEAVE, USE THE DOOR BY THE DOORMAN")
+            self.app.say("THE WAY HOME IS OUT ON THE PORCH" if not self.guest else "TO LEAVE, USE THE DOOR")
         elif button == "a" and self.seat:
             if len(self.buttons) > 2 and self.focus >= 1:
                 View.press(self, "a")
@@ -1202,7 +1216,7 @@ class RoamScreen(View):
             says.insert(0, (who["x"], who["z"], who["top"] + 8, None, "PURRRR~" if t < pat.PURR_FOR else words))
             if t >= pat.PURR_FOR:
                 says.insert(1, (who["x"], who["z"], who["top"] + 34, emote, None))
-        out.append((door.AT[0], door.AT[1], [part(door.picture(clock.phase()), 28)]))
+        out.append((door.AT[0], door.AT[1], [part(door.picture(clock.phase(), "EXIT" if self.guest else "PORCH"), 28)]))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
             out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
@@ -1517,13 +1531,13 @@ class RoamScreen(View):
             center(s, 320, 13, label, GOLD)
         from cafe_screens import wall_clock
         wall_clock(self.app, s, 320, 32 if self.guest else 8)
-        hint = "MOVE: STICK OR WASD   JUMP: A OR SPACE   EXIT: THE DOOR"
+        hint = "MOVE: STICK OR WASD   JUMP: A OR SPACE   " + self.way
         if self.may_punch():
-            hint = "MOVE: STICK OR WASD   JUMP: A   PUNCH: X, L1, R1   EXIT: THE DOOR"
+            hint = "MOVE: STICK OR WASD   JUMP: A   PUNCH: X, L1, R1   " + self.way
         if self.nintendo():
-            hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   EXIT: THE DOOR"
+            hint = "MOVE: STICK   JUMP: B OR A   RUN" + (" + PUNCH" if self.may_punch() else "") + ": Y   " + self.way
         if self.mode == "free":
-            hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   EXIT: THE DOOR"
+            hint = "MOVE: WASD   TURN: DRAG   UP: R1 OR E   " + self.way
         if self.leaving:
             hint = "SEE YOU SOON!   B OR ESC: GO NOW"
         if self.picking:
