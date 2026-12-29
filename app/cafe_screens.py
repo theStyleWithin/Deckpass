@@ -28,6 +28,7 @@ import pottery
 import recipes
 import steam
 import report
+import solid
 import state
 import journal_screen
 import pads
@@ -244,14 +245,17 @@ def draw_room_hd(app, s, spread, show=None):
         per = hd.per_unit(0, z)
         kind = p["kind"]
         if kind in RUGS:
-            hd.lie(scene, *hd.decor(kind, p["paint"], styles["lights"]), sx, z, 3.4, 2.0)
+            rug = hd.decor(kind, p["paint"], styles["lights"])
+            if p.get("turn"):
+                rug = ("turned", rug[0], p["turn"]), lambda make=rug[1], by=p["turn"]: pygame.transform.rotate(make(), -90 * by)
+            hd.lie(scene, *rug, sx, z, 3.4, 2.0)
             continue
         away = (sx - 640) / 640          # shadows fall away from the chandelier
         if ITEMS[kind][6] != "tables":
             hd.shadow(scene, sx + away * 20, z, ITEMS[kind][2] / 8 + .5, 140)
             size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
                     "telescope": 16}.get(kind, 17)
-            sprite = hd.decor(kind, p["paint"], styles["lights"])
+            sprite = solid.turned(hd.decor(kind, p["paint"], styles["lights"]), kind, p.get("turn"))
             hd.stand(scene, *sprite, sx, hd.project(0, 0, z)[1], per / size)
             if kind in ("lamp", "jukebox"):
                 hd.glow(scene, sx, hd.project(0, 1.9, z)[1], 70, hd.LAMPS[styles["lights"]], .7)
@@ -746,7 +750,11 @@ class ArrangeScreen(View):
         """Store or paint piece i."""
         if not 0 <= i < len(self.cafe.pieces):
             return
-        self.cafe.put_away(i) if tool == "store" else self.cafe.paint(i)
+        if tool == "turn":
+            if not self.cafe.turn(i):
+                self.app.say("ROUND TABLES LOOK THE SAME FROM EVERY SIDE")
+        else:
+            self.cafe.put_away(i) if tool == "store" else self.cafe.paint(i)
         if self.cafe.pieces:
             self.want = ("piece", min(i, len(self.cafe.pieces) - 1))
         self.app.save()
@@ -754,7 +762,7 @@ class ArrangeScreen(View):
     # ---- actions ------------------------------------------------------------
     def act(self, name, arg=None):
         app, cafe = self.app, self.cafe
-        if name not in ("piece", "store", "paint"):
+        if name not in ("piece", "store", "paint", "turn"):
             self.tool = None
         if name == "piece" and not 0 <= arg < len(self.cafe.pieces):
             return                              # it was stored a moment ago, and not yet redrawn
@@ -805,7 +813,9 @@ class ArrangeScreen(View):
             self.held = self.grip = None
             if not cafe.undo():
                 app.say("NOTHING TO UNDO")
-        elif name in ("store", "paint"):
+        elif name in ("store", "paint", "turn"):
+            if name == "turn" and self.held:        # turns in your hands
+                return self.spin(1)
             if self.held:
                 i = self.held[0]
                 self.drop()
@@ -825,7 +835,29 @@ class ArrangeScreen(View):
             return app.action("cafe")
         app.save()
 
+    def spin(self, by):
+        """Turn the piece you are carrying, and keep hold of it."""
+        i, partner, _ = self.held
+        if ITEMS[self.cafe.pieces[i]["kind"]][6] == "tables":
+            return self.app.say("ROUND TABLES LOOK THE SAME FROM EVERY SIDE")
+        value = (solid.turn_of(self.cafe.pieces[i]) + by) % 4
+        self.cafe.pieces[i]["turn"] = value
+        if partner is not None:
+            self.cafe.pieces[partner]["turn"] = -value % 4
+        self.bought = True                      # something changed, so dropping it keeps the undo step
+        self.app.save()
+
+    def alt_tap(self, pos):
+        i = self.at(pos)
+        if i is not None and self.buttons[i][1] == "piece":
+            if self.held:
+                self.spin(1)
+            else:
+                self.apply("turn", self.buttons[i][2])
+
     def press(self, button):
+        if button in ("l", "r") and self.held:
+            return self.spin(1 if button == "r" else -1)
         if button == "a":
             if self.held:
                 self.drop()
@@ -934,6 +966,7 @@ class ArrangeScreen(View):
         rect(s, 80, 368, 480, 32, DARK); rect(s, 80, 368, 480, 2, GOLD)
         bar = [("GRID" if data["grid"] else "FREE", TEAL, "grid"),
                ("MIRROR", TEAL if data["mirror"] else BTN, "mirror"), ("UNDO", BTN, "undo"),
+               ("TURN", TEAL if self.tool == "turn" else BTN, "turn"),
                ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
                ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("LAYOUTS", BTN, "layouts"),
                ("DONE", WOOD, "done")]

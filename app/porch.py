@@ -388,6 +388,8 @@ class PorchRoom(roam.Room):
         for p in plan["pieces"]:
             if p["kind"] in state.RUGS:
                 image = hd.made(*hd.decor(p["kind"], p["paint"], lights))
+                if p.get("turn"):
+                    image = pygame.transform.rotate(image, -90 * p["turn"])
                 s.blit(pygame.transform.scale(image, (100, 62)), at(p["x"] - 50, p["y"] - 31, 0, 0))
         self.floor = s
 
@@ -1395,7 +1397,7 @@ class PorchScreen(roam.RoamScreen):
                 continue
             image, tall = picture_of(kind, p["paint"], lights)
             if state.porch_item(kind)[6] != "tables":
-                out.append(self.stood(kind, x, z, part(image, tall), roam.X0 + 20, roam.X1 - 20))
+                out.append(self.stood(kind, x, z, part(image, tall), roam.X0 + 20, roam.X1 - 20, p.get("turn")))
                 continue
             n += 1
             parts = [part(image, tall)]

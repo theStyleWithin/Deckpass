@@ -8,6 +8,7 @@ import math
 import pygame
 
 from art import INK
+from turns import FACES, facing, turn_of
 
 # how deep each boxy piece is, front to back, in game points. What is not listed faces you.
 DEPTH = {"fridge": 30, "oven": 34, "stove": 30, "sink": 28, "island": 40, "fireplace": 22, "arcade": 30,
@@ -15,11 +16,6 @@ DEPTH = {"fridge": 30, "oven": 34, "stove": 30, "sink": 28, "island": 40, "firep
          "surfboard": 4, "gelato": 26, "planter": 16, "signpost": 5, "potshelf": 16}
 
 _shapes, _shaded = {}, {}
-
-
-def facing(x, left=80, right=560):
-    """Which way a piece's front points: away from a side wall it stands by, else towards the door."""
-    return (1, 0) if x < left else (-1, 0) if x > right else (0, 1)
 
 
 def shape(image):
@@ -204,3 +200,38 @@ class Chair(Piece):
             parts.reverse()
         for part in parts:
             part()
+
+
+# ---- turning ----------------------------------------------------------------
+def side_view(image, deep):
+    """A boxy piece seen end on, its front towards the right."""
+    left, top, right, colour, _ = shape(image)
+    high = image.get_height() - top
+    wide = max(6, round(deep))
+    out = pygame.Surface((image.get_width(), image.get_height()), pygame.SRCALPHA)
+    x = (image.get_width() - wide) // 2
+    out.fill(INK, (x - 1, top - 1, wide + 2, high + 1))
+    out.fill(tint(colour, .72), (x, top, wide, high - 1))
+    out.fill(tint(colour, 1.2), (x, top, wide, 3))
+    for y in (top + high // 3, top + high * 2 // 3):
+        out.fill(tint(colour, .55), (x + 2, y, wide - 6, 1))
+    out.blit(image, (x + wide - 3, top), (right - 3, top, 3, high - 1))         # an edge of its front
+    return out
+
+
+def turned(sprite, kind, turn):
+    """A (key, make) sprite as seen on the flat screens, turned. `turn` None: as it was drawn."""
+    name, make = sprite
+    if not turn:
+        return sprite
+
+    def again():
+        image = make()
+        if kind in DEPTH:
+            if turn == 2:
+                return shape(image)[4]
+            side = side_view(image, DEPTH[kind] * image.get_height() / 100 + 4)
+            return side if turn == 1 else pygame.transform.flip(side, True, False)
+        return pygame.transform.flip(image, True, False) if turn % 2 else image
+
+    return ("turned", name, kind, turn), again

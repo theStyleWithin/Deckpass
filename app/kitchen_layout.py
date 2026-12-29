@@ -46,6 +46,10 @@ def cleaned(value):
             x, y = clamp(p["x"], p["y"])
             paint = p.get("paint") if type(p.get("paint")) is int else 0
             out["pieces"].append({"kind": p["kind"], "x": x, "y": y, "paint": paint % PAINTS})
+            if type(p.get("turn")) is int:
+                out["pieces"][-1]["turn"] = p["turn"] % 4
+    turns = value.get("turns") if isinstance(value.get("turns"), dict) else {}
+    out["turns"] = {n: turns[n] % 4 for n in STATIONS if type(turns.get(n)) is int}
     return out
 
 

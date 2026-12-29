@@ -14,6 +14,7 @@ import hd
 import hop
 import kitchen_layout as layout
 import state
+import wallshelf
 import menucard
 import roam
 import solid
@@ -225,19 +226,23 @@ class KitchenScreen(roam.RoamScreen):
         """Paint the walls and floor as chosen."""
         plan = self.plan()
         self.room = KitchenRoom(plan["walls"], plan["floor"])
+        wallshelf.hang(self.room.walls, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], (106, 150))
 
-    def island_at(self):
-        x, z = self.plan()["spots"]["island"]
-        return x - ISLAND_HALF, x + ISLAND_HALF, float(z)
+    def island_reach(self):
+        """(half its width, half its depth) on the floor: swapped when it is turned side on."""
+        return (18, ISLAND_HALF) if self.plan().get("turns", {}).get("island", 0) % 2 else (ISLAND_HALF, 18)
 
     def ledges(self):
-        left, right, z = self.island_at()
-        return [(ISLAND_HIGH, lambda x, at: left < x < right and abs(at - z) < 18)]
+        (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+        return [(ISLAND_HIGH, lambda x, at: abs(x - cx) < wide and abs(at - cz) < deep)]
 
     def around(self, x, z):
-        left, right, at = self.island_at()
-        if left < x < right and abs(z - at) < 18:
-            z = at + (18 if z >= at else -18)
+        (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+        if abs(x - cx) < wide and abs(z - cz) < deep:
+            if wide > deep:
+                z = cz + (deep if z >= cz else -deep)
+            else:
+                x = cx + (wide if x >= cx else -wide)
         return x, z
 
     def near_station(self):
@@ -324,6 +329,8 @@ class KitchenScreen(roam.RoamScreen):
         cafe, data, plan, a = self.app.cafe, self.app.cafe.data, self.plan(), self.arranging
         if name == "done":
             return self.arrange(False)
+        if name == "turn":
+            self.spin(1)
         if name == "next":
             a["pick"] = (a["pick"] + 1) % len(self.movables())
             a["held"] = False
@@ -370,6 +377,23 @@ class KitchenScreen(roam.RoamScreen):
             self.dress()
         self.app.save()
 
+    def spin(self, by):
+        """A quarter turn for whatever is picked, station or decoration."""
+        what, plan = self.picked(), self.plan()
+        if isinstance(what, str):
+            turns = plan.setdefault("turns", {})
+            turns[what] = (turns.get(what, solid.FACES.index(solid.facing(plan["spots"][what][0]))) + by) % 4
+        else:
+            piece = plan["pieces"][what]
+            piece["turn"] = (solid.turn_of(piece) + by) % 4
+        self.app.save()
+
+    def alt_tap(self, pos):
+        if self.arranging and self.at(pos) is None and self.floor_point(pos):
+            self.tap(pos)
+            self.drag = None
+            self.spin(1)
+
     def arrange_buttons(self, s):
         cafe, plan, a = self.app.cafe, self.plan(), self.arranging
         what = self.picked()
@@ -385,7 +409,7 @@ class KitchenScreen(roam.RoamScreen):
 
         rect(s, 0, H - 92, W, 92, INK)
         art.center(s, W // 2, H - 88, f"{name}" + (f"   {'ARROWS MOVE' if self.app.pad_kind() == 'keyboard' else 'D-PAD MOVES'} IT, {self.app.button_name('a')} PUTS IT DOWN" if a["held"] else ""), GOLD)
-        rows = ((("NEXT PIECE", BTN, "next"), ("PUT DOWN" if a["held"] else "MOVE IT", TEAL, "hold"),
+        rows = ((("NEXT PIECE", BTN, "next"), ("PUT DOWN" if a["held"] else "MOVE IT", TEAL, "hold"), ("TURN", BTN, "turn"),
                  ("COLOUR", BTN if not own else INK, "paint"), ("STORE", ROSE if not own else INK, "store")),
                 (("NEXT ITEM", BTN, "item"), (f"ADD {state.ITEMS[kind][0].upper()[:9]} {cost}", GOLD, "add")),
                 ((look("walls", layout.WALLS), BTN, "walls"), (look("floor", layout.FLOORS), BTN, "floor"),
@@ -419,6 +443,8 @@ class KitchenScreen(roam.RoamScreen):
                 self.put_at(self.picked(), *self.arranging["from"])
             self.arranging["held"] = False
             self.app.save()
+        elif button in ("l", "r") and self.arranging["held"]:
+            self.spin(1 if button == "r" else -1)
         elif button == "a":
             View.press(self, "a")
         elif button in ("b", "start"):
@@ -529,7 +555,7 @@ class KitchenScreen(roam.RoamScreen):
 
         def station(name, image, per=1.55):
             x, z = spots[name]
-            out.append(self.stood(name, x, z, part(image, image.get_height() * per)))
+            out.append(self.stood(name, x, z, part(image, image.get_height() * per), turn=plan.get("turns", {}).get(name)))
 
         station("fridge", fridge())
         station("oven", oven(at_work("bake") or bool(self.cooking and self.cooking[0] == "oven")))
@@ -537,14 +563,16 @@ class KitchenScreen(roam.RoamScreen):
         station("sink", sink(), 1.6)
         for p in plan["pieces"]:
             image = hd.made(*hd.decor(p["kind"], p["paint"], self.app.cafe.data["styles"]["lights"]))
-            out.append(self.stood(p["kind"], p["x"], p["y"], part(image, image.get_height() / 17 * roam.UNIT)))
+            out.append(self.stood(p["kind"], p["x"], p["y"], part(image, image.get_height() / 17 * roam.UNIT),
+                                  turn=p.get("turn")))
         x, z = spots["island"]
         top = island()
         wide = top.get_width() * ISLAND_HIGH * 1.18 / top.get_height()
         ready = cook.tray if cook.room == "kitchen" and cook.job == "plate" else []
         dishes = [(menucard.icon(item), 17, (n + .5) / MOST * wide * .9 - wide * .45, ISLAND_HIGH)
                   for n, item in enumerate((self.dishes + ready)[-MOST:])]
-        out.append((x, z, solid.Box(self, x, z, top, ISLAND_HIGH * 1.18, solid.DEPTH["island"], (0, 1), dishes)))
+        out.append((x, z, solid.Box(self, x, z, top, ISLAND_HIGH * 1.18, solid.DEPTH["island"],
+                                       solid.FACES[plan.get("turns", {}).get("island", 0)], dishes)))
 
         if here:
             cx, cz = cook.x, cook.z
@@ -589,8 +617,8 @@ class KitchenScreen(roam.RoamScreen):
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
         if self.mine and self.hopper.up >= ISLAND_HIGH - hop.STEP:
-            left, right, z = self.island_at()
-            if left < self.x < right and abs(self.z - z) < 20:          # stood on the island, so drawn over it
+            (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+            if abs(self.x - cx) < wide and abs(self.z - cz) < deep + 2:          # stood on the island, so drawn over it
                 things.remove(self.mine)
                 things.append(self.mine)
         for thing in things:

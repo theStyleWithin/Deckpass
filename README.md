@@ -104,6 +104,7 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 - **A view while you work.** You throw pots out on the porch, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
 - **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
 - **Keep or sell.** Kept pots sit on your porch shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits.
+- **On the walls.** Kept pots also go up on display shelves between the cafe's windows and on the kitchen walls, newest first.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
 - **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
 
@@ -334,6 +335,8 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 ![An entry with a screenshot](docs/screens/journal-entry.png)
 
 ### Make it yours
+
+**Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
 
 Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import looks
 import pottery
+import turns
 from recipes import INGREDIENTS, NAMES, STAMPS
 
 # kind: (title, price, half width, height, y lowest, y highest, category)
@@ -70,7 +71,8 @@ CATEGORIES = ["tables", "chairs", "floors", "walls", "curtains", "lights", "plan
 COUNTER = [("COUNTER", 200), ("COUNTER", 500)]   # the two upgrades
 PAINTS = 10
 GRID = 16
-X_EDGE = 82, 558
+X_EDGE = 66, 574
+BACK_ROOM, COUNTER_HALF = 16, 80   # how much nearer the back wall, beside the counter
 UNDO_LIMIT = 50
 SLOTS = 3
 
@@ -99,6 +101,7 @@ PORCH_STYLES = {
             ("calico", "CALICO", 120), ("none", "NO CAT", 0)],
 }
 PORCH_MOST = 48
+roam_x0, roam_x1 = 12, 628        # the walls of the walked room (roam.X0, roam.X1)
 PORCH_FEWEST_TABLES = 2         # one for your journal and one for chess
 WHEEL = -145, 28, 70, 140       # the pottery corner (x from, x to, z from, z to): no furniture
 
@@ -140,13 +143,28 @@ def porch_clamp(kind, x, y):
     return x, y
 
 
+def with_turn(out, piece):
+    """Carry a piece's turn over. On a card it rides in the paint number, which older games ignore."""
+    paint, turn = piece.get("paint", 0), piece.get("turn")
+    if type(paint) is int and paint >= PAINTS:
+        turn = paint // PAINTS - 1
+    if type(turn) is int:
+        out["turn"] = turn % 4
+    return out
+
+
+def carded(p):
+    return p["paint"] + PAINTS * (p["turn"] + 1) if p.get("turn") is not None else p["paint"]
+
+
 def porch_pieces(pieces):
     out = []
     for p in pieces[:PORCH_MOST]:
         if isinstance(p, dict) and porch_item(p.get("kind")) and all(type(p.get(k)) is int for k in "xy"):
             x, y = porch_clamp(p["kind"], p["x"], p["y"])
             paint = p.get("paint", 0)
-            out.append({"kind": p["kind"], "x": x, "y": y, "paint": paint % PAINTS if type(paint) is int else 0})
+            out.append(with_turn({"kind": p["kind"], "x": x, "y": y,
+                                  "paint": paint % PAINTS if type(paint) is int else 0}, p))
     return out
 
 
@@ -232,6 +250,15 @@ class Porch:
         self.remember()
         self.pieces[i]["paint"] = (self.pieces[i]["paint"] + 1) % PAINTS
 
+    def turn(self, i, by=1):
+        """A quarter turn. False for a table, which is round."""
+        p = self.pieces[i]
+        if porch_item(p["kind"])[6] == "tables":
+            return False
+        self.remember()
+        p["turn"] = (turns.turn_of(p, roam_x0 + 20, roam_x1 - 20) + by) % 4
+        return True
+
     def style(self, group, key):
         price = next(p for k, _, p in PORCH_STYLES[group] if k == key)
         tag = f"{group}:{key}" if group == "chairs" else f"porch_{group}:{key}"
@@ -247,7 +274,7 @@ class Porch:
 
 def pack_porch(porch):
     kinds = list(ITEMS) + list(PORCH_EXTRA)
-    return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in porch["pieces"][:PORCH_MOST]],
+    return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], carded(p)] for p in porch["pieces"][:PORCH_MOST]],
             "s": [[o[0] for o in options].index(porch["styles"][g]) for g, options in PORCH_STYLES.items()]}
 
 
@@ -270,7 +297,7 @@ def unpack_porch(value):
 def pack(data):
     """A layout as a few small numbers, for your card."""
     kinds = list(ITEMS)
-    out = {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in data["pieces"][:SHARED_PIECES]],
+    out = {"p": [[kinds.index(p["kind"]), p["x"], p["y"], carded(p)] for p in data["pieces"][:SHARED_PIECES]],
            "s": [[o[0] for o in options].index(data["styles"][group]) for group, options in STYLES.items()],
            "c": data["counter"], "g": [n for n, g in enumerate(GEAR) if g[0] in data["gear"]]}
     porch = data.get("porch")
@@ -342,8 +369,11 @@ def default_state():
             "pottery": pottery.default()}
 
 
-def bounds(kind):
+def bounds(kind, x=None):
+    """(x from, x to, y from, y to). Given x, clear of the counter a piece may go further back."""
     _, _, half, _, top, bottom, _ = ITEMS[kind]
+    if x is not None and kind not in RUGS and abs(x - 320) >= COUNTER_HALF + half:
+        top -= BACK_ROOM
     return X_EDGE[0] + half, X_EDGE[1] - half, top, bottom
 
 
@@ -353,10 +383,12 @@ def valid_piece(p):
 
 
 def clamp_piece(p):
-    x0, x1, y0, y1 = bounds(p["kind"])
+    x0, x1, _, _ = bounds(p["kind"])
+    x = min(x1, max(x0, p["x"]))
+    _, _, y0, y1 = bounds(p["kind"], x)
     paint = p.get("paint", 0)
-    return {"kind": p["kind"], "x": min(x1, max(x0, p["x"])), "y": min(y1, max(y0, p["y"])),
-            "paint": paint % PAINTS if isinstance(paint, int) else 0}
+    return with_turn({"kind": p["kind"], "x": x, "y": min(y1, max(y0, p["y"])),
+                      "paint": paint % PAINTS if isinstance(paint, int) else 0}, p)
 
 
 def cleaned(saved):
@@ -482,12 +514,15 @@ class Cafe:
         """Move piece i, snapped if the grid is on and kept in the room."""
         p = self.pieces[i]
         x0, x1, y0, y1 = bounds(p["kind"])
+        base = y0                               # the grid's rows stay where they were
         if self.data["grid"]:
             if x != p["x"]:
                 x = 320 + round((x - 320) / GRID) * GRID
             if y != p["y"]:
-                y = y0 + round((y - y0) / GRID) * GRID
-        p["x"], p["y"] = int(min(x1, max(x0, x))), int(min(y1, max(y0, y)))
+                y = base + round((y - base) / GRID) * GRID
+        x = int(min(x1, max(x0, x)))
+        _, _, y0, y1 = bounds(p["kind"], x)
+        p["x"], p["y"] = x, int(min(y1, max(y0, y)))
         if partner is not None:
             self.pieces[partner]["x"], self.pieces[partner]["y"] = 640 - p["x"], p["y"]
 
@@ -530,6 +565,18 @@ class Cafe:
         for j in sorted(doomed, reverse=True):
             kind = self.pieces.pop(j)["kind"]
             self.data["stored"][kind] = self.data["stored"].get(kind, 0) + 1
+
+    def turn(self, i, by=1):
+        """A quarter turn, mirrored for its partner. False for a table, which is round."""
+        if ITEMS[self.pieces[i]["kind"]][6] == "tables":
+            return False
+        partner = self.partner(i) if self.data["mirror"] else None
+        self.remember()
+        value = (turns.turn_of(self.pieces[i]) + by) % 4
+        self.pieces[i]["turn"] = value
+        if partner is not None:
+            self.pieces[partner]["turn"] = -value % 4
+        return True
 
     def paint(self, i):
         self.remember()

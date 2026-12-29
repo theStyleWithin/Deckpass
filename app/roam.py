@@ -33,6 +33,7 @@ import punch
 import smash
 import solid
 import state
+import wallshelf
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
 
@@ -129,6 +130,8 @@ class Room:
         for p in pieces:
             if p["kind"] in state.RUGS:
                 image = hd.made(*hd.decor(p["kind"], p["paint"], styles["lights"]))
+                if p.get("turn"):
+                    image = pygame.transform.rotate(image, -90 * p["turn"])
                 plan.blit(pygame.transform.scale(image, (100, 62)), (p["x"] - 50, p["y"] - 31))
             elif state.ITEMS[p["kind"]][6] == "tables":
                 plan.blit(pygame.transform.scale(mat, (112, 64)), (p["x"] - 56, p["y"] - 30))
@@ -1305,7 +1308,8 @@ class RoamScreen(View):
                 size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
                         "telescope": 16, "pine": 15, "parasol": 16, "scarecrow": 15, "surfboard": 17,
                         "gelato": 16}.get(kind, 17)
-                out.append(self.stood(kind, p["x"], p["y"], part(hd.decor(kind, p["paint"], styles["lights"]), size)))
+                out.append(self.stood(kind, p["x"], p["y"], part(hd.decor(kind, p["paint"], styles["lights"]), size),
+                                      turn=p.get("turn")))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
             mine = bool(self.seat) and abs(self.seat[0] - p["x"]) < 60 and abs(self.seat[1] - p["y"]) < 30
@@ -1528,12 +1532,15 @@ class RoamScreen(View):
             things.insert(max(under) + 1, mine)
             del things[at]
 
-    def stood(self, kind, x, z, part, left=80, right=560):
+    def stood(self, kind, x, z, part, left=80, right=560, turn=None):
         """A piece of decor as a thing to draw: boxy ones stand one way, the rest face you."""
+        dx, up, image, tall = part
         if kind not in solid.DEPTH:
-            return x, z, [part]
-        _, _, image, tall = part
-        return x, z, solid.Box(self, x, z, image, tall, solid.DEPTH[kind], solid.facing(x, left, right))
+            if turn and turn % 2:                       # flat or round: turning it mirrors it
+                image = hd.made(("flipped", image), lambda: pygame.transform.flip(image, True, False))
+            return x, z, [(dx, up, image, tall)]
+        face = solid.facing(x, left, right) if turn is None else solid.FACES[turn]
+        return x, z, solid.Box(self, x, z, image, tall, solid.DEPTH[kind], face)
 
     def put(self, s, x, z, parts):
         if callable(parts):
@@ -1625,9 +1632,12 @@ class RoamScreen(View):
     def render(self):
         pieces, styles, _, _ = self.cafe()
         key = (clock.phase(), clock.season(), "sun" in clock.off, styles["walls"], styles.get("curtains"), styles["floors"], styles["lights"],
-               tuple((p["kind"], p["x"], p["y"], p["paint"]) for p in pieces))
+               tuple((p["kind"], p["x"], p["y"], p["paint"], p.get("turn")) for p in pieces),
+               () if self.shown else wallshelf.key(wallshelf.kept(self.app.cafe.data)[0]))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces), key
+            if not self.shown:
+                wallshelf.hang(self.room.walls, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0])
             self.hang_front()
             if not self.shown:
                 self.hang_door()

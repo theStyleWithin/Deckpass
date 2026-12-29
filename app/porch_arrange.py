@@ -8,6 +8,7 @@ import pygame
 import art
 import hd
 import porch
+import solid
 import state
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, center, rect
 from cafe_screens import coins
@@ -75,7 +76,10 @@ class PorchArrange(View):
     def apply(self, tool, i):
         if not 0 <= i < len(self.porch.pieces):
             return
-        if tool == "paint":
+        if tool == "turn":
+            if not self.porch.turn(i):
+                self.app.say("ROUND TABLES LOOK THE SAME FROM EVERY SIDE")
+        elif tool == "paint":
             self.porch.paint(i)
         elif not self.porch.put_away(i):
             self.app.say("THE PORCH KEEPS TWO TABLES: JOURNAL AND CHESS")
@@ -84,7 +88,7 @@ class PorchArrange(View):
 
     # ---- actions ------------------------------------------------------------
     def act(self, name, arg=None):
-        if name not in ("piece", "store", "paint"):
+        if name not in ("piece", "store", "paint", "turn"):
             self.tool = None
         if name == "piece" and not 0 <= arg < len(self.porch.pieces):
             return                              # it was stored a moment ago, and not yet redrawn
@@ -114,7 +118,9 @@ class PorchArrange(View):
             self.held = self.grip = None
             if not self.porch.undo():
                 self.app.say("NOTHING TO UNDO")
-        elif name in ("store", "paint"):
+        elif name in ("store", "paint", "turn"):
+            if name == "turn" and self.held:
+                return self.spin(1)
             if self.held:
                 i = self.held[0]
                 self.drop()
@@ -131,7 +137,26 @@ class PorchArrange(View):
             return
         self.app.save()
 
+    def spin(self, by):
+        """Turn the piece you are carrying, and keep hold of it."""
+        p = self.porch.pieces[self.held[0]]
+        if state.porch_item(p["kind"])[6] == "tables":
+            return self.app.say("ROUND TABLES LOOK THE SAME FROM EVERY SIDE")
+        p["turn"] = (solid.turn_of(p, state.roam_x0 + 20, state.roam_x1 - 20) + by) % 4
+        self.bought = True
+        self.app.save()
+
+    def alt_tap(self, pos):
+        i = self.at(pos)
+        if i is not None and self.buttons[i][1] == "piece":
+            if self.held:
+                self.spin(1)
+            else:
+                self.apply("turn", self.buttons[i][2])
+
     def press(self, button):
+        if button in ("l", "r") and self.held:
+            return self.spin(1 if button == "r" else -1)
         if button == "a":
             self.drop() if self.held else View.press(self, button)
         elif button == "b":
@@ -196,10 +221,12 @@ class PorchArrange(View):
             self.drop()
 
     # ---- drawing ------------------------------------------------------------
-    def small(self, kind, paint):
+    def small(self, kind, paint, turn=None):
         """A piece's sprite at plan size, and the box it fills when stood at (0, 0)."""
         image, _ = porch.picture_of(kind, paint, self.app.cafe.data["styles"]["lights"])
         table = state.porch_item(kind)[6] == "tables"
+        if turn:
+            image = hd.made(*solid.turned((("plan", kind, paint, image), lambda flat=image: flat), kind, turn))
         k = min((40 if table else 26) / image.get_width(), (30 if table else 34) / image.get_height())
         wide, high = max(4, int(image.get_width() * k)), max(4, int(image.get_height() * k))
         return pygame.transform.scale(image, (wide, high)), pygame.Rect(-wide // 2, 6 - high, wide, high)
@@ -208,7 +235,7 @@ class PorchArrange(View):
         x, y = spot(p["x"], p["y"])
         if p["kind"] in state.RUGS:
             return pygame.Rect(int(x) - 23, int(y) - 14, 46, 28)
-        return self.small(p["kind"], p["paint"])[1].move(int(x), int(y))
+        return self.small(p["kind"], p["paint"], p.get("turn"))[1].move(int(x), int(y))
 
     def ground(self, s):
         styles = self.porch.data["styles"]
@@ -267,7 +294,7 @@ class PorchArrange(View):
                 if i in numbers:
                     for side in (-1, 1):
                         rect(s, int(x) + side * 22 - 5, int(y) - 8, 10, 10, art.CHAIRS[styles["chairs"]], INK)
-                image, box = self.small(p["kind"], p["paint"])
+                image, box = self.small(p["kind"], p["paint"], p.get("turn"))
                 s.blit(image, box.move(int(x), int(y)))
                 tag = {porch.JOURNAL: "JOURNAL", porch.CHESS: "CHESS"}.get(numbers.get(i))
                 if tag:
@@ -289,8 +316,8 @@ class PorchArrange(View):
             center(s, 39, 290 + n * 15, line, WOOD_L)
         self.panel(CATEGORIES[self.category])
         rect(s, 80, 368, 480, 32, (30, 22, 40)); rect(s, 80, 368, 480, 2, GOLD)
-        left = 170
-        for label, colour, name in (("UNDO", BTN, "undo"), ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
+        left = 140
+        for label, colour, name in (("UNDO", BTN, "undo"), ("TURN", TEAL if self.tool == "turn" else BTN, "turn"), ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
                                     ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("DONE", WOOD, "done")):
             width = art.width(label) + 30
             self.button(left, 374, width, label, colour, name, h=22)
