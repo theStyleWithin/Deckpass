@@ -414,6 +414,8 @@ BARISTA = {"skin": 1, "hair": 2, "colour": 2, "eyes": 0, "top": 7, "legs": 6, "h
 DOORMAN = {"skin": 2, "hair": 0, "colour": 1, "eyes": 1, "top": 2, "legs": 6, "hat": 0}
 STRANGER = {"skin": 1, "hair": 0, "colour": 0, "eyes": 0, "top": 6, "legs": 6, "hat": 0}
 DOORMAN_CAP, APRON = (58, 82, 110), (58, 138, 128)
+# the second one, who has the other half of the day
+DOORMEN = ((DOORMAN, DOORMAN_CAP), ({**DOORMAN, "skin": 4, "hair": 2, "eyes": 0}, (116, 46, 62)))
 WAITRESS = {"skin": 0, "hair": 1, "colour": 6, "eyes": 2, "top": 1, "legs": 6, "hat": 0}
 WAITRESS_APRON, CAT = (244, 236, 224), (190, 90, 140)
 

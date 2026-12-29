@@ -8,21 +8,21 @@ import clock
 
 DAY = (2, 14)                   # the first one's shift: from, to
 LATE = 5                        # minutes past the hour the handover can still begin (a PC waking up)
-WALK, TALK, LAUGH = 90, 130, 60             # frames
-LINES = ("ALRIGHT BUDDY, I'M HERE TO TAKE OVER THE REST OF YOUR SHIFT.",
-         "THANK GOD, I FINALLY GET A BREAK. THEY DON'T PAY ME ENOUGH TO BE FRIENDLY.",
-         "HA HA HA!")
+WALK, TALK = 90, 100            # frames to walk, and for each thing said
+LINES = (("relief", "ALRIGHT BUDDY, I'M HERE"),
+         ("relief", "TO TAKE OVER THE REST OF YOUR SHIFT."),
+         ("tired", "THANK GOD, I FINALLY GET A BREAK."),
+         ("tired", "THEY DON'T PAY ME ENOUGH TO BE FRIENDLY."),
+         ("relief", "HA HA HA!"))
 # when each part of the handover ends
 ARRIVED = WALK
-ASKED = ARRIVED + TALK
-ANSWERED = ASKED + TALK + 40
-LAUGHED = ANSWERED + LAUGH
+LAUGHED = ARRIVED + TALK * len(LINES)
 OVER = LAUGHED + WALK
 
 
 def due(hour=None):
     """Whose shift it is by the clock: 0 by day, 1 by night."""
-    hour = clock.now().tm_hour if hour is None else hour
+    hour = clock.game().tm_hour if hour is None else hour
     return 0 if DAY[0] <= hour < DAY[1] else 1
 
 
@@ -34,7 +34,7 @@ class Shifts:
     def step(self):
         if self.at is None:
             if due() != self.on:
-                now = clock.now()
+                now = clock.game()
                 if now.tm_hour == DAY[1] and now.tm_min < LATE:
                     self.at = 0
                 else:
@@ -52,11 +52,7 @@ class Shifts:
         """(who speaks: "relief" or "tired", words) right now, or None."""
         if self.at is None or not ARRIVED <= self.at < LAUGHED:
             return None
-        if self.at < ASKED:
-            return "relief", LINES[0]
-        if self.at < ANSWERED:
-            return "tired", LINES[1]
-        return "relief", LINES[2]
+        return LINES[(self.at - ARRIVED) // TALK]
 
     def where(self, post, door):
         """{"tired": (x, z, walking), "relief": (x, z, walking)} between the post and the door."""

@@ -43,7 +43,11 @@ ITEMS = {
     "surfboard": ("SURF", 100, 8, 44, 60, 314, "season"), "gelato": ("GELATO", 180, 16, 36, 66, 320, "season"),
     "pumpkins": ("PUMPKIN", 60, 14, 26, 76, 330, "season"), "scarecrow": ("CROW", 120, 13, 44, 60, 314, "season"),
     "haybale": ("HAY", 50, 14, 24, 78, 332, "season"),
+    "couch": ("COUCH", 240, 34, 30, 62, 320, "decor"), "lounger": ("LOUNGER", 160, 18, 32, 62, 320, "decor"),
+    "pinball": ("PINBALL", 280, 13, 38, 62, 316, "decor"), "claw": ("CLAW", 300, 14, 46, 60, 314, "decor"),
+    "hockey": ("HOCKEY", 260, 24, 26, 76, 320, "decor"), "racer": ("RACER", 320, 14, 42, 60, 314, "decor"),
 }
+NEWER = ("couch", "lounger", "pinball", "claw", "hockey", "racer")    # added since 0.1.0: kept last in a card's numbering
 # looks bought once: {group: [(key, title, price)]}; the first is free
 STYLES = {
     "chairs": [("rose", "ROSE", 0), ("teal", "TEAL", 60), ("gold", "GOLD", 90), ("plum", "PLUM", 60),
@@ -272,15 +276,20 @@ class Porch:
         return True
 
 
+def card_kinds():
+    """The numbers pieces go by on a card. New furniture goes on the end, so old numbers keep."""
+    return [k for k in ITEMS if k not in NEWER] + list(PORCH_EXTRA) + list(NEWER)
+
+
 def pack_porch(porch):
-    kinds = list(ITEMS) + list(PORCH_EXTRA)
+    kinds = card_kinds()
     return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], carded(p)] for p in porch["pieces"][:PORCH_MOST]],
             "s": [[o[0] for o in options].index(porch["styles"][g]) for g, options in PORCH_STYLES.items()]}
 
 
 def unpack_porch(value):
     """A patio from a card, or the plain one. Only known things get through."""
-    kinds = list(ITEMS) + list(PORCH_EXTRA)
+    kinds = card_kinds()
     try:
         if len(value["p"]) > PORCH_MOST or len(value["s"]) != len(PORCH_STYLES):
             return porch_default()
@@ -340,9 +349,12 @@ def made_up(rng):
 
 
 # four tables each side of the aisle
-TABLE_SPOTS = [(x, y) for y in (146, 284) for x in (136, 230, 410, 504)]
+TABLE_SPOTS = [(x, y) for y in (146, 284) for x in (136, 230, 410, 504)]      # room for eight
+START_SPOTS = [(x, y) for y in (146, 284) for x in (183, 457)]                # a new cafe: two a side
 PLANTS = [{"kind": "plant", "x": x, "y": 78, "paint": 0} for x in (98, 196, 444, 542)]
-# the start before version 3: six a side
+# the start of version 3: four a side
+FOUR_A_SIDE = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in TABLE_SPOTS] + PLANTS
+# the start before that: six a side
 OLD_START = [{"kind": "oak", "x": x, "y": y, "paint": 0}
              for y in (128, 218, 308) for x in (142, 240, 400, 498)] + PLANTS
 
@@ -358,13 +370,13 @@ MOMENTS = ("porch_visits", "porch_seconds", "views", "chess_games", "chess_won",
 
 
 def default_state():
-    pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in TABLE_SPOTS]
+    pieces = [{"kind": "oak", "x": x, "y": y, "paint": 0} for x, y in START_SPOTS]
     pieces += [dict(p) for p in PLANTS]
-    return {"version": 3, "coins": 200, "pieces": pieces, "stored": {},
+    return {"version": 4, "coins": 200, "pieces": pieces, "stored": {},
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto", "layout": "auto", "binds": {},
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "fast_time": False, "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
             "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "porch": porch_default(),
             "pottery": pottery.default()}
 
@@ -411,10 +423,14 @@ def cleaned(saved):
     data["porch"] = porch_cleaned(saved.get("porch"))
     data["pottery"] = pottery.cleaned(saved.get("pottery"))
     old = saved.get("version")
-    if (type(old) is not int or old < 3) and data["pieces"] == OLD_START:
-        # never rearranged: take the roomier start, and keep the other four tables in storage
-        data["pieces"] = default_state()["pieces"]
-        data["stored"]["oak"] = data["stored"].get("oak", 0) + 4 if type(data["stored"].get("oak", 0)) is int else 4
+    was = old if type(old) is int else 0
+    for before, start, spare in ((3, OLD_START, 8), (4, FOUR_A_SIDE, 4)):
+        if was < before and data["pieces"] == start:
+            # never rearranged: take the roomier start, and keep the other tables in storage
+            data["pieces"] = default_state()["pieces"]
+            have = data["stored"].get("oak", 0)
+            data["stored"]["oak"] = (have if type(have) is int else 0) + spare
+            break
     data["coins"] = max(0, data["coins"])
     data["wallet"], data["takings"] = max(0, data["wallet"]), max(0, data["takings"])
     data["books"] = data["books"] if all(isinstance(data["books"].get(k), int) for k in ("takings", "wages", "salary")) else {}

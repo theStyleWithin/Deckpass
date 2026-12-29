@@ -338,6 +338,10 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 ### Make it yours
 
+**Lounge and arcade:** a couch and a lounge chair, and an arcade corner with pinball, a claw machine, air hockey and a racing cabinet, all under DECOR. A new cafe starts with two tables a side.
+
+**Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
+
 **Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
 
 Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.

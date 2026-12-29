@@ -29,6 +29,7 @@ import recipes
 import steam
 import report
 import solid
+import shifts
 import state
 import journal_screen
 import pads
@@ -343,9 +344,24 @@ def draw_room_hd(app, s, spread, show=None):
         greeting = bool(service and set(service.entering) - service.returning)   # welcomed in: a silent nod
         lean = .1 if beat < 24 and not greeting else 0
         nod = 2 if greeting and app.floor_clock // 7 % 2 else 0
-        away = lifted("doorman", "staff", hd.DOORMAN, {"cap": hd.DOORMAN_CAP}, 1.05, 0, .05, 24)
-        if not away:
-            hd.place(scene, hd.figure(hd.DOORMAN, cap=hd.DOORMAN_CAP, mood="fierce", crossed=True, nod=nod),
+        shift = app.shift
+        look, cap = hd.DOORMEN[shift.on]
+        away = lifted("doorman", "staff", look, {"cap": cap}, 1.05, 0, .05, 24)
+        if shift.at is not None:                    # the handover: one walks in, one walks out
+            spots = shift.where((1.05, .05), (3.4, .05))
+            said_now = shift.says()
+            for who, n in (("tired", shift.on), ("relief", 1 - shift.on)):
+                wx, wz, walking = spots[who]
+                wz = min(.3, max(.05, wz))
+                man, hat = hd.DOORMEN[n]
+                hd.place(scene, hd.figure(man, cap=hat, step=1 + tick // 5 % 2 if walking else 0), wx, 0, wz, 24)
+                if said_now and said_now[0] == who:
+                    gx, gy = hd.project(wx, 2.0, wz)
+                    half = art.width(said_now[1]) // 2 + 12
+                    talk_heads.append((max(half, min(640 - half, int(gx / 2))), int(gy / 2) - 34, None, said_now[1]))
+            away = True                             # no glaring while they talk
+        elif not away:
+            hd.place(scene, hd.figure(look, cap=cap, mood="fierce", crossed=True, nod=nod),
                      1.05, lean if beat // 6 % 2 else 0, .05, 24)
         hail = app.hail.saying(app.tick) if lively else None
         if hail and hail[0] == "doorman" and not away:
@@ -1841,6 +1857,12 @@ class OptionsScreen(View):
                 return self.app.say("A PARENT HAS TO ALLOW IT")
             self.app.me.data["rough"] = not self.app.me.data["rough"]
             self.app.me.save()
+        elif name == "fast":
+            data = self.app.cafe.data
+            data["fast_time"] = not data["fast_time"]
+            self.app.save()
+            self.app.effects()
+            self.app.shift = shifts.Shifts()        # by the new clock, with no handover for the jump
         elif name == "debug":
             debuglog.switch(not debuglog.on())
         elif name == "steam" and steam.offered() and not backup.is_child(self.app.me):
@@ -1876,14 +1898,14 @@ class OptionsScreen(View):
     def draw(self, s):
         self.back.back.draw(s)          # over the cafe, not over the little menu
         self.s, self.buttons = s, []
-        rect(s, 98, 70, 444, 260, CREAM, INK)
-        pygame.draw.rect(s, GOLD, (101, 73, 438, 254), 1)
+        rect(s, 82, 70, 476, 260, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (85, 73, 470, 254), 1)
         tabs = [("SOUND", "tab", "sound", 52), ("MUSIC", "music", None, 52)]
         if not backup.is_child(self.app.me):            # never from a child's cafe
             tabs.append(("BACKUP", "backup", None, 60))
         if self.parent_tab():
             tabs.append(("PARENT", "parents", None, 60))
-        tabs += [("CONTROLLER", "padtype", None, 86), ("DEBUG", "tab", "debug", 52)]
+        tabs += [("CONTROLLER", "padtype", None, 80), ("TIME", "tab", "time", 44), ("DEBUG", "tab", "debug", 52)]
         if self.app.demo:                              # only in a demo run
             tabs.append(("DEMO", "tab", "demo", 44))
         x = 320 - (sum(t[3] for t in tabs) + 4 * (len(tabs) - 1)) // 2
@@ -1894,6 +1916,8 @@ class OptionsScreen(View):
             self.button(108, 298, 112, "ADD TO STEAM", BTN, "steam", h=24)
         calm = not (self.app.me.data["rough"] and self.app.rough_permitted())
         self.button(420, 298, 112, "ROUGH PLAY OFF" if calm else "ROUGH PLAY ON", BTN if calm else TEAL, "rough", h=24)
+        if self.tab == "time":
+            return self.draw_time(s)
         if self.tab == "debug":
             return self.draw_debug(s)
         if self.tab == "demo":
@@ -1907,6 +1931,19 @@ class OptionsScreen(View):
         self.button(278, 288, 84, "BACK", WOOD, "close")
         self.outline()
 
+
+    def draw_time(self, s):
+        fast = self.app.cafe.data["fast_time"]
+        text(s, 136, 116, "DAY CYCLE", INK)
+        self.button(400, 110, 90, "FAST" if fast else "REAL", TEAL if fast else BTN, "fast", h=26)
+        for n, line in enumerate(("REAL: DAY AND NIGHT FOLLOW YOUR COMPUTER.",
+                                  "FAST: AN HOUR PASSES EVERY MINUTE, FROM",
+                                  "1 PM, SO THE DOORMEN CHANGE AFTER ONE",
+                                  "MINUTE. THE CLOCK ON SCREEN, CALENDAR AND",
+                                  "JOURNAL ALWAYS SHOW YOUR REAL TIME.")):
+            text(s, 136, 150 + n * 18, line, WOOD)
+        self.button(278, 288, 84, "BACK", WOOD, "close")
+        self.outline()
 
     def draw_debug(self, s):
         on = debuglog.on()

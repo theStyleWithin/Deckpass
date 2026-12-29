@@ -38,6 +38,7 @@ TABLES = tuple((float(p["x"]), float(p["y"])) for p in state.porch_default()["pi
 CHAIR = 41
 FACADE = state.FRONT                              # the cafe's front, at your back as you look out
 CAFE_DOOR = (320.0, 420.0)
+RESTING = (412.0, 476.0)        # where the off-duty doorman stands, just outside
 STEPS = (552.0, 300.0)
 CAT = (332.0, RAIL + 3)                     # on the front rail, straight out from the door
 PURRS = 150                                 # frames it stays awake after a pet
@@ -1393,6 +1394,13 @@ class PorchScreen(roam.RoamScreen):
         lights = self.app.cafe.data["styles"]["lights"]
         plan = self.plan()
         out += self.rails()
+        resting = self.app.shift.resting()
+        if resting is not None:                 # the doorman off duty, waiting for his turn
+            man, hat = hd.DOORMEN[resting]
+            image = hd.made(*hd.figure(man, cap=hat, mood="happy" if self.app.tick % 300 < 90 else ""))
+            out.append((*RESTING, [part(image, image.get_height() / 27 * roam.UNIT)]))
+            if math.dist((self.x, self.z), RESTING) < 80:
+                says.append(RESTING + (68, None, "NOT MY SHIFT. JUST ENJOYING THE VIEW."))
         cup = self.app.floor.served.get(floor.YOU)
         chair = art.CHAIRS[plan["styles"]["chairs"]]
         n = -1

@@ -13,7 +13,8 @@ from turns import FACES, facing, turn_of
 # how deep each boxy piece is, front to back, in game points. What is not listed faces you.
 DEPTH = {"fridge": 30, "oven": 34, "stove": 30, "sink": 28, "island": 40, "fireplace": 22, "arcade": 30,
          "aquarium": 22, "jukebox": 22, "shelf": 16, "easel": 5, "records": 24, "clock": 14, "haybale": 28,
-         "surfboard": 4, "gelato": 26, "planter": 16, "signpost": 5, "potshelf": 16}
+         "surfboard": 4, "gelato": 26, "planter": 16, "signpost": 5, "potshelf": 16,
+         "pinball": 36, "claw": 28, "hockey": 26, "racer": 34}
 
 _shapes, _shaded = {}, {}
 
@@ -219,11 +220,48 @@ def side_view(image, deep):
     return out
 
 
+SOFAS = {"couch": (44, 1), "lounger": (22, 1)}      # half its width in the room, and arms
+
+
+class Sofa(Piece):
+    """A couch or lounge chair you can walk round: a base, a back and two arms."""
+
+    def __init__(self, screen, x, z, colour, face, half):
+        super().__init__(screen, x, z, face)
+        self.colour, self.half = colour, half
+
+    def __call__(self, s):
+        screen = self.screen
+        at = screen.project(self.x, self.z)
+        if not at or at[2] < (46 if screen.mode != "third" else screen.clear_to()):
+            return
+        shade = min(1, max(.5, 1.22 - at[2] / 620))
+        cloth, wood, w = tint(self.colour, shade), tint((96, 62, 40), shade), self.half
+        self.quad(((-w - 3, -17, 0), (w + 3, -17, 0), (w + 3, 17, 0), (-w - 3, 17, 0)), (26, 14, 20), False)
+        cx, cz = screen.view[:2]
+        for u, v in sorted([(u, v) for u in (-w + 4, w - 4) for v in (-10, 10)],
+                           key=lambda p: -math.dist(self.at(*p), (cx, cz))):
+            self.box(u - 2, u + 2, v - 2, v + 2, 0, 6, wood, False)
+        back = lambda: self.box(-w, w, -15, -7, 6, 40, tint(cloth, .86))
+        seat = lambda: self.box(-w + 7, w - 7, -7, 14, 6, 19, cloth)
+        arms = [lambda u=u: self.box(u - 4, u + 4, -7, 15, 6, 27, tint(cloth, 1.08)) for u in (-w + 4, w - 4)]
+        arms.sort(key=lambda arm: -math.dist(self.at(arm.__defaults__[0], 0), (cx, cz)))
+        middle = [arms[0], seat, arms[1]]
+        behind = self.seen(0, -15, (-self.face[0], -self.face[1]))
+        for part in middle + [back] if behind else [back] + middle:
+            part()
+
+
 def turned(sprite, kind, turn):
     """A (key, make) sprite as seen on the flat screens, turned. `turn` None: as it was drawn."""
     name, make = sprite
     if not turn:
         return sprite
+
+    if kind in SOFAS:
+        import furniture
+        paint = name[2]
+        return ("turned", name, turn), lambda: furniture.sofa(kind, paint, turn)
 
     def again():
         image = make()

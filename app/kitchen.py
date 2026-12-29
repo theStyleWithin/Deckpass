@@ -617,6 +617,8 @@ class KitchenScreen(roam.RoamScreen):
         self.view = self.camera()
         s = self.picture
         s.fill((18, 10, 18))
+        boards = pygame.transform.average_color(self.room.floor, (roam.X0, roam.Z0, 120, 120))[:3]
+        s.fill(boards, (0, max(0, int(self.horizon) + 2), roam.W, roam.H))       # no crack shows the dark through
         self.walls(s)
         self.ground(s)
         things, says = self.things()

@@ -56,6 +56,7 @@ import games  # noqa: E402
 import playtime  # noqa: E402
 import hardware  # noqa: E402
 import recipes  # noqa: E402
+import shifts  # noqa: E402
 from library import Library  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
@@ -345,6 +346,7 @@ class App:
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
         self.chef = chef.Chef()     # the pastry chef's routine, wherever you are looking
+        self.shift = shifts.Shifts()        # which of the two doormen is on
         self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
         self.antics.can_lift = self.punching_allowed
@@ -718,6 +720,7 @@ class App:
     def effects(self):
         """Tell the clock which of the calendar's effects this person has switched off."""
         clock.off = set(self.cafe.data["effects_off"])
+        clock.set_fast(self.cafe.data["fast_time"])
 
     def note_game(self, force=False):
         """Put the game being played today on the calendar. One a day, the latest; never a blocked one.
@@ -807,6 +810,7 @@ class App:
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
             self.floor.step(self.floor_clock, self.chairs())
+            self.shift.step()
             roam = self.screen if isinstance(self.screen, RoamScreen) else None
             if not (chef.KEY in self.brawl.hurt or roam and chef.KEY in roam.bonked):
                 self.chef.step(self.floor.pace, kitchen_layout.of(self.cafe.data)["spots"])

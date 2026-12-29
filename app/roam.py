@@ -62,6 +62,7 @@ EASE = .3                       # how quickly the free camera gets up to speed a
 FLY = (1.0, 1.0, .8, .8, .85)   # and its share of the usual walk, walk, turn, tilt and lift
 LEVEL = 150.0                   # where the free camera looks when it is set level again
 DOORMAN_AT, DOOR_GATE = (376, 362), 396
+APRON = 340                     # how far the floor runs on under a camera behind the front wall
 DEEP = 1.35                     # walked about in, the cafe is this much deeper than the plan you arrange
 
 
@@ -127,6 +128,7 @@ class Room:
         for name, shade in (("back", 255), ("left", 180), ("right", 160), ("front", 110)):
             self.walls[name] = (wall if name == "back" else glazed).copy()
             self.walls[name].fill((shade, shade, shade), special_flags=pygame.BLEND_RGB_MULT)
+        self.styles = styles
         self.floor = self._floor(styles, pieces)
         self.turned = {}
 
@@ -193,13 +195,30 @@ class Room:
         plan.fill((150, 102, 62), mat.inflate(-18, -14))
         return plan
 
-    def turn(self, yaw):
+    apron = None                            # the floor carried on past the front wall
+    styles = None                           # how this floor was painted (the kitchen paints its own)
+
+    def under(self, outside):
+        """The floor plan. With the camera behind the front wall, which is not drawn from there,
+        the boards carry on under it, or you would see through where they stop."""
+        if not outside:
+            return self.floor, self.middle
+        if self.apron is None:
+            end = self.floor.get_height()
+            self.apron = pygame.Surface((self.floor.get_width(), end + APRON), pygame.SRCALPHA)
+            self.apron.blit(self.floor, (0, 0))
+            bare = self._floor(self.styles, []) if self.styles else self.floor     # no mats or rugs on it
+            mirrored = pygame.transform.flip(bare, False, True)     # reflected, short of the doormat
+            self.apron.blit(mirrored, (0, end - 38), (0, 37, bare.get_width(), end - 37))
+        return self.apron, (self.middle[0], self.apron.get_height() / 2)
+
+    def turn(self, yaw, outside=False):
         step = round(yaw / TURN) % round(math.tau / TURN)
-        if step not in self.turned:
-            if len(self.turned) > self.kept:
+        if (step, outside) not in self.turned:
+            if len(self.turned) > (min(24, self.kept) if outside else self.kept):
                 self.turned.clear()
-            self.turned[step] = pygame.transform.rotate(self.floor, math.degrees(step * TURN))
-        return self.turned[step], step * TURN
+            self.turned[step, outside] = pygame.transform.rotate(self.under(outside)[0], math.degrees(step * TURN))
+        return self.turned[step, outside], step * TURN
 
 
 class RoamScreen(View):
@@ -1297,8 +1316,10 @@ class RoamScreen(View):
 
     def ground(self, s):
         cx, cz, h, yaw = self.view
-        plan, turned = self.room.turn(yaw)
-        ox, oz = cx - self.room.middle[0], cz - self.room.middle[1]
+        outside = self.deep and cz > self.end - 8       # the patio has deck all round
+        plan, turned = self.room.turn(yaw, outside)
+        middle = self.room.under(outside)[1]
+        ox, oz = cx - middle[0], cz - middle[1]
         px = plan.get_width() / 2 + ox * math.cos(turned) + oz * math.sin(turned)
         pz = plan.get_height() / 2 - ox * math.sin(turned) + oz * math.cos(turned)
         for y in range(max(0, int(self.horizon) + 2), H, 2):
@@ -1511,9 +1532,23 @@ class RoamScreen(View):
         if own:                             # the door, the doorman and whoever is waiting
             greeting = bool(service and set(service.entering) - service.returning)
             doorman = DOORMAN_AT[0], self.depth(DOORMAN_AT[1])
-            person(*doorman, hd.DOORMAN, key="doorman", cap=hd.DOORMAN_CAP, mood="fierce", crossed=True,
-                   nod=2 if greeting and tick // 7 % 2 else 0)
-            if "doorman" not in hurt and not greeting and math.dist(near, doorman) < 80:
+            shift = app.shift
+            if shift.at is None:
+                look, cap = hd.DOORMEN[shift.on]
+                person(*doorman, look, key="doorman", cap=cap, mood="fierce", crossed=True,
+                       nod=2 if greeting and tick // 7 % 2 else 0)
+            else:                           # the handover: one walks in, one walks out
+                spots = shift.where(doorman, (door.AT[0] - 30, self.depth(door.AT[1]) - 16))
+                said_now = shift.says()
+                for who, n, key in (("tired", shift.on, "doorman"), ("relief", 1 - shift.on, None)):
+                    wx, wz, walking = spots[who]
+                    look, cap = hd.DOORMEN[n]
+                    laughing = said_now and said_now[1].startswith("HA")
+                    person(wx, wz, look, key=key, cap=cap, step=1 + tick // 5 % 2 if walking else 0,
+                           mood="happy" if who == "relief" and laughing else "")
+                    if said_now and said_now[0] == who:
+                        says.insert(0, (wx, wz, 68, None, said_now[1]))
+            if "doorman" not in hurt and not greeting and shift.at is None and math.dist(near, doorman) < 80:
                 says.append(doorman + (68, None, "WHAT? KEEP MOVING."))
             for n, g in enumerate(app.guests.at_gate()[:6]):
                 person(262 - n * 34, self.depth(DOOR_GATE + 14), avatar.of(g), key=g["id"])
@@ -1653,6 +1688,10 @@ class RoamScreen(View):
     def stood(self, kind, x, z, part, left=80, right=560, turn=None):
         """A piece of decor as a thing to draw: boxy ones stand one way, the rest face you."""
         dx, up, image, tall = part
+        if kind in solid.SOFAS:
+            colour = image.get_at((image.get_width() // 2, int(image.get_height() * .66)))[:3]
+            face = solid.facing(x, left, right) if turn is None else solid.FACES[turn]
+            return x, z, solid.Sofa(self, x, z, colour, face, solid.SOFAS[kind][0])
         if kind not in solid.DEPTH:
             if turn and turn % 2:                       # flat or round: turning it mirrors it
                 image = hd.made(("flipped", image), lambda: pygame.transform.flip(image, True, False))
@@ -1767,6 +1806,9 @@ class RoamScreen(View):
         self.view = self.camera()
         s = self.picture
         s.fill((18, 10, 18))
+        if self.deep:                   # floor colour under everything, so no crack shows the dark through
+            boards = pygame.transform.average_color(self.room.floor, (X0 + 2, Z0 + 20, 40, 200))[:3]
+            s.fill(tuple(c * 3 // 5 for c in boards), (0, max(0, int(self.horizon) + 2), W, H))
         self.walls(s)
         self.weather(s)
         self.ground(s)

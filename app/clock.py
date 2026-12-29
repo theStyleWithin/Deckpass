@@ -20,12 +20,35 @@ def now():
     return time.localtime()
 
 
+# Game time: an hour a minute, for anyone who would rather not wait for the real day. It only moves
+# the sky, greetings and the doormen; the clock on screen, calendar, journal and play time stay real.
+SPEED, FIRST_HOUR = 60, 13      # game seconds a real second; where it starts, just before the shift change
+fast, _since = False, 0.0
+
+
+def set_fast(on):
+    global fast, _since
+    if on and not fast:
+        _since = time.monotonic()
+    fast = bool(on)
+
+
+def game():
+    """The time of day the cafe lives by."""
+    t = now()
+    if not fast:
+        return t
+    seconds = int(FIRST_HOUR * 3600 + (time.monotonic() - _since) * SPEED) % 86400
+    return time.struct_time((t.tm_year, t.tm_mon, t.tm_mday, seconds // 3600, seconds // 60 % 60, seconds % 60,
+                             t.tm_wday, t.tm_yday, t.tm_isdst))
+
+
 def phase(hour=None):
     if force and hour is None:
         return force
     if hour is None and "daynight" in off:
         return "night"
-    hour = now().tm_hour if hour is None else hour
+    hour = game().tm_hour if hour is None else hour
     return [name for name, start in PHASES if hour >= start][-1]
 
 

@@ -14,7 +14,7 @@ BACK = ("WELCOME BACK, BOSS!", "OH. YOU'RE BACK, BOSS.", "WELCOME BACK, BOSS.")
 
 
 def part(hour=None):
-    hour = clock.now().tm_hour if hour is None else hour
+    hour = clock.game().tm_hour if hour is None else hour
     return "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening" if 17 <= hour < 22 else "night"
 
 
