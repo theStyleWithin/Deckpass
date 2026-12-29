@@ -1456,7 +1456,7 @@ class PorchScreen(roam.RoamScreen):
                 out.append((seat_x, z - 1, [sprite(hd.figure(person["look"], sit=True), 27, 0, 8)]))
                 parts.append(sprite(hd.served(person["order"]), 28, -14, 33))
                 if math.dist((self.x, self.z), (seat_x, z)) < 90:
-                    says.append((seat_x, z, 68, None, person["lines"][self.app.tick // 150 % len(person["lines"])]))
+                    says.append((seat_x, z, 68, None, (said := townsfolk.lines(key))[self.app.tick // 150 % len(said)]))
             out.append((x, z, parts))
         out.append((*STEPS, solid.Box(self, *STEPS, signpost(), 56, solid.DEPTH["signpost"], (0, 1))))
         if self.potting():

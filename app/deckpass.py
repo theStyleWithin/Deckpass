@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deckpass: pass people, and they visit your Cafe Deckadia."""
 import argparse
+import datetime
 import array
 import math
 import io
@@ -34,6 +35,7 @@ import clock  # noqa: E402
 import day_screen  # noqa: E402
 import dimmer  # noqa: E402
 import plans  # noqa: E402
+import pottery  # noqa: E402
 import punch  # noqa: E402
 import hd  # noqa: E402
 import kitchen_layout  # noqa: E402
@@ -454,6 +456,7 @@ class App:
         if not self.chosen or time.monotonic() - self.reminded < 5:
             return
         self.reminded = time.monotonic()
+        self.call_auction()
         try:
             now = plans.due(self.folder)
         except OSError:
@@ -463,6 +466,19 @@ class App:
             self.news.append(f"PLAN: {day_screen.printable(plan['text'])}"[:44])
             self.play_chime()
             awards.pop_up(words, "Deckpass reminder")
+
+    def call_auction(self):
+        """An in-game event: tell a potter, once, on the morning of their auction day."""
+        data, today = self.cafe.data["pottery"], datetime.date(*clock.now()[:3])
+        if not data["pots"] or pottery.next_auction(data, today) != today \
+                or getattr(self, "auction_told", None) == (today, self.folder):
+            return
+        self.auction_told = (today, self.folder)
+        crated = any(p["where"] == "crate" for p in data["pots"])
+        words = "IT IS AUCTION DAY!" + (" POTTERY, THEN AUCTION" if crated else " CRATE A POT TO SELL")
+        self.news.append(words[:44])
+        self.play_chime()
+        awards.pop_up(words, "Deckpass event")
 
     def ask_parent(self, then, prompt=None):
         self.ask(family.gatekeeper(self.root), then, prompt)
@@ -835,6 +851,7 @@ class App:
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
             seats = len(self.cafe.seats())
             free = seats - len(self.sitting(seats)) - (self.my_seat is not None)
+            townsfolk.remember(self.cafe.data["pottery"]["fans"], datetime.date(*clock.now()[:3]))
             self.town.step(self.floor_clock, self.floor, free,
                            [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs)
             self.floor.step(self.floor_clock, self.chairs())

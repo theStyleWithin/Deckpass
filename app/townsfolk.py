@@ -4,6 +4,7 @@ They are made with the avatar maker's parts. They are not people you passed: the
 never count as a visit and never wear the handheld marker. Real guests always come first for a
 chair. No drawing in this file.
 """
+import datetime
 import random
 
 import life
@@ -99,3 +100,37 @@ class Town:
             self.next = tick + BETWEEN
             floor.arrive(key, 1, tick)
             floor.wants[key] = PEOPLE[key]["order"]
+
+
+_known = None, None             # (who has which of your pots, today)
+
+
+def fond(kept, today):
+    """What they say about your pots. It starts once the auction is over and grows as the days go by."""
+    n, pot = kept["n"], kept["pot"]
+    days = (today - datetime.date.fromisoformat(kept["day"])).days
+    if days < 1:
+        out = [f"THE {pot} IS COMING HOME!", "I CAN'T BELIEVE I WON IT!"]
+    elif days < 7:
+        out = [f"I FOUND A SPOT FOR THE {pot}.", f"THE {pot} LOOKS LOVELY AT HOME."]
+    else:
+        out = [f"I FILL THE {pot} WITH FLOWERS.", f"THE {pot} FEELS LIKE PART OF HOME."]
+    if n > 1:
+        out += [f"I'M YOUR BIGGEST FAN! {n} POTS!", "YOUR POTS ARE LOVELY!"]
+    return out
+
+
+def lines(key, fans=None, today=None):
+    """What they have to say: their own lines, and what your pots mean to them if they have any."""
+    fans, today = fans if fans is not None else _known[0] or {}, today or _known[1]
+    own = list(PEOPLE[key]["lines"])
+    return own + fond(fans[key], today) * 2 if key in fans else own      # they bring it up often
+
+
+def remember(fans, today):
+    """Let everyone know whose pots they have at home."""
+    global _known
+    if (fans, today) != _known:
+        _known = {k: dict(v) for k, v in fans.items()}, today
+        for key in PEOPLE:
+            life.OWN[key] = (lines(key), life.OWN[key][1])

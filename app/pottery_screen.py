@@ -7,9 +7,11 @@ import time
 import pygame
 
 import art
+import auction
 import clock
 import hd
 import pottery
+import townsfolk
 import vista
 from art import BTN, CREAM, GOLD, GREEN, INK, ROSE, TEAL, WHITE, WOOD, WOOD_D, WOOD_L, center, rect, text
 from ui import View
@@ -610,14 +612,18 @@ class PotteryScreen(View):
         elif name == "page":
             self.page += arg
         elif name == "day":
-            self.data["day"] = (self.data["day"] + arg) % len(pottery.DAYS)
+            pottery.set_day(self.data, arg, self.today())
             self.want = ("day", arg)
             app.save()
         elif name == "start":
             self.auction()
         elif name == "sold":
             self.turn += 1
-            self.want = "sold" if self.turn < len(self.sold) else "back"
+            self.since, self.rung = time.monotonic(), False
+            self.want = "skip" if self.turn < len(self.sold) else "back"
+        elif name == "skip":
+            self.since = -1e9
+            self.want = "sold"
 
     def auction(self):
         sold = pottery.run_auction(self.data, self.today())
@@ -627,9 +633,14 @@ class PotteryScreen(View):
         self.app.cafe.data["wallet"] += coins           # paid at once: nothing to lose by leaving
         self.app.cafe.count("pots_sold", len(sold))
         self.app.cafe.count("pot_coins", coins)
+        year, week, _ = self.today().isocalendar()
+        for pot, price in sold:                         # whoever wins it remembers you for it
+            winner = auction.bidding(pot, f"{year:04d}-W{week:02d}", price)[1][-1][0]
+            pottery.took_home(self.data, winner, auction.nickname(pot), self.today())
         self.app.save()
         self.sold, self.turn = sold, 0
-        self.go("reveal", "sold")
+        self.since, self.rung = time.monotonic(), False
+        self.go("reveal", "skip")
 
     def keep_draft(self):
         """Save soon after a change, so a flat battery costs nothing."""
@@ -941,6 +952,8 @@ class PotteryScreen(View):
             words = "IT IS AUCTION DAY! PRESS THE GREEN BUTTON!"
         elif held:
             words = "THIS WEEK'S AUCTION IS DONE. SEE YOU NEXT WEEK."
+        elif today.weekday() == data["day"] and data["day_set"] == today.isoformat():
+            words = "JUST PICKED! THE FIRST ONE IS NEXT WEEK."
         elif not crate:
             words = "THE CRATE IS EMPTY. ADD A POT FROM MY SHELF."
         else:
@@ -977,9 +990,44 @@ class PotteryScreen(View):
             center(s, 320, 272, "SEE IT UNDER GUESTS, THEN PROFIT.", WOOD)
             self.big(196, 310, 248, "FINISHED", GREEN, "back", h=44)
             return
+        self.draw_bidding(s)
+
+    def draw_bidding(self, s):
+        """The cat girl calls it on the patio while the cast outbid each other."""
         pot, price = self.sold[self.turn]
-        center(s, 320, 58, f"POT {self.turn + 1} OF {len(self.sold)}")
-        draw_pot(s, pot, 320, 246, 160)
-        center(s, 320, 272, f"SOLD FOR {price} COINS!", INK, 4)
-        self.big(196, 320, 248, "NEXT POT" if self.turn + 1 < len(self.sold) else "SEE THE TOTAL", GREEN,
-                 "sold", h=44)
+        year, week, _ = self.today().isocalendar()
+        room, bids = auction.bidding(pot, f"{year:04d}-W{week:02d}", price)
+        gone = time.monotonic() - self.since
+        stage, who, coins = auction.moment(bids, gone)
+        if stage == "sold" and not self.rung:
+            self.rung = True
+            self.app.play_chime()
+            self.want = "sold"
+        self.outside(s)
+        self.buttons = []
+        self.plate(320, 6, f"AUCTION: POT {self.turn + 1} OF {len(self.sold)}", GOLD)
+        self.plate(320, 28, auction.words(stage, who, coins, pot, self.turn == 0))
+        image = auction.host(stage == "sold")
+        image = pygame.transform.scale(image, (image.get_width() * 120 // image.get_height(), 120))
+        s.blit(image, (96 - image.get_width() // 2, 70))
+        rect(s, 62, 176, 68, 40, WOOD, INK)             # her stand
+        rect(s, 56, 170, 80, 8, WOOD_L, INK)
+        rect(s, 262, 204, 116, 10, WOOD_L, INK)         # the table the pot stands on
+        rect(s, 312, 214, 16, 26, WOOD_D, INK)
+        draw_pot(s, pot, 320, 206, 130)
+        for n, person in enumerate(room):
+            x, leading = 110 + n * 140, person == who
+            image = auction.bidder(person, leading)
+            image = pygame.transform.scale(image, (image.get_width() * 92 // image.get_height(), 92))
+            y = 244 - (8 if leading else 0)
+            s.blit(image, (x - image.get_width() // 2, y))
+            self.plate(x, 336, townsfolk.PEOPLE[person]["name"], GOLD if leading else CREAM)
+            if leading:                                 # their paddle, up
+                s.fill(WOOD_D, (x + 30, y + 14, 3, 26))
+                rect(s, x + 17, y - 2, 30, 18, CREAM, INK)
+                center(s, x + 32, y + 3, str(coins), INK)
+        if stage == "sold":
+            last = self.turn + 1 == len(self.sold)
+            self.big(196, 360, 248, "SEE THE TOTAL" if last else "NEXT POT", GREEN, "sold", h=32)
+        else:
+            self.big(520, 360, 108, "SKIP", BTN, "skip", h=32)

@@ -1,4 +1,5 @@
 """Pots and the weekly auction. Rules only, no drawing. Gentle on purpose: a pot cannot be ruined."""
+import datetime
 import hashlib
 import re
 import secrets
@@ -58,7 +59,7 @@ SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring 
 
 
 def default():
-    return {"draft": None, "pots": [], "day": 5, "last_auction": ""}
+    return {"draft": None, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {}}
 
 
 def needed(made, kind, key):
@@ -140,6 +141,18 @@ def cleaned(saved):
         data["day"] = day
     if isinstance(last, str) and re.fullmatch(r"[0-9]{4}-W[0-9]{2}", last):
         data["last_auction"] = last
+    picked = saved.get("day_set")
+    if isinstance(picked, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", picked):
+        data["day_set"] = picked
+    fans = saved.get("fans")
+    if isinstance(fans, dict):
+        for who, kept in list(fans.items())[:20]:
+            if not (isinstance(who, str) and len(who) <= 16 and isinstance(kept, dict)):
+                continue
+            n, pot, day = kept.get("n"), kept.get("pot"), kept.get("day")
+            if type(n) is int and 0 < n < 10 ** 6 and isinstance(pot, str) and len(pot) <= 30 and isinstance(day, str) \
+                    and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                data["fans"][who] = {"n": n, "pot": pot, "day": day}
     return data
 
 
@@ -281,8 +294,28 @@ def _week(date):
     return f"{year:04d}-W{week:02d}"
 
 
+def took_home(data, who, name, date):
+    """Someone won a pot of yours: how many they have now, what the newest is, and when."""
+    n = data["fans"].get(who, {}).get("n", 0)
+    data["fans"][who] = {"n": n + 1, "pot": name, "day": date.isoformat()}
+
+
+def set_day(data, step, date):
+    """Pick another weekday. It never makes today an auction day: the first one is at least a day off."""
+    data["day"] = (data["day"] + step) % len(DAYS)
+    data["day_set"] = date.isoformat()
+
+
 def is_auction_day(data, date):
-    return date.weekday() == data["day"]
+    return date.weekday() == data["day"] and date.isoformat() != data.get("day_set")
+
+
+def next_auction(data, date):
+    """The date of the coming one, today included if it has not been held."""
+    for ahead in range(15):
+        day = date + datetime.timedelta(days=ahead)
+        if is_auction_day(data, day) and data["last_auction"] != _week(day):
+            return day
 
 
 def auction_ready(data, date):
