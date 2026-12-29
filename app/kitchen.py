@@ -16,6 +16,7 @@ import kitchen_layout as layout
 import state
 import menucard
 import roam
+import solid
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, rect
 from ui import View
 
@@ -528,7 +529,7 @@ class KitchenScreen(roam.RoamScreen):
 
         def station(name, image, per=1.55):
             x, z = spots[name]
-            out.append((x, z, [part(image, image.get_height() * per)]))
+            out.append(self.stood(name, x, z, part(image, image.get_height() * per)))
 
         station("fridge", fridge())
         station("oven", oven(at_work("bake") or bool(self.cooking and self.cooking[0] == "oven")))
@@ -536,15 +537,14 @@ class KitchenScreen(roam.RoamScreen):
         station("sink", sink(), 1.6)
         for p in plan["pieces"]:
             image = hd.made(*hd.decor(p["kind"], p["paint"], self.app.cafe.data["styles"]["lights"]))
-            out.append((p["x"], p["y"], [part(image, image.get_height() / 17 * roam.UNIT)]))
+            out.append(self.stood(p["kind"], p["x"], p["y"], part(image, image.get_height() / 17 * roam.UNIT)))
         x, z = spots["island"]
         top = island()
-        parts = [part(top, ISLAND_HIGH * 1.18)]
         wide = top.get_width() * ISLAND_HIGH * 1.18 / top.get_height()
         ready = cook.tray if cook.room == "kitchen" and cook.job == "plate" else []
-        for n, item in enumerate((self.dishes + ready)[-MOST:]):
-            parts.append(part(menucard.icon(item), 17, (n + .5) / MOST * wide * .9 - wide * .45, ISLAND_HIGH))
-        out.append((x, z, parts))
+        dishes = [(menucard.icon(item), 17, (n + .5) / MOST * wide * .9 - wide * .45, ISLAND_HIGH)
+                  for n, item in enumerate((self.dishes + ready)[-MOST:])]
+        out.append((x, z, solid.Box(self, x, z, top, ISLAND_HIGH * 1.18, solid.DEPTH["island"], (0, 1), dishes)))
 
         if here:
             cx, cz = cook.x, cook.z

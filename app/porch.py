@@ -24,6 +24,7 @@ import porch_sky
 import looks
 import smash
 import roam
+import solid
 import state
 import vista
 from art import CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
@@ -1386,7 +1387,7 @@ class PorchScreen(roam.RoamScreen):
         plan = self.plan()
         out += self.rails()
         cup = self.app.floor.served.get(floor.YOU)
-        chair = hd.chair(art.CHAIRS[plan["styles"]["chairs"]])
+        chair = art.CHAIRS[plan["styles"]["chairs"]]
         n = -1
         for p in plan["pieces"]:
             x, z, kind = float(p["x"]), float(p["y"]), p["kind"]
@@ -1394,7 +1395,7 @@ class PorchScreen(roam.RoamScreen):
                 continue
             image, tall = picture_of(kind, p["paint"], lights)
             if state.porch_item(kind)[6] != "tables":
-                out.append((x, z, [part(image, tall)]))
+                out.append(self.stood(kind, x, z, part(image, tall), roam.X0 + 20, roam.X1 - 20))
                 continue
             n += 1
             parts = [part(image, tall)]
@@ -1411,11 +1412,11 @@ class PorchScreen(roam.RoamScreen):
             mine = bool(self.seat) and abs(self.seat[0] - x) < 60 and abs(self.seat[1] - z) < 60
             parts.append(sprite(hd.bell(), 29, *self.swung(mine, -24 if n == CHESS else 10)))
             for side in (-1, 1):
-                out.append((x + side * CHAIR, z - 4, [sprite(chair, 21)]))
+                out.append((x + side * CHAIR, z - 4, solid.Chair(self, x + side * CHAIR, z - 4, chair, (-side, 0))))
             out.append((x, z, parts))
-        out.append((STEPS[0], STEPS[1], [part(signpost(), 56)]))
+        out.append((*STEPS, solid.Box(self, *STEPS, signpost(), 56, solid.DEPTH["signpost"], (0, 1))))
         if self.potting():
-            out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[-6:]), 62)]))
+            out.append((*SHELF, solid.Box(self, *SHELF, pot_shelf(self.shelf_pots()[-6:]), 62, solid.DEPTH["potshelf"], (0, 1))))
             out.append((*WHEEL, [part(potter_wheel(), 42)]))
             out.append((*COFFEE, [part(coffee_table(self.app.tick), 46)]))
             for pot in self.out_pots():

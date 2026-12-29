@@ -31,6 +31,7 @@ import payroll
 import pottery
 import punch
 import smash
+import solid
 import state
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
@@ -40,7 +41,7 @@ LENS = 430.0
 UNIT = 36.0                     # game points in one unit of the painted room
 X0, X1, Z0, Z1 = 12, 628, 50, 420
 TALL = 180                      # wall height
-FLOOR_DEEP = 520                # the floor runs on a little past the door
+FLOOR_DEEP = 454                # where the front wall stands, with the door in it
 COUNTER_Z, COUNTER_X, COUNTER_HIGH = 92, (240, 400), 40
 SIDE_WINDOWS = (110, 340)       # where the two go along a side or front wall, of its 640
 CALENDAR_AT = 262               # and where the calendar hangs on the left one, between them
@@ -144,6 +145,11 @@ class Room:
                                     [(left + lean * 60, Z0 + 70), (right + lean * 60, Z0 + 70),
                                      (right + lean * 110, Z0 + 190), (left + lean * 110, Z0 + 190)])
         plan.blit(glow, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        mat = pygame.Rect(0, 0, 64, 28)                             # shows the way out from any angle
+        mat.midbottom = int(door.AT[0]), FLOOR_DEEP - 2
+        plan.fill((46, 30, 26), mat)
+        plan.fill((60, 140, 104), mat.inflate(-6, -6))
+        plan.fill((150, 102, 62), mat.inflate(-18, -14))
         return plan
 
     def turn(self, yaw):
@@ -156,6 +162,7 @@ class Room:
 
 
 class RoamScreen(View):
+    lens = LENS
 
     @property
     def lost(self):
@@ -646,6 +653,16 @@ class RoamScreen(View):
         way = kitchen.doorway("KITCHEN")
         big = pygame.transform.scale(way, (int(way.get_width() * 1.55 * 640 / (X1 - X0)), 128))
         wall.blit(big, big.get_rect(midbottom=((kitchen.DOOR_AT[0] - X0) / (X1 - X0) * 640, 200)))
+
+    def hang_front(self):
+        """The front door, set into the front wall. That wall is seen mirrored, like the calendar's."""
+        picture = door.picture(clock.phase(), "EXIT" if self.guest else "PORCH")
+        px, py = 640 / (X1 - X0), 200 / TALL
+        tall = door.TALL
+        wide = tall * picture.get_width() / picture.get_height()
+        big = pygame.transform.flip(pygame.transform.scale(picture, (round(wide * px), round(tall * py))), True, False)
+        big.fill((190, 180, 172), special_flags=pygame.BLEND_RGB_MULT)
+        self.room.walls["front"].blit(big, big.get_rect(midbottom=(round((door.AT[0] - X0) * px), 200)))
 
     def hang_calendar(self):
         """Today, on the left wall. That wall is seen from its far side, so it is painted back to front."""
@@ -1288,7 +1305,7 @@ class RoamScreen(View):
                 size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
                         "telescope": 16, "pine": 15, "parasol": 16, "scarecrow": 15, "surfboard": 17,
                         "gelato": 16}.get(kind, 17)
-                out.append((p["x"], p["y"], [part(hd.decor(kind, p["paint"], styles["lights"]), size)]))
+                out.append(self.stood(kind, p["x"], p["y"], part(hd.decor(kind, p["paint"], styles["lights"]), size)))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
             mine = bool(self.seat) and abs(self.seat[0] - p["x"]) < 60 and abs(self.seat[1] - p["y"]) < 30
@@ -1298,7 +1315,7 @@ class RoamScreen(View):
                 parts.append(part(hd.cup(), 28, -13, 32))
             for n, side in enumerate((-1, 1)):
                 sx = p["x"] + side * hd.SEAT * UNIT * .72
-                out.append((sx, p["y"] - 4, [part(hd.chair(art.CHAIRS[styles["chairs"]]), 21)]))
+                out.append((sx, p["y"] - 4, solid.Chair(self, sx, p["y"] - 4, art.CHAIRS[styles["chairs"]], (-side, 0))))
                 g = occupants.get((i, side))
                 if not g:
                     if (i, side) in number and number[i, side] != app.my_seat:
@@ -1392,8 +1409,6 @@ class RoamScreen(View):
             says.insert(0, (who["x"], who["z"], who["top"] + 8, None, "PURRRR~" if t < pat.PURR_FOR else words))
             if t >= pat.PURR_FOR:
                 says.insert(1, (who["x"], who["z"], who["top"] + 34, emote, None))
-        if not self.peered:                   # seen from the porch, the door is at our backs
-            out.append((door.AT[0], door.AT[1], [part(door.picture(clock.phase(), "EXIT" if self.guest else "PORCH"), 28)]))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
             out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
@@ -1513,7 +1528,17 @@ class RoamScreen(View):
             things.insert(max(under) + 1, mine)
             del things[at]
 
+    def stood(self, kind, x, z, part, left=80, right=560):
+        """A piece of decor as a thing to draw: boxy ones stand one way, the rest face you."""
+        if kind not in solid.DEPTH:
+            return x, z, [part]
+        _, _, image, tall = part
+        return x, z, solid.Box(self, x, z, image, tall, solid.DEPTH[kind], solid.facing(x, left, right))
+
     def put(self, s, x, z, parts):
+        if callable(parts):
+            parts(s)
+            return
         at = self.project(x, z)
         # whatever is right against the lens would hide the whole room, so it is left out
         near = 46 if self.mode != "third" else 30 if (x, z) == (self.x, self.z) else self.clear_to()
@@ -1532,8 +1557,6 @@ class RoamScreen(View):
             pygame.draw.ellipse(s, (26, 14, 20), (sx - width * .34, shade_at - width * .08, width * .68, width * .16))
         elif parts[0][1] == 0 and width > 4:
             pygame.draw.ellipse(s, (26, 14, 20), (sx - width * .38, foot - width * .09, width * .76, width * .18))
-        if self.mode == "third" and (x, z) == door.AT and at[2] < math.dist(self.view[:2], (self.x, self.z)) * .95:
-            clear = 165 if self.near_door() else 90     # between the camera and you: see through it
         for dx, up, image, tall in parts:
             h = int(tall * scale)
             w = int(image.get_width() * h / image.get_height())
@@ -1605,6 +1628,7 @@ class RoamScreen(View):
                tuple((p["kind"], p["x"], p["y"], p["paint"]) for p in pieces))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces), key
+            self.hang_front()
             if not self.shown:
                 self.hang_door()
             if not self.guest and not self.shown:
