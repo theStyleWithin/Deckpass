@@ -27,11 +27,25 @@ def bell(m,dur):
 def jingle():
     t=T(0.14); n=rng.standard_normal(len(t))
     return (n-lowpass(n,8000))*(0.5+0.5*np.abs(np.sin(2*np.pi*31*t)))*np.exp(-t*24)
+def harp(m,dur):
+    t=T(dur); f=hz(m)
+    s=sum(a*np.sin(2*np.pi*f*r*t)*np.exp(-t*d) for r,a,d in ((1,1,2.6),(2,.42,4.5),(3,.2,6.5),(4,.08,9)))
+    return s*np.minimum(1,t/0.003)*np.minimum(1,(dur-t)/0.08)
+def flute(m,dur):
+    t=T(dur); vib=1+0.006*np.sin(2*np.pi*5.1*t)*np.minimum(1,t/0.4)
+    p=2*np.pi*hz(m)*np.cumsum(vib)/SR
+    breath=lowpass(rng.standard_normal(len(t)),3000)*0.05
+    s=np.sin(p)+0.16*np.sin(2*p)+0.04*np.sin(3*p)+breath
+    return s*np.minimum(1,t/0.07)*np.minimum(1,(dur-t)/0.14)
+def pad(m,dur):
+    t=T(dur); f=hz(m)
+    s=sum(np.sin(2*np.pi*f*r*t) for r in (0.997,1.0,1.003))/3
+    return s*np.minimum(1,t/0.9)*np.minimum(1,(dur-t)/0.9)
 def add(mix,sound,at,gain):
     i=int(at*SR)%len(mix)
     idx=(i+np.arange(len(sound)))%len(mix)   # tails wrap, so the loop is seamless
     np.add.at(mix,idx,sound*gain)
-def track(name,bpm,chords,melody,rain,loops=2,bells=False,sleigh=False):
+def track(name,bpm,chords,melody,rain,loops=2,bells=False,sleigh=False,fantasy=False):
     if sys.argv[1:] and name not in sys.argv[1:]: return
     beat=60/bpm; bar=4*beat; n=len(chords)*2
     total=int(n*bar*SR)
@@ -42,6 +56,10 @@ def track(name,bpm,chords,melody,rain,loops=2,bells=False,sleigh=False):
             add(music,keys(m,bar*0.95),s+k*0.018,0.16)
             add(music,keys(m,beat*1.3),s+2.5*beat+k*0.012,0.07)
         add(low,bass(root,beat*1.8),s,0.42); add(low,bass(root+7,beat*0.9),s+2.5*beat,0.24)
+        if fantasy:                                     # strings underneath, a harp rolling over them
+            for m in notes: add(music,pad(m,bar),s,0.045)
+            roll=[notes[0],notes[1],notes[2],notes[3],notes[0]+12,notes[3],notes[2],notes[1]]
+            for i,m in enumerate(roll): add(music,harp(m+12,beat*1.6),s+i*beat/2+(0.08*beat if i%2 else 0),0.065)
         for at in (0,2.5): add(drums,kick(),s+at*beat,0.55)
         for at in (1,3): add(drums,snare(),s+at*beat+0.012,0.22)
         for i in range(8):
@@ -49,7 +67,7 @@ def track(name,bpm,chords,melody,rain,loops=2,bells=False,sleigh=False):
             add(drums,hat(),s+i*beat/2+swing,0.05 if i%2 else 0.085)
         if b>=len(chords):
             for at,m,ln in melody[b%len(chords)]:
-                add(lead,(bell if bells else keys)(m,ln*beat),s+at*beat+0.02,0.09 if bells else 0.13)
+                add(lead,(flute if fantasy else bell if bells else keys)(m,ln*beat),s+at*beat+0.02,0.1 if fantasy else 0.09 if bells else 0.13)
         if sleigh:
             for i in range(4): add(drums,jingle(),s+i*beat,0.07)
     mix=lowpass(music,3200)+low+lowpass(drums,7000)+lowpass(lead,3800)
@@ -103,3 +121,13 @@ track('new-year-sparks',90,
 track('sweet-on-you',66,
  [(39,[55,58,62,63]),(36,[55,58,60,63]),(44,[56,60,63,67]),(46,[56,58,62,65])],
  [[(0,75,1.5),(2,79,1.5)],[(0.5,77,1),(2,75,1),(3,72,1)],[(0,80,1),(1.5,79,.5),(2,75,2)],[(0,74,1),(1,77,1),(2,70,2)]],0,bells=True)
+# and fantasy land: a harp, a flute and strings over the same soft beat
+track('floating-isles',72,
+ [(41,[57,60,64,67]),(43,[59,62,64,67]),(40,[55,59,62,64]),(45,[55,60,64,69])],
+ [[(0,81,1.5),(1.5,84,.5),(2,88,2)],[(0,86,1),(1.5,83,1),(3,79,1)],[(0,83,1.5),(2,79,.5),(2.5,76,1.5)],[(0,81,3.5)]],0,fantasy=True)
+track('lantern-village',80,
+ [(38,[53,57,60,64]),(43,[55,59,62,65]),(36,[52,55,59,64]),(33,[55,57,60,64])],
+ [[(0,74,.75),(.75,77,.75),(1.5,81,1.5),(3,79,1)],[(0,79,1),(1,74,1),(2.5,77,1.5)],[(0,76,.75),(.75,79,.75),(1.5,83,1.5)],[(0,81,1),(1.5,76,2)]],0,fantasy=True)
+track('mirror-lake',64,
+ [(40,[55,59,62,67]),(36,[55,59,64,66]),(43,[54,59,62,67]),(38,[54,57,62,64])],
+ [[(0,79,2),(2.5,83,1.5)],[(0.5,78,1.5),(2,76,2)],[(0,74,1),(1,79,1),(2,83,2)],[(0,81,3)]],0.02,fantasy=True)

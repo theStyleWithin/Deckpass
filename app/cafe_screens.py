@@ -569,19 +569,13 @@ class CafeScreen(View):
             from roam import RoamScreen     # here, as it draws with this file's speech bubbles
             self.app.screen = RoamScreen(self.app, self, customer=True)
             return
-        if name == "steam":
-            self.add_to_steam()
-            return
         if name == "backup":
             self.app.open_backup()
             return
         if name == "display":
             self.app.screen = DisplayScreen(self.app, self)
             return
-        if name == "debug":
-            debuglog.switch(not debuglog.on())
-            self.app.say("DEBUG ON: PASSING IS BEING LOGGED" if debuglog.on() else "DEBUG OFF: LOG IS IN THE DATA FOLDER")
-        elif name == "journal":
+        if name == "journal":
             self.app.screen = journal_screen.JournalScreen(self.app, self)
             return
         if name == "cheats":
@@ -622,7 +616,9 @@ class CafeScreen(View):
         if waiting:
             here = min(10, len(waiting))
             for n, g in enumerate(waiting[:8]):
-                self.spot(hd.waiting_box(n) if art.HD else (262 - n * 26, 358, 22, 40), "greet", n)
+                box = hd.waiting_box(n) if art.HD else (262 - n * 26, 358, 22, 40)
+                if box[0] >= 0:         # never outline somebody standing off the screen
+                    self.spot(box, "greet", n)
             label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
             rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
             text(s, 556 - art.width(label) - 6, 384, label, GOLD)
@@ -633,8 +629,10 @@ class CafeScreen(View):
                     says(s, int(sx / 2) + 22, int(sy / 2) - 30, "HEY. WE GOT COMPANY.", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
                 else:
                     art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
-            self.button(4, 258, 70, "GREET", TEAL, "greet", "all")
-            self.button(4, 288, 70, "LET ALL", WOOD, "letall")
+            # under GUESTS; the classic look has its key guide there, so they stay on the left
+            x, y, w = (565, 158, 72) if art.HD else (4, 258, 70)
+            self.button(x, y, w, "GREET", TEAL, "greet", "all")
+            self.button(x, y + 30, w, "LET ALL", WOOD, "letall")
             if not art.HD:
                 center(s, 39, 316, "IN", CREAM)
         if art.HD:
@@ -644,55 +642,42 @@ class CafeScreen(View):
         self.spot(wall_clock(app, s, 508, 3, right=True), "calendar")
         if app.cafe.polished():
             sparkle(s, app.tick)
-        if art.HD:                      # the classic look has its key guide there; the clock still opens it
-            self.button(566, 164, 70, "DATES", BTN, "calendar")
-            self.button(566, 194, 70, "JOURNAL", BTN, "journal")
-        self.button(566, 236, 70, "DISPLAY", BTN, "display")
-        self.button(4, 262, 70, "DEBUG", TEAL if debuglog.on() else BTN, "debug", h=22)
-        if steam.offered() and not backup.is_child(app.me):
-            self.button(4, 320, 104, "ADD TO STEAM", BTN, "steam")
-        if not backup.is_child(app.me):
-            self.button(566, 340, 70, "BACKUP", BTN, "backup")
+        self.button(4, 58, 72, "DISPLAY", BTN, "display")
+        stack = []                          # under HD, closing up over anything not offered
         if app.plugins.allowed():
-            self.button(566, 262, 70, "MODS", BTN, "mods")
-            self.button(566, 288, 70, "PLUGINS", BTN, "plugins")
+            stack += [("MODS", "mods", BTN), ("PLUGINS", "plugins", BTN)]
         if app.cheats_allowed():
-            self.button(566, 314, 70, "CHEATS", BTN, "cheats")
-        d = app.me.data
-        # an adult with no child to look after may put the parent button away (in setup)
-        put_away = d["hide_parent"] and d["role"] == "adult" and not d["child"]
+            stack.append(("CHEATS", "cheats", BTN))
+        if art.HD:                          # the classic look has no DATES or JOURNAL; its clock still opens dates
+            stack += [("DATES", "calendar", BTN), ("JOURNAL", "journal", BTN)]
+        if app.me.data["role"] == "parent":
+            stack.append(("FAMILY", "family", ROSE))
+        for n, (label, name, color) in enumerate(stack):
+            self.button(4, 118 + n * 30, 72, label, color, name)
         if art.HD:                      # down the right, clear of the family buttons
-            self.button(4, 206, 70, "CAMERA", BTN, "roam", h=22)          # together with CUSTOMER
-            self.button(566, 134, 70, "CLOSET", BTN, "wardrobe")
-            self.button(4, 232, 70, "CUSTOMER", TEAL, "customer", h=22)     # come in as a guest would
+            self.button(4, 318, 72, "CAMERA", BTN, "roam", h=22)          # just above the passing label
+            self.button(565, 8, 72, "CLOSET", BTN, "wardrobe")
+            self.button(565, 340, 72, "CUSTOMER", TEAL, "customer", h=22)   # come in as a guest would
         else:
             self.button(4, 232, 70, "CLOSET", BTN, "wardrobe", h=22)
-        top = [b for b in (("SETUP", "me"), ("PARENT", "parents"), ("CONTROLLER", "padtype"))
-               if not (put_away and b[1] == "parents")]
-        for n, (label, name) in enumerate(top):
-            self.button(4, 28 + n * 30, 70, label, BTN, name)
-        if app.demo:
-            self.button(4, 124, 70, "+ DEMO", BTN, "demo")
-        if app.me.data["role"] == "parent":
-            self.button(4, 150, 70, "FAMILY", ROSE, "family")
-        if len(family.profiles(app.root)) > 1:
-            self.button(4, 178, 70, "SWITCH", TEAL, "switch")
-        if hd.available():
-            at = (566, 104, 70) if art.HD else (4, 206, 70)     # the classic look keeps its key guide there
-            self.button(*at, "HD: ON" if art.HD else "HD: OFF", BTN, "look", h=22)
-            if art.HD:          # the chandelier's dimmer
-                self.button(4, 150, 70, dimmer.NAMES[dimmer.level(self.app.cafe.data)], GOLD, "dim", h=22, ink=INK)
-        for n, (label, name) in enumerate((("ARRANGE", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
-            self.button(565, 8 + n * 30, 72, label, BTN, name)
+        self.button(4, 28, 72, "SETTINGS", BTN, "settings")     # parent and controller live in there
+        if hd.available():                  # under DISPLAY
+            self.button(4, 88, 72, "HD: ON" if art.HD else "HD: OFF", BTN, "look")
+        top = under = 30 if art.HD else 0   # CLOSET over CUSTOM, the lights under it
+        if art.HD:                          # the chandelier's dimmer
+            self.button(565, 38 + top, 72, "LIGHTS", GOLD, "dim", ink=INK)
+        for n, (label, name) in enumerate((("CUSTOM", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
+            self.button(565, 8 + top + n * 30 + (under if n else 0), 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
         a, x, y = (app.button_name(n) for n in "axy")
         if art.HD:      # small key tags on the buttons, so nothing covers the guests
             for n, label in enumerate(("START", y, x)):
                 w = art.width(label) + 8
-                rect(s, 561 - w, 13 + n * 30, w, 14, (36, 20, 30), INK)
-                text(s, 565 - w, 15 + n * 30, label, GOLD)
+                y = 13 + top + n * 30 + (under if n else 0)
+                rect(s, 561 - w, y, w, 14, (36, 20, 30), INK)
+                text(s, 565 - w, y + 2, label, GOLD)
         else:
-            for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "ARRANGE"))):
+            for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "CUSTOM"))):
                 center(s, 601, 112 + n * 30, label, GOLD)
                 center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
@@ -1122,6 +1107,8 @@ class CardScreen(View):
             self.over, self.focus = "pick", 0
         elif name == "cancel":
             self.over, self.focus = None, 0
+        elif name == "record":
+            self.over, self.focus = "record", 0
         elif name == "ban":
             def blocked():
                 self.game, self.over, self.focus = arg, "report", 1      # "no thanks" first
@@ -1260,12 +1247,17 @@ class CardScreen(View):
         elif hiring:
             left, wide = (254, 68) if theirs else (270, 100)
             self.button(left, 300, wide, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
+        shows = visible and not waiting and bool(g.get("record"))
+        spots = ((182, 66), (251, 66), (320, 66), (389, 66)) if shows else ((186, 84), None, (278, 84), (370, 84))
+        first, extra, third, last = spots
         if waiting:
-            self.button(186, 340, 84, "OK IT", GOLD, "approve", ink=INK)
+            self.button(first[0], 340, first[1], "OK IT", GOLD, "approve", ink=INK)
         elif not locked:
-            self.button(186, 340, 84, "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
-        self.button(278, 340, 84, "BLOCK", ROSE, "block")
-        self.button(370, 340, 84, "LATER" if at_gate else "CLOSE", WOOD, "close")
+            self.button(first[0], 340, first[1], "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
+        if shows:
+            self.button(extra[0], 340, extra[1], "RECORD", GOLD, "record", ink=INK)
+        self.button(third[0], 340, third[1], "BLOCK", ROSE, "block")
+        self.button(last[0], 340, last[1], "LATER" if at_gate else "CLOSE", WOOD, "close")
         if visible and has_games and not waiting:
             self.button(362, 128, 92, "BLOCK GAME", ROSE, "games", h=18)
         if theirs:      # never from a blurred stranger, and at the gate only once they are in
@@ -1300,6 +1292,16 @@ class CardScreen(View):
             center(s, 320, 308, "THE PARENT PIN IS ASKED NEXT.", WOOD)
         center(s, 320, 324, "IT WILL BE HIDDEN ON EVERY CARD.", WOOD)
         self.button(270, 342, 100, "CANCEL", WOOD, "cancel")
+
+    def draw_record(self, s):
+        self.box(s, 170, 80, 300, 240)
+        text(s, 188, 96, "THEIR CAFE RECORD")
+        rect(s, 186, 116, 268, 2, GOLD)
+        for n, (name, value) in enumerate(zip(awards.RECORD, self.guest().get("record") or ())):
+            rect(s, 186, 126 + n * 26, 268, 22, WHITE, INK)
+            text(s, 194, 132 + n * 26, name, INK)
+            text(s, 446 - art.width(str(value)), 132 + n * 26, str(value), TEAL)
+        self.button(270, 278, 100, "BACK", WOOD, "cancel")
 
     def draw_report(self, s):
         self.box(s, 120, 34, 400, 332)
@@ -1343,6 +1345,14 @@ class BookScreen(View):
             if self.app.data["notify"]:         # so you hear and see what you turned on
                 self.app.play_chime()
                 awards.pop_up("Pop-ups are on")
+        elif name == "award_page":
+            self.award_page = getattr(self, "award_page", 0) + 1
+        elif name == "moments":
+            self.moments = not getattr(self, "moments", False)
+        elif name == "share_record":
+            self.app.me.data["share_record"] = not self.app.me.data["share_record"]
+            self.app.me.save()
+            self.app.publish()
         elif name == "sound":
             awards.switch_sound(self.app.root)
             self.app.play_chime()           # silent if it was just switched off
@@ -1429,14 +1439,27 @@ class BookScreen(View):
         got = [a for a in data["awards"] if a in awards.KEYS]
         text(s, 116, 66, f"{len(got)} OF {len(awards.AWARDS)} UNLOCKED", WOOD)
         rect(s, 116, 80, 408, 2, GOLD)
-        for n, (key, title, _) in enumerate(awards.AWARDS):
-            x, y = 112 + (n // 10) * 210, 86 + (n % 10) * 23
+        ladders = getattr(self, "award_page", 0) % 2
+        self.button(424, 60, 100, "THE CAFE" if ladders else "1X TO 100X", TEAL, "award_page", h=18)
+
+        def box(x, y, wide, high, label, key):
             done = key in got
-            rect(s, x, y, 206, 21, (250, 210, 130) if done else (235, 220, 192), INK)
-            center(s, x + 103, y + 6, title, INK if done else (150, 128, 108))
-            self.spot((x, y, 206, 21), "award", key)
+            rect(s, x, y, wide, high, (250, 210, 130) if done else (235, 220, 192), INK)
+            center(s, x + wide // 2, y + (high - 9) // 2, label, INK if done else (150, 128, 108))
+            self.spot((x, y, wide, high), "award", key)
+
+        if ladders:             # one row for each thing you do, four steps along it
+            for n, (key, name, _, _) in enumerate(awards.LADDERS):
+                y = 86 + n * 19
+                text(s, 116, y + 4, name, INK)
+                for i, step in enumerate(awards.STEPS):
+                    box(236 + i * 73, y, 69, 17, f"{step}X", f"{key}{step}")
+        else:
+            for n, (key, title, _) in enumerate(awards.AWARDS[:20]):
+                box(112 + (n // 10) * 210, 86 + (n % 10) * 23, 206, 21, title, key)
         here = self.focused()           # what the outlined one takes
-        how = next((a[2] for a in awards.AWARDS if here and a[0] == here[2]), "PICK ONE TO SEE HOW.")
+        how = next((f"{a[2]} PAYS {awards.pays(a[0])}." for a in awards.AWARDS if here and a[0] == here[2]),
+                   f"PICK ONE TO SEE HOW. YOUR WALLET: {data['wallet']}")
         center(s, 320, 322, how, ROSE)
         on = data["notify"]
         self.button(116, 344, 166, f"POP-UPS: {'ON' if on else 'OFF'}", TEAL if on else BTN, "notify")
@@ -1444,11 +1467,19 @@ class BookScreen(View):
         self.button(290, 344, 134, f"SOUND: {'ON' if loud else 'OFF'}", TEAL if loud else BTN, "sound")
 
     def draw_activity(self, s):
-        text(s, 116, 66, "CAFE SHENANIGANS", WOOD)
+        moments = getattr(self, "moments", False)
+        text(s, 116, 66, "DAYS AT THE CAFE" if moments else "CAFE SHENANIGANS", WOOD)
+        self.button(424, 60, 100, "PEOPLE" if moments else "MOMENTS", TEAL, "moments", h=18)
         rect(s, 116, 80, 408, 2, GOLD)
+        d = self.app.me.data
+        if d["role"] != "child" and not d["child"]:        # a child's record is never on a card
+            on = d["share_record"]
+            self.button(352, 320, 172, "ON MY CARD: " + ("YES" if on else "NO"), TEAL if on else BTN, "share_record", h=20)
+        if moments:
+            return moments_table(s, self.app.cafe.data["deeds"])
         antics_table(s, self.app.cafe.data["antics"], 92)
-        text(s, 116, 300, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
-        text(s, 116, 326, "KEPT ON THIS DEVICE ONLY.", WOOD)
+        text(s, 116, 310, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
+        text(s, 116, 340, "SAVED ON THIS DEVICE.", WOOD)
 
     def draw_profit(self, s):
         data = self.app.cafe.data
@@ -1486,6 +1517,30 @@ class BookScreen(View):
             center(s, x + 48, y + 22, first, color)
             center(s, x + 48, y + 40, second, color)
         text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
+
+
+def moments_table(s, deeds):
+    """The porch, the chess board, the mischief and the quiet things."""
+    n = deeds.get
+    groups = (((116, 88), "ON THE PORCH", (("VISITS", n("porch_visits", 0)), ("MINUTES OUT", n("porch_seconds", 0) // 60),
+                                           ("VIEWS ENJOYED", n("views", 0)))),
+              ((324, 88), "CHESS", (("GAMES", n("chess_games", 0)), ("YOU WON", n("chess_won", 0)),
+                                    ("SHE WON", n("chess_lost", 0)), ("DRAWS", n("chess_drawn", 0)))),
+              ((116, 204), "BROKEN GLASS", (("WINDOWS, BY FIST", n("windows_punched", 0)),
+                                            ("WINDOWS, BY CUP", n("windows_cup", 0)),
+                                            ("CASE, BY FIST", n("case_punched", 0)), ("CASE, BY CUP", n("case_cup", 0)),
+                                            ("CUPS THROWN", n("cups_thrown", 0)))),
+              ((324, 204), "AND ALSO", (("HEAD PATS", n("pats", 0)), ("HEAD BOUNCES", n("bounces", 0)),
+                                        ("BAKED OR COOKED", n("cooked", 0)))))
+    for (x, y), title, rows in groups:
+        text(s, x, y, title, TEAL)
+        for i, (name, value) in enumerate(rows):
+            top = y + 14 + i * 20
+            rect(s, x, top, 200, 18, WHITE, INK)
+            text(s, x + 6, top + 4, name, INK)
+            shown = str(min(value, 99999))
+            text(s, x + 194 - art.width(shown), top + 4, shown, TEAL)
+    text(s, 116, 340, "SAVED ON THIS DEVICE.", WOOD)
 
 
 ANTIC_NAMES = (("doorman", "THE DOORMAN"), ("waitress", "THE CAT GIRL"), ("barista", "THE BARISTA"),
@@ -1625,6 +1680,215 @@ class BackupScreen(View):
             self.button(330, 340, 190, "PRESS AGAIN TO DO IT" if self.sure else "IMPORT", ROSE, "restore")
         center(s, 320, 278, "THE GAME RESTARTS AFTERWARDS.", WOOD)
         self.button(120, 340, 84, "BACK", WOOD, "back")
+
+
+class SettingsMenu(View):
+    """Behind SETTINGS on the main screen: you, somebody else, or how the game behaves."""
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+
+    def act(self, name, arg=None):
+        self.app.screen = self.back
+        if name == "profile":
+            self.app.open_setup()
+        elif name == "switch":
+            self.app.switch()
+        elif name == "options":
+            self.app.screen = OptionsScreen(self.app, self)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        rect(s, 200, 90, 240, 220, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (203, 93, 234, 214), 1)
+        center(s, 320, 106, "SETTINGS", WOOD)
+        for n, (label, name) in enumerate((("PROFILE", "profile"), ("SWITCH PROFILE", "switch"), ("SETTINGS", "options"))):
+            self.button(230, 130 + n * 40, 180, label, BTN, name, h=30)
+        self.button(278, 266, 84, "CLOSE", ROSE, "close")
+        self.outline()
+
+
+class OptionsScreen(View):
+    """The game's own switches."""
+    SOUNDS = (("nature", "NATURE SOUNDS", "BIRDS, CRICKETS, WEATHER AND ICE"),
+              ("falls", "WATERFALL", "THE FALLS YOU HEAR ON THE PORCH"),
+              ("game", "GAME SOUNDS", "EVERY EFFECT, THESE TWO INCLUDED"))
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back = app, back
+        self.tab = "sound"
+
+    def on(self, name):
+        return awards.sound_on(self.app.root) if name == "game" else self.app.data[name]
+
+    def act(self, name, arg=None):
+        if name == "close":
+            self.app.screen = self.back
+        elif name == "tab":
+            self.tab = arg
+        elif name == "debug":
+            debuglog.switch(not debuglog.on())
+        elif name == "steam" and steam.offered() and not backup.is_child(self.app.me):
+            self.back.back.add_to_steam()                # it keeps count, so as not to add two copies
+        elif name == "demo" and self.app.demo:
+            self.app.action("demo")
+        elif name == "sound" and arg == "game":
+            awards.switch_sound(self.app.root)
+        elif name == "sound":
+            self.app.data[arg] = not self.app.data[arg]
+            self.app.save()
+        elif name == "music":
+            self.app.action("music")                    # the player opens over this, and closes back to it
+        elif name == "backup" and not backup.is_child(self.app.me):
+            self.app.open_backup(self)
+        elif name == "parents" and self.parent_tab():
+            self.app.action("parents")
+            self.app.screen = self                      # its own screens open over this, and close back to it
+        elif name == "padtype":
+            self.app.action("padtype")
+
+    def parent_tab(self):
+        """An adult with no child to look after may put it away (in setup)."""
+        d = self.app.me.data
+        return not (d["hide_parent"] and d["role"] == "adult" and not d["child"])
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+
+    def draw(self, s):
+        self.back.back.draw(s)          # over the cafe, not over the little menu
+        self.s, self.buttons = s, []
+        rect(s, 98, 70, 444, 260, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (101, 73, 438, 254), 1)
+        tabs = [("SOUND", "tab", "sound", 52), ("MUSIC", "music", None, 52)]
+        if not backup.is_child(self.app.me):            # never from a child's cafe
+            tabs.append(("BACKUP", "backup", None, 60))
+        if self.parent_tab():
+            tabs.append(("PARENT", "parents", None, 60))
+        tabs += [("CONTROLLER", "padtype", None, 86), ("DEBUG", "tab", "debug", 52)]
+        if self.app.demo:                              # only in a demo run
+            tabs.append(("DEMO", "tab", "demo", 44))
+        x = 320 - (sum(t[3] for t in tabs) + 4 * (len(tabs) - 1)) // 2
+        for label, name, arg, wide in tabs:
+            self.button(x, 80, wide, label, TEAL if arg == self.tab else BTN, name, arg, h=20)
+            x += wide + 4
+        if steam.offered() and not backup.is_child(self.app.me):      # bottom left, on every tab
+            self.button(108, 298, 112, "ADD TO STEAM", BTN, "steam", h=24)
+        if self.tab == "debug":
+            return self.draw_debug(s)
+        if self.tab == "demo":
+            return self.draw_demo(s)
+        for n, (key, label, what) in enumerate(self.SOUNDS):
+            y = 108 + n * 56
+            text(s, 150, y + 6, label, INK)
+            text(s, 150, y + 26, what, WOOD)
+            on = self.on(key)
+            self.button(430, y, 60, "ON" if on else "OFF", TEAL if on else BTN, "sound", key, h=26)
+        self.button(278, 288, 84, "BACK", WOOD, "close")
+        self.outline()
+
+
+    def draw_debug(self, s):
+        on = debuglog.on()
+        text(s, 136, 116, "DEBUG MODE", INK)
+        self.button(430, 110, 60, "ON" if on else "OFF", TEAL if on else BTN, "debug", h=26)
+        for n, line in enumerate(("FOR TESTERS. KEEPS A LOG OF WHAT PASSING",
+                                  "DOES, SO A BUG CAN BE FOUND. NO NAMES OR",
+                                  "GAMES ARE IN IT, AND NOTHING IS SENT.",
+                                  "", "THE FILE IS IN DECKPASS'S DATA FOLDER:")):
+            text(s, 136, 150 + n * 18, line, WOOD)
+        text(s, 136, 240, debuglog.path().name, TEAL)
+        self.button(278, 288, 84, "BACK", WOOD, "close")
+        self.outline()
+
+
+    def draw_demo(self, s):
+        text(s, 136, 116, "DEMO", INK)
+        text(s, 136, 150, "ADDS A PRETEND VISITOR, TO SEE THE CAFE", WOOD)
+        text(s, 136, 168, "WITH PEOPLE IN IT. NOBODY IS REAL.", WOOD)
+        self.button(240, 204, 160, "ADD A VISITOR", TEAL, "demo", h=30)
+        self.button(278, 288, 84, "BACK", WOOD, "close")
+        self.outline()
+
+
+class LightsScreen(View):
+    """A slider for the lamps, kept low on the screen so the room can be seen changing."""
+    LEFT, STEP, WIDE, TOP = 210, 45, 39, 336        # the bar: one block for each step of light
+
+    def __init__(self, app, back):
+        super().__init__()
+        self.app, self.back, self.dragging = app, back, False
+
+    def set(self, bright):
+        """bright: 0 for candles alone, up to full light."""
+        most = len(dimmer.NAMES) - 1
+        dim = most - min(most, max(0, bright))
+        if dim != dimmer.level(self.app.cafe.data):
+            self.app.cafe.data["dim"] = dim
+            self.app.save()
+
+    def bright(self):
+        return len(dimmer.NAMES) - 1 - dimmer.level(self.app.cafe.data)
+
+    def act(self, name, arg=None):
+        if name == "close":
+            self.app.screen = self.back
+        elif name == "step":
+            self.set(self.bright() + arg)
+
+    def tap(self, pos):
+        if pygame.Rect(self.LEFT - 4, self.TOP - 4, self.STEP * len(dimmer.NAMES), 26).collidepoint(pos):
+            self.dragging = True
+            return self.hover(pos)
+        super().tap(pos)
+
+    def hover(self, pos):
+        if self.dragging:
+            self.set(int((pos[0] - self.LEFT) // self.STEP))
+        else:
+            super().hover(pos)
+
+    def release(self):
+        self.dragging = False
+
+    def move(self, dx, dy):
+        if dx:                          # left and right slide it, wherever the outline is
+            self.set(self.bright() + dx)
+        else:
+            super().move(dx, dy)
+
+    def press(self, button):
+        if button == "a":
+            View.press(self, button)
+        elif button in ("b", "start"):
+            self.act("close")
+        elif button in ("l", "r"):
+            self.act("step", 1 if button == "r" else -1)
+
+    def draw(self, s):
+        self.back.draw(s)
+        self.s, self.buttons = s, []
+        rect(s, 150, 308, 340, 86, CREAM, INK)
+        pygame.draw.rect(s, GOLD, (153, 311, 334, 80), 1)
+        center(s, 320, 318, f"LIGHTS: {dimmer.NAMES[dimmer.level(self.app.cafe.data)]}", WOOD)
+        self.button(166, self.TOP - 2, 34, "-", WOOD, "step", -1, h=22)
+        for i in range(len(dimmer.NAMES)):
+            rect(s, self.LEFT + i * self.STEP, self.TOP, self.WIDE, 18, GOLD if i <= self.bright() else WHITE, INK)
+        self.button(440, self.TOP - 2, 34, "+", WOOD, "step", 1, h=22)
+        self.button(278, 364, 84, "DONE", ROSE, "close", h=22)
+        self.outline()
 
 
 class DisplayScreen(View):

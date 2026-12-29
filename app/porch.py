@@ -4,6 +4,7 @@ Sit down and the cat girl brings your order out. There is nowhere further to wal
 for looking at. The steps at one end are the way home to the main screen.
 """
 import math
+import time
 
 import pygame
 
@@ -130,6 +131,9 @@ def lantern():
     return _art("lantern", 16, 60, draw)
 
 
+VIEW_AFTER = 20                 # seconds sat still that count as taking in the view
+
+
 class PorchRoom(roam.Room):
     """A deck of warm boards. Everything past its edge is left clear, for the view."""
 
@@ -157,6 +161,8 @@ class PorchScreen(roam.RoamScreen):
         self.x, self.z = START
         self.horizon = STEEP[self.mode]
         self.room = PorchRoom()
+        self.clocked, self.out, self.still = None, 0.0, 0.0
+        app.cafe.count("porch_visits")
         self.picture = pygame.Surface((W, H), pygame.SRCALPHA)     # see-through wherever the view is
         self.coming = None              # [item, frames] while she is bringing it out
         self.serving = 0                # frames she stays after setting it down
@@ -200,6 +206,7 @@ class PorchScreen(roam.RoamScreen):
         targets = [((left + right) / 2, FACADE, (top + bottom) / 2)
                    for n, (left, right, top, bottom) in enumerate(self.panes()) if ("front", n) not in self.mayhem.windows]
         self.mayhem.throw(start, yaw, targets)
+        self.app.cafe.count("cups_thrown")
 
     def breakages(self):
         fly = self.mayhem.flying
@@ -209,11 +216,13 @@ class PorchScreen(roam.RoamScreen):
                 self.mayhem.flying = None
         room = (roam.X0, roam.X1, -2000.0, FACADE, roam.TALL, self.panes(), -3000.0, (0, 0), 0, 0, hop.TABLE_TOP)
         broke = self.mayhem.step(room, self.folk, self.tables())
+        self.count_broken(broke, "cup")
         if self.glass_due:
             self.glass_due[0] -= 1
             if self.glass_due[0] <= 0:
                 what, at, away, wide, which, hit = self.glass_due[1]
                 self.glass_due, broke = None, self.mayhem.punched(what, at, away, wide, which, hit)
+                self.count_broken(broke, "punched")
         if not broke:
             return
         sound, what, _ = broke
@@ -307,9 +316,38 @@ class PorchScreen(roam.RoamScreen):
             if n <= 1:
                 self.visit = {"notice": ["coming", COMING], "coming": ["offer", 0], "going": None}[what]
 
+    def linger(self):
+        """Time out here, and whether you have sat back long enough to take in the view."""
+        now = time.monotonic()
+        passed = min(1.0, now - self.clocked) if self.clocked else 0.0      # a menu or sleep is not time outside
+        self.clocked = now
+        self.out += passed
+        if self.out >= 10:
+            self.app.cafe.count("porch_seconds", 10)
+            self.out -= 10
+        sat = self.seat and not self.playing
+        if not sat:
+            self.still = 0.0
+        elif self.still < VIEW_AFTER <= self.still + passed:
+            self.app.cafe.count("views")
+        if sat:
+            self.still += passed
+
+    def score(self, table):
+        """Count a game once it is under way, and its result once."""
+        if table.game.history and not getattr(table, "counted", False):
+            table.counted = True
+            self.app.cafe.count("chess_games")
+        if table.over and not getattr(table, "scored", False):
+            table.scored = True
+            result = "drawn" if table.over != "mate" else "lost" if table.game.now.white else "won"
+            self.app.cafe.count(f"chess_{result}")
+
     def step(self):
+        self.linger()
         if self.playing:
             self.app.chess_table.step()
+            self.score(self.app.chess_table)
             return
         self.visiting()
         super().step()

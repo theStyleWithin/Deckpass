@@ -359,6 +359,7 @@ class RoamScreen(View):
             self.bonked[key] = [0, times, bonk.reaction(key, times)]
             body.up = top
             body.bounce(self.jumping())
+            self.app.cafe.count("bounces")
             # tip off to the side you came down on, so nobody is a pogo stick unless you steer back
             ax, az = x - who["x"], z - who["z"]
             far = math.hypot(ax, az)
@@ -473,6 +474,7 @@ class RoamScreen(View):
             return
         self.petted = pat.pick(self.petted)
         self.petting = [0, self.petted]
+        self.app.cafe.count("pats")
         self.app.purr()
         if self.mode != "third":                # turn to look at her
             who = self.folk["waitress"]
@@ -601,6 +603,7 @@ class RoamScreen(View):
         if not self.mayhem.case and self.z > COUNTER_Z:
             targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_Z, COUNTER_HIGH * .5))
         self.mayhem.throw(start, yaw, targets)
+        self.app.cafe.count("cups_thrown")
         self.mayhem.react(smash.GASP, self.folk)
 
     def hang_door(self):
@@ -649,11 +652,13 @@ class RoamScreen(View):
         room = (X0, X1, Z0, FLOOR_DEEP, TALL, self.room.glass if self.room else {}, COUNTER_Z, COUNTER_X,
                 COUNTER_HIGH, bakecase.WIDE, hop.TABLE_TOP)
         broke = self.mayhem.step(room, self.folk, self.tables())
+        self.count_broken(broke, "cup")
         if self.glass_due:
             self.glass_due[0] -= 1
             if self.glass_due[0] <= 0:
                 what, at, away, wide, which, hit = self.glass_due[1]
                 self.glass_due, broke = None, self.mayhem.punched(what, at, away, wide, which, hit)
+                self.count_broken(broke, "punched")
         if not broke:
             return
         sound, what, hit = broke
@@ -662,6 +667,10 @@ class RoamScreen(View):
             self.crack(which, self.mayhem.windows[which])
         self.mayhem.react(smash.CRY[what], self.folk, hit)
         self.crash(sound)
+
+    def count_broken(self, broke, how):
+        if broke and broke[1] in ("window", "case"):
+            self.app.cafe.count(f"{'windows' if broke[1] == 'window' else 'case'}_{how}")
 
     def crash(self, sound):
         app = self.app

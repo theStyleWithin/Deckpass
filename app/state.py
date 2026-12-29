@@ -129,6 +129,9 @@ OLD_START = [{"kind": "oak", "x": x, "y": y, "paint": 0}
 # what the activity page counts, and about whom
 DEEDS = ("picked", "dropped", "punched", "left", "right", "ordered", "thanked")
 WHO = ("doorman", "waitress", "barista", "staff", "guest")
+# moments the activity page and the achievements count; all kept on this device
+MOMENTS = ("porch_visits", "porch_seconds", "views", "chess_games", "chess_won", "chess_lost", "chess_drawn",
+           "cups_thrown", "windows_punched", "windows_cup", "case_punched", "case_cup", "pats", "bounces", "cooked")
 
 
 def default_state():
@@ -138,7 +141,7 @@ def default_state():
             "grid": True, "mirror": False, "track": 0, "music": 6, "rain": 3, "pad": "auto", "layout": "auto", "binds": {},
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
-            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
+            "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
             "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}}
 
 
@@ -184,6 +187,7 @@ def cleaned(saved):
     data["coins"] = max(0, data["coins"])
     data["wallet"], data["takings"] = max(0, data["wallet"]), max(0, data["takings"])
     data["books"] = data["books"] if all(isinstance(data["books"].get(k), int) for k in ("takings", "wages", "salary")) else {}
+    data["deeds"] = {k: n for k, n in data["deeds"].items() if k in MOMENTS and type(n) is int and n > 0}
     data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
                       for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
     data["seasonal"] = data["seasonal"] is not False
@@ -422,6 +426,11 @@ class Cafe:
         who = key if key in WHO else "staff" if key.startswith("staff") else "guest"
         counts = self.data["antics"].setdefault(what, {})
         counts[who] = counts.get(who, 0) + 1
+
+    def count(self, moment, n=1):
+        """Add to one of the MOMENTS and keep it."""
+        self.data["deeds"][moment] = self.data["deeds"].get(moment, 0) + n
+        self.save()
 
     def affords(self, cost):
         return self.cheat("free") or self.cheat("infinite") or cost <= self.data["coins"]

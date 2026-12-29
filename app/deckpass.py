@@ -37,6 +37,7 @@ import plans  # noqa: E402
 import punch  # noqa: E402
 import hd  # noqa: E402
 import kitchen_layout  # noqa: E402
+import nature  # noqa: E402
 import pads  # noqa: E402
 import pat  # noqa: E402
 import payroll  # noqa: E402
@@ -44,7 +45,8 @@ import plugins  # noqa: E402
 import simulate  # noqa: E402
 import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
-from cafe_screens import BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
+from cafe_screens import (BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen,  # noqa: E402
+                          SettingsMenu, LightsScreen)
 from guests import Guests, ordinal, seating  # noqa: E402
 import card  # noqa: E402
 import family  # noqa: E402
@@ -90,7 +92,8 @@ def demo_visitor(n):
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
             "most": games if sharing else [],
             "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"]),
-            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng)}
+            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng),
+            "record": [rng.randrange(n) for n in (30, 60, 25, 9, 80)]}
 
 
 def rain_sound():
@@ -115,6 +118,7 @@ class App:
         self.told_tray = (0.0, None)
         self.rain_channel, self.quiet = None, False
         self.falls_sound, self.falls_channel, self.falls_loud = None, None, 0.0
+        self.wild, self.wild_sounds = {}, {}                # sounds of nature playing, and loaded
         self.hail = boss.Hail()
         traylink.cafe_gone(folder)          # nothing left over from last time
         # the demo keeps its own cafe, so it never touches the real one
@@ -161,6 +165,8 @@ class App:
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
         if self.sound_ok:
+            pygame.mixer.set_num_channels(16)       # room for nature alongside the falls and the knocks
+        if self.sound_ok:
             self.rain = rain_sound()
             self.rain_channel = self.rain.play(loops=-1)
         pygame.key.stop_text_input()
@@ -179,13 +185,13 @@ class App:
             self.say("BACKUP IMPORTED")
 
     # ---- backups -------------------------------------------------------------
-    def open_backup(self):
+    def open_backup(self, back=None):
         """Export and import. Never from a child's cafe, and behind a PIN where there is one."""
         if backup.is_child(self.me):
             return
 
         def show():
-            self.screen = BackupScreen(self, self.home)
+            self.screen = BackupScreen(self, back or self.home)
 
         if self.me.data["role"] != "parent" and family.children(self.root):
             return self.ask_parent(show, "A PARENT'S PIN")
@@ -542,6 +548,8 @@ class App:
             self.screen = WardrobeScreen(self, self.screen)
         elif name == "me":
             self.open_setup()
+        elif name == "settings":
+            self.screen = SettingsMenu(self, self.screen)
         elif name == "parents":
             self.open_setup("parents")
         elif name == "family":
@@ -573,9 +581,7 @@ class App:
         elif name == "demo" and self.demo:
             self.add_demo_visitor()
         elif name == "dim":
-            self.cafe.data["dim"] = (dimmer.level(self.cafe.data) + 1) % len(dimmer.NAMES)
-            self.say(f"LIGHTS: {dimmer.NAMES[self.cafe.data['dim']]}")
-            self.save()
+            self.screen = LightsScreen(self, self.screen)
         elif name == "look":
             self.data["look"] = "classic" if self.data["look"] == "hd" else "hd"
             art.HD = self.hd_on()
@@ -848,11 +854,13 @@ class App:
         if not new:
             return
         d["awards"] += new
+        tip = sum(map(awards.pays, new))
+        d["wallet"] += tip
         for k in new:
             for a in self.addons:
                 a.emit("award", k, awards.TITLES[k])
         words = awards.TITLES[new[0]] if len(new) == 1 else f"{len(new)} ACHIEVEMENTS"
-        self.news.append(f"UNLOCKED: {words}")
+        self.news.append(f"UNLOCKED: {words}. +{tip} TO YOUR WALLET")
         if d["notify"]:
             self.play_chime()
             awards.pop_up(words.capitalize())
@@ -1027,7 +1035,9 @@ class App:
                 and not (self.hidden or self.in_tray))
         if not self.sound_ok:
             return
-        want = .55 if here and awards.sound_on(self.root) else 0.0
+        heard = here and awards.sound_on(self.root)
+        want = .55 if heard and self.data["falls"] else 0.0
+        self.nature(heard and self.data["nature"])
         self.falls_loud += max(-.03, min(.012, want - self.falls_loud))
         if self.falls_loud <= 0:
             self.falls_loud = 0.0
@@ -1045,6 +1055,25 @@ class App:
             turn = math.sin(getattr(self.screen, "yaw", 0.0) + .5) if here else 0.0
             loud = self.falls_loud * near
             self.falls_channel.set_volume(loud * (1 + .35 * min(0, -turn)), loud * (1 - .35 * max(0, turn)))
+
+    def nature(self, out_there):
+        """Birds, crickets, frogs and weather, by the hour and season; each fades in and out."""
+        wanted = nature.mix(clock.phase(), clock.season()) if out_there else {}
+        for name in list(self.wild) + [n for n in wanted if n not in self.wild]:
+            channel, loud = self.wild.get(name, (None, 0.0))
+            loud += max(-.02, min(.008, wanted.get(name, 0.0) - loud))
+            if loud <= 0:
+                if channel:
+                    channel.stop()
+                self.wild.pop(name, None)
+                continue
+            if not channel:
+                if name not in self.wild_sounds:
+                    self.wild_sounds[name] = pygame.mixer.Sound(str(hd.FOLDERS[0] / f"nature_{name}.ogg"))
+                channel = self.wild_sounds[name].play(loops=-1)
+            if channel:
+                channel.set_volume(loud)
+            self.wild[name] = channel, loud
 
     # ---- sound and saving ---------------------------------------------------
     def volume(self):

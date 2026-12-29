@@ -267,6 +267,7 @@ class KitchenScreen(roam.RoamScreen):
         things = MAKES[station][1]
         self.cooking = [station, COOKING, things[self.made % len(things)]]
         self.made += 1
+        self.app.cafe.count("cooked")
 
     # ---- arranging -------------------------------------------------------
     def movables(self):

@@ -24,6 +24,7 @@ DRIFT = {"spring": (255, 190, 216), "summer": (255, 250, 220), "autumn": (240, 1
          "winter": (246, 250, 255), "plain": (255, 250, 220)}
 _cache = {}
 _made = {}
+_wet = {}
 
 
 def picture(phase=None, season=None):
@@ -52,6 +53,8 @@ def draw(s, yaw, horizon, tick):
     for x in range(-(left % round_), wide, round_):
         s.blit(view, (x, top))
     night = clock.phase() == "night"
+    if clock.season() != "winter":          # the lake is frozen then, and lies still
+        glints(s, view, left, top, tick, night)
     fall(s, (FALLS[0] * SMALL - left) % round_, top, tick, night)
     if not night:
         for n in range(5):              # birds
@@ -70,6 +73,51 @@ def draw(s, yaw, horizon, tick):
                 s.fill((214, 250, 130), (x, y, 4, 4))
         else:
             s.fill(DRIFT.get(clock.season(), DRIFT["plain"]), (x, top + (y - top + tick * 1.2) % 640, 5, 4))
+    if raining(clock.season(), clock.phase()):
+        rain(s, tick, 90 if clock.season() == "spring" else 170, night)
+
+
+def water(view):
+    """Places on the painting that are open lake, so the glints never sit on a tree or the grass."""
+    if view not in _wet:
+        _wet.clear()
+        rng, found = random.Random(7), []
+        round_ = view.get_width()
+        for _ in range(9000):
+            x, y = rng.randrange(8, round_ - 8), rng.randrange(int((HORIZON + 6) * SMALL), int((HORIZON + 50) * SMALL))
+            if all(c.b > c.r + 18 and c.b > c.g - 6 for c in (view.get_at((x + d, y)) for d in (-7, 0, 7))):
+                found.append((x, y, rng.randrange(240)))
+        _wet[view] = found[:420]
+    return _wet[view]
+
+
+def glints(s, view, left, top, tick, night):
+    """Light winking on the ripples."""
+    wide, round_ = s.get_width(), view.get_width()
+    colour = (168, 196, 255) if night else (255, 255, 250)
+    for x, y, phase in water(view):
+        k = math.sin((tick + phase) / 19)
+        x = (x - left) % round_
+        if k > .55 and x < wide:
+            long = int(3 + 9 * (k - .55) / .45)
+            s.fill(colour, (x - long // 2 + int(math.sin(tick / 40 + phase) * 3), top + y, long, 2))
+
+
+def raining(season, phase):
+    """The same days it rains past the cafe's windows."""
+    return season in ("autumn", "plain") or season == "spring" and phase == "night"
+
+
+def rain(s, tick, many, night):
+    """Two depths of it: fine and slow far off, longer and quicker close by."""
+    wide, high = s.get_size()
+    for n in range(many):
+        near = n % 3 == 0
+        x = (n * 331.7 - tick * (7 if near else 4)) % wide
+        y = (n * 197.3 + tick * (24 if near else 14)) % high
+        long = 26 if near else 14
+        colour = ((120, 142, 196) if near else (90, 108, 160)) if night else ((214, 230, 255) if near else (176, 196, 232))
+        pygame.draw.line(s, colour, (x, y), (x - long * .3, y + long), 2 if near else 1)
 
 
 def flowing(n, wide, high):

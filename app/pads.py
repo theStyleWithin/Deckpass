@@ -17,7 +17,7 @@ TITLES = {"auto": "AUTO", "deck": "STEAM DECK", "xbox": "XBOX",
 
 # the buttons you may move about, by where they sit: (name, what it does in the game)
 BUTTONS = ("a", "b", "x", "y", "l", "r", "start")
-ACTIONS = ("CONFIRM / JUMP", "BACK", "USE / PUNCH", "VIEW / MUSIC", "LEFT", "RIGHT", "MENU / ARRANGE")
+ACTIONS = ("CONFIRM / JUMP", "BACK", "USE / PUNCH", "VIEW / MUSIC", "LEFT", "RIGHT", "MENU / CUSTOM")
 LAYOUTS = {"auto": "LIKE ITSELF", "nintendo": "NINTENDO", "xbox": "XBOX"}
 
 

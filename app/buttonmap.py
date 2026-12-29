@@ -11,12 +11,12 @@ from ui import View
 
 TABS = (("xbox", "XBOX"), ("playstation", "PLAYSTATION"), ("nintendo", "NINTENDO"),
         ("deck", "STEAM DECK"), ("keyboard", "KEYBOARD"))
-PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "CHESS"), ("arrange", "ARRANGE"),
+PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "CHESS"), ("arrange", "CUSTOM"),
          ("kitchen", "KITCHEN"), ("activity", "ACTIVITY"), ("journal", "JOURNAL"),
          ("music", "MUSIC"), ("closet", "CLOSET"))
 # what each thing does in each part of the game; anything not named is not used there
 DOES = {
-    "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "MUSIC", "start": "ARRANGE THE CAFE",
+    "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "MUSIC", "start": "CUSTOMIZE THE CAFE",
              "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
     "foot": {"a": "JUMP (FREE CAM: VIEW)", "b": "STOP PICKING", "x": "USE, THROW, PUNCH", "y": "CHANGE THE CAMERA",
              "l": "LEFT FIST (FREE:DOWN)", "r": "RIGHT FIST (FREE: UP)", "ls_move": "WALK", "rs_move": "LOOK AROUND",

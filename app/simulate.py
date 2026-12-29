@@ -30,7 +30,8 @@ def visitor(number):
     return {"id": f"51{number:014x}", "name": f"{rng.choice(FIRST)} {rng.choice(SECOND)}",
             "status": rng.choice(STATUSES), "picture": b"", "last": games[0], "fav": games[1:2], "most": games,
             "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite"]),
-            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng)}
+            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng),
+            "record": [rng.randrange(n) for n in (30, 60, 25, 9, 80)]}
 
 
 def next_visitor(guests, today, blocked, rng=random):

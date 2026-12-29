@@ -42,6 +42,57 @@ AWARDS = (
     ("menu", "FULL MENU", "PUT EVERY DISH ON THE MENU."),
     ("tunes", "YOUR OWN TUNES", "PLAY YOUR OWN MUSIC."),
 )
+
+STEPS = (1, 10, 50, 100)
+# (key, short name, what to do once, what to do many times): each counts what the ACTIVITY page counts
+LADDERS = (
+    ("glass", "BROKE GLASS", "BREAK A WINDOW OR THE CASE.", "BREAK GLASS {} TIMES."),
+    ("cups", "THREW A CUP", "THROW A CUP.", "THROW {} CUPS."),
+    ("punch", "PUNCHED", "PUNCH SOMEONE.", "LAND {} PUNCHES."),
+    ("lift", "PICKED UP", "PICK SOMEONE UP.", "PICK PEOPLE UP {} TIMES."),
+    ("bounce", "HEAD BOUNCE", "BOUNCE OFF SOMEONE'S HEAD.", "BOUNCE OFF HEADS {} TIMES."),
+    ("pat", "HEAD PATS", "PAT THE CAT GIRL.", "PAT THE CAT GIRL {} TIMES."),
+    ("chess", "CHESS GAMES", "PLAY A GAME OF CHESS.", "PLAY {} GAMES OF CHESS."),
+    ("win", "CHESS WINS", "BEAT THE CAT GIRL AT CHESS.", "BEAT HER {} TIMES."),
+    ("porch", "PORCH VISITS", "STEP OUT ON THE PORCH.", "GO OUT ON THE PORCH {} TIMES."),
+    ("view", "THE VIEW", "SIT BACK ON THE PORCH A WHILE.", "TAKE IN THE VIEW {} TIMES."),
+    ("cook", "KITCHEN", "BAKE OR COOK SOMETHING.", "BAKE OR COOK {} TIMES."),
+    ("order", "ORDERS", "ORDER AT YOUR OWN TABLE.", "ORDER {} TIMES."),
+)
+AWARDS += tuple((f"{key}{n}", f"{name} {n}X", once if n == 1 else many.format(n))
+                for key, name, once, many in LADDERS for n in STEPS)
+
+
+PAY = {1: 10, 10: 25, 50: 60, 100: 120}     # by step of a ladder; the cafe's own twenty pay 25
+
+
+def pays(key):
+    """Coins for your own wallet when this unlocks. The cafe's takings never see them."""
+    step = next((n for name, *_ in LADDERS for n in STEPS if key == f"{name}{n}"), None)
+    return PAY.get(step, 25)
+
+
+RECORD = ("ACHIEVEMENTS", "GLASS BROKEN", "CHESS GAMES", "CHESS WINS", "PORCH VISITS")     # what a card may show
+
+
+def record(data):
+    """The short summary for your card: five totals, no dates, times or names."""
+    at = tallies(data)
+    return [min(99999, n) for n in (len([k for k in data.get("awards", []) if k in KEYS]), at["glass"],
+                                    at["chess"], at["win"], at["porch"])]
+
+
+def tallies(data):
+    """How far along each ladder is, from the same counts the ACTIVITY page shows."""
+    did = data.get("deeds", {}).get
+    done = {what: sum(by.values()) for what, by in data.get("antics", {}).items()}
+    return {"glass": sum(did(k, 0) for k in ("windows_punched", "windows_cup", "case_punched", "case_cup")),
+            "cups": did("cups_thrown", 0), "punch": done.get("punched", 0), "lift": done.get("picked", 0),
+            "bounce": did("bounces", 0), "pat": did("pats", 0), "chess": did("chess_games", 0),
+            "win": did("chess_won", 0), "porch": did("porch_visits", 0), "view": did("views", 0),
+            "cook": did("cooked", 0), "order": done.get("ordered", 0)}
+
+
 KEYS = [a[0] for a in AWARDS]
 TITLES = {a[0]: a[1] for a in AWARDS}
 
@@ -65,6 +116,8 @@ def earned(data, guests, cafe_name, own_music, full_house):
         "maxed": data["counter"] >= len(COUNTER), "dish": bool(data["recipes"]),
         "menu": len(data["recipes"]) == len(recipes.RECIPES), "tunes": own_music,
     }
+    for key, n in tallies(data).items():
+        checks.update({f"{key}{step}": n >= step for step in STEPS})
     return [key for key in KEYS if checks[key]]
 
 

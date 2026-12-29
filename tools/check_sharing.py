@@ -8,7 +8,7 @@ from store import write_json
 
 root = Path(tempfile.mkdtemp()); home = root / "home"; home.mkdir()
 me = profile.Me(root)
-me.data.update(done=True, name="TESTER", status="HI", share_cafe=True, role="adult", child=False); me.save()
+me.data.update(done=True, name="TESTER", status="HI", share_cafe=True, share_record=True, role="adult", child=False); me.save()
 saved = state.cleaned({})
 saved["played"] = {"2026-12-28": "SECRETGAME"}; saved["track_games"] = True
 write_json(root / "cafe.json", saved)
@@ -23,8 +23,12 @@ body = json.loads(h.card[64:])
 text = h.card[64:].decode()
 for secret in ("SECRETNOTE", "SECRETJOURNALGAME", "BRIDGE", "SECRETPLAN", "JOHN", "SECRETGAME", "2027-01-02", "2026-12-28", "14:00"):
     assert secret not in text, secret
-assert set(body) <= {"v", "key", "name", "status", "picture", "last", "fav", "most", "device", "os", "bring", "look", "cafe"}, set(body)
+assert set(body) <= {"v", "key", "name", "status", "picture", "last", "fav", "most", "device", "os", "bring", "look", "cafe", "record"}, set(body)
 assert "cafe" in body and set(body["cafe"]) == {"p", "s", "c", "g"}
+assert len(body["record"]) == 5 and all(type(n) is int for n in body["record"])
+for who in (dict(share_record=False), dict(share_record=True, child=True, role="child")):
+    h.me.data.update(who); h.me.save(); h.me = profile.Me(root); h.build_card()
+    assert "record" not in json.loads(h.card[64:]), who
 source = (APP / "passcore.py").read_text()
 build = "\n".join(line.split("#")[0] for line in source[source.index("def build_card"):source.index("def header")].splitlines())
 assert "journal" not in build and "plans" not in build and '["played"]' not in build
