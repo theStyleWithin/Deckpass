@@ -1,7 +1,7 @@
 """Display shelves on the walls indoors, for the pots you have kept.
 
 The cafe has them between its windows and the kitchen on its side walls. Pots you have set out on
-the porch, or put in the auction crate, are not repeated here.
+the patio, or put in the auction crate, are not repeated here.
 """
 import pygame
 

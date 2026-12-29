@@ -1,6 +1,6 @@
-"""The porch's CUSTOM screen: the deck seen from above, to furnish and dress as you like.
+"""The patio's CUSTOM screen: the deck seen from above, to furnish and dress as you like.
 
-The porch wraps round the cafe, so it is arranged on a plan: drag a piece, or pick it and use the
+The patio wraps round the cafe, so it is arranged on a plan: drag a piece, or pick it and use the
 D-pad. Looks are bought once. The money is the cafe's own, and it has its own storage.
 """
 import pygame
@@ -18,7 +18,7 @@ W, H = 640, 400
 CATEGORIES = ("tables", "plants", "decor", "season", "chairs", "deck", "walls", "awning", "rails", "mats", "lights", "cat")
 GROUPS = {"chairs": "chairs", "deck": "deck", "walls": "boards", "awning": "awning", "rails": "rail",
           "mats": "mats", "lights": "bulbs", "cat": "cat"}
-SCALE = (560 - 80) / (state.RIGHT - state.LEFT)     # plan pixels to a point of the porch
+SCALE = (560 - 80) / (state.RIGHT - state.LEFT)     # plan pixels to a point of the patio
 LEFT, TOP = 80, 36
 GUIDE = (140, 240, 190)
 STEP = 12
@@ -82,7 +82,7 @@ class PorchArrange(View):
         elif tool == "paint":
             self.porch.paint(i)
         elif not self.porch.put_away(i):
-            self.app.say("THE PORCH KEEPS TWO TABLES: JOURNAL AND CHESS")
+            self.app.say("THE PATIO KEEPS TWO TABLES: JOURNAL AND CHESS")
         self.want = "piece", min(i, len(self.porch.pieces) - 1)
         self.app.save()
 
@@ -107,7 +107,7 @@ class PorchArrange(View):
             i = self.porch.add(arg)
             if i is None:
                 full = len(self.porch.pieces) >= state.PORCH_MOST
-                return self.app.say("THE PORCH IS FULL" if full else "NOT ENOUGH COINS")
+                return self.app.say("THE PATIO IS FULL" if full else "NOT ENOUGH COINS")
             self.grab(i, bought=True)
             self.want = "piece", i
         elif name == "style":
@@ -274,7 +274,7 @@ class PorchArrange(View):
         was = self.focused()[1:] if self.buttons else None
         self.buttons = []
         s.fill((38, 30, 52))
-        center(s, 320, 8, "YOUR PORCH FROM ABOVE: THE VIEW IS AT THE TOP", WOOD_L)
+        center(s, 320, 8, "YOUR PATIO FROM ABOVE: THE VIEW IS AT THE TOP", WOOD_L)
         self.ground(s)
         order = sorted(range(len(self.porch.pieces)),
                        key=lambda i: (self.porch.pieces[i]["kind"] not in state.RUGS, self.porch.pieces[i]["y"]))

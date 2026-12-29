@@ -207,11 +207,11 @@ def _find(data, pot_id):
     return next((p for p in data["pots"] if p["id"] == pot_id), None)
 
 
-OUT = ("rail", "floor")             # set out on the porch as decoration
+OUT = ("rail", "floor")             # set out on the patio as decoration
 
 
 def place(data, pot_id, where, x, z):
-    """Set a kept pot on the porch rail or on the deck."""
+    """Set a kept pot on the patio rail or on the deck."""
     pot = next((p for p in data["pots"] if p["id"] == pot_id), None)
     if pot is None or where not in OUT:
         return False

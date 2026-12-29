@@ -80,7 +80,7 @@ SLOTS = 3
 SHARED_PIECES = 60
 
 
-# ---- the porch --------------------------------------------------------------------------
+# ---- the patio --------------------------------------------------------------------------
 LEFT, RIGHT = -200.0, 840.0     # the deck's two sides
 RAIL, END = 70, 720.0           # its far edge, and where the side walks stop, short of the kitchen's back
 WALL_L, WALL_R, FRONT = 12, 628, 446.0      # the cafe itself, which nothing stands in
@@ -186,7 +186,7 @@ def porch_cleaned(saved):
 
 
 class Porch:
-    """The porch's shop: the cafe's money and purchases, its own furniture and looks."""
+    """The patio's shop: the cafe's money and purchases, its own furniture and looks."""
 
     def __init__(self, cafe):
         self.cafe, self.history = cafe, []
@@ -237,7 +237,7 @@ class Porch:
         return len(self.pieces) - 1
 
     def put_away(self, i):
-        """False for one of the last tables: the porch keeps its journal and its chess."""
+        """False for one of the last tables: the patio keeps its journal and its chess."""
         kind = self.pieces[i]["kind"]
         if porch_item(kind)[6] == "tables" and self.tables() <= PORCH_FEWEST_TABLES:
             return False
@@ -279,7 +279,7 @@ def pack_porch(porch):
 
 
 def unpack_porch(value):
-    """A porch from a card, or the plain one. Only known things get through."""
+    """A patio from a card, or the plain one. Only known things get through."""
     kinds = list(ITEMS) + list(PORCH_EXTRA)
     try:
         if len(value["p"]) > PORCH_MOST or len(value["s"]) != len(PORCH_STYLES):

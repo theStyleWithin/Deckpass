@@ -1,4 +1,4 @@
-"""The front door, set into the front wall by the doorman. In your own cafe it opens onto the porch.
+"""The front door, set into the front wall by the doorman. In your own cafe it opens onto the patio.
 
 One small picture, 40 across and 72 high, with a peek of sky through its window.
 """

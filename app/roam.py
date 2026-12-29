@@ -62,6 +62,17 @@ EASE = .3                       # how quickly the free camera gets up to speed a
 FLY = (1.0, 1.0, .8, .8, .85)   # and its share of the usual walk, walk, turn, tilt and lift
 LEVEL = 150.0                   # where the free camera looks when it is set level again
 DOORMAN_AT, DOOR_GATE = (376, 362), 396
+DEEP = 1.35                     # walked about in, the cafe is this much deeper than the plan you arrange
+
+
+def far(y):
+    """Where depth y of the cafe's plan is on the walked floor. Behind the counter nothing moves."""
+    return y if y <= COUNTER_Z else COUNTER_Z + (y - COUNTER_Z) * DEEP
+
+
+def unfar(z):
+    """The other way: where on the plan a place on the walked floor is."""
+    return z if z <= COUNTER_Z else COUNTER_Z + (z - COUNTER_Z) / DEEP
 STAFF_AT = ((250, 76), (390, 76), (320, 70))
 BEHIND, UP = 170, 108           # where the camera follows you from in third person
 SHOULDER = 46                   # and how far to your right, so you do not hide what is ahead
@@ -92,7 +103,9 @@ def look(x, y):
 class Room:
     """The parts of the picture that only change when the cafe's look does."""
 
-    def __init__(self, styles, pieces):
+    def __init__(self, styles, pieces, end=FLOOR_DEEP):
+        self.end = end                          # where the front wall stands
+        self.middle = (320.0, end / 2)          # the place the floor's picture is centred on
         self.phase, self.season = clock.phase(), clock.season()
         image, offset = daylight.wall(hd, styles["walls"], self.phase, self.season)
         wall = image.copy()
@@ -143,12 +156,13 @@ class Room:
     def _floor(self, styles, pieces):
         """A plan of the floor, unrolled from the painted one so the boards or tiles match."""
         painted, offset = hd.layer(f"floor_{styles['floors']}")
-        plan = pygame.Surface((640, FLOOR_DEEP), pygame.SRCALPHA)
+        plan = pygame.Surface((640, self.end), pygame.SRCALPHA)
         left, right = hd.across(X0, hd.WIDE), hd.across(X1, hd.WIDE)
         cut = pygame.Rect(max(0, int(left)), 0, 0, 1)
         cut.width = min(painted.get_width(), int(right)) - cut.x
-        for z in range(Z0, FLOOR_DEEP):
-            cut.y = clamp(int(hd.project(0, 0, hd.depth_of(z))[1]) - offset[1], 0, painted.get_height() - 1)
+        for z in range(Z0, self.end):
+            flat = z if self.end == FLOOR_DEEP else unfar(z)
+            cut.y = clamp(int(hd.project(0, 0, hd.depth_of(flat))[1]) - offset[1], 0, painted.get_height() - 1)
             plan.blit(pygame.transform.scale(painted.subsurface(cut), (X1 - X0, 1)), (X0, z))
         mat = hd.made(*hd.mat())
         for p in pieces:
@@ -159,7 +173,7 @@ class Room:
                 plan.blit(pygame.transform.scale(image, (100, 62)), (p["x"] - 50, p["y"] - 31))
             elif state.ITEMS[p["kind"]][6] == "tables":
                 plan.blit(pygame.transform.scale(mat, (112, 64)), (p["x"] - 56, p["y"] - 30))
-        glow = pygame.Surface((640, FLOOR_DEEP))
+        glow = pygame.Surface((640, self.end))
         for p in pieces:
             if state.ITEMS[p["kind"]][6] == "tables":
                 for i in range(12, 0, -1):
@@ -173,7 +187,7 @@ class Room:
                                      (right + lean * 110, Z0 + 190), (left + lean * 110, Z0 + 190)])
         plan.blit(glow, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         mat = pygame.Rect(0, 0, 64, 28)                             # shows the way out from any angle
-        mat.midbottom = int(door.AT[0]), FLOOR_DEEP - 2
+        mat.midbottom = int(door.AT[0]), self.end - 2
         plan.fill((46, 30, 26), mat)
         plan.fill((60, 140, 104), mat.inflate(-6, -6))
         plan.fill((150, 102, 62), mat.inflate(-18, -14))
@@ -190,10 +204,15 @@ class Room:
 
 class RoamScreen(View):
     lens = LENS
+    deep = True                                         # the rooms indoors; the patio is roomy already
+    end = FLOOR_DEEP
+
+    def depth(self, y):
+        return far(y) if self.deep else y
 
     @property
     def lost(self):
-        return "THE WAY HOME IS OUT ON THE PORCH" if not self.guest else "TO LEAVE, USE THE DOOR"
+        return "THE WAY HOME IS OUT ON THE PATIO" if not self.guest else "TO LEAVE, USE THE DOOR"
     walk = (X0 + 14, X1 - 14, Z0 + 14, Z1 + 20)         # where you can be: x from and to, z from and to
     lens_room = (X0 + 6, X1 - 6, Z0 + 6, Z1 + 190)      # and where the third person camera can
 
@@ -203,7 +222,11 @@ class RoamScreen(View):
         self.app, self.back, self.guest = app, back, guest
         self.shown = state.unpack(guest.get("cafe")) if guest else None
         self.mode = "third"
-        self.x, self.z, self.yaw, self.horizon = 320.0, 340.0, 0.0, 112.0
+        if self.deep:
+            self.end = round(far(FLOOR_DEEP))
+            self.walk = (X0 + 14, X1 - 14, Z0 + 14, far(Z1 + 20))
+            self.lens_room = (X0 + 6, X1 - 6, Z0 + 6, far(Z1 + 190))
+        self.x, self.z, self.yaw, self.horizon = 320.0, self.depth(340.0), 0.0, 112.0
         self.height = 110.0                     # of the free camera
         self.customer = customer and not guest
         self.since = 0                          # frames since you walked in
@@ -246,19 +269,20 @@ class RoamScreen(View):
         self.glows = {}
         self.seen = {}                          # who was where, to tell who is walking away
         if self.customer:                       # just inside the door, at a person's height
-            self.mode, self.x, self.z, self.height, self.horizon = "free", 320.0, 345.0, 70.0, 175.0
+            self.mode, self.x, self.z, self.height, self.horizon = "free", 320.0, self.depth(345.0), 70.0, 175.0
 
     # ---- what is in the cafe ----------------------------------------------
     def cafe(self):
-        """(pieces, styles, counter level, gear)"""
+        """(pieces, styles, counter level, gear), the pieces where they stand on the walked floor"""
+        spread = lambda pieces: [dict(p, y=self.depth(p["y"])) for p in pieces]
         if self.shown:
-            return self.shown["pieces"], self.shown["styles"], self.shown["counter"], self.shown["gear"]
+            return spread(self.shown["pieces"]), self.shown["styles"], self.shown["counter"], self.shown["gear"]
         cafe = self.app.cafe
         styles = cafe.data["styles"]
         if cafe.cheat("disco"):
             lamps = list(art.LIGHTS)
             styles = dict(styles, lights=lamps[self.app.tick // 15 % len(lamps)])
-        return cafe.pieces, styles, cafe.data["counter"], cafe.data["gear"]
+        return spread(cafe.pieces), styles, cafe.data["counter"], cafe.data["gear"]
 
     def me(self):
         mine = looks.clean(self.app.me.data["avatar"])
@@ -343,6 +367,7 @@ class RoamScreen(View):
                 self.focus = 2
             if not self.faced and self.mode != "third":         # turn to her as she arrives
                 wx, wz = self.app.floor.waitress
+                wz = self.depth(wz)
                 self.yaw = math.atan2(wx - self.x, self.z - wz) % math.tau
             self.faced = True
         elif self.faced:
@@ -502,7 +527,7 @@ class RoamScreen(View):
             return "case", at, (0, 1), bakecase.WIDE, None, None
         best = None
         for name, away, far in (("back", (0, 1), (Z0 - self.z) / fz if fz < -.3 else None),
-                                ("front", (0, -1), (FLOOR_DEEP - self.z) / fz if fz > .3 else None),
+                                ("front", (0, -1), (self.end - self.z) / fz if fz > .3 else None),
                                 ("left", (1, 0), (X0 - self.x) / fx if fx < -.3 else None),
                                 ("right", (-1, 0), (X1 - self.x) / fx if fx > .3 else None)):
             if far is None or not 0 <= far <= 110 or best and far >= best[0]:
@@ -512,7 +537,7 @@ class RoamScreen(View):
             for n, (left, right, top, bottom) in enumerate(self.room.glass[name] if self.room else ()):
                 if (name, n) not in self.mayhem.windows and left - X0 - 8 <= along <= right - X0 + 8:
                     up = (top + bottom) / 2
-                    at = min(X1 - 6, max(X0 + 6, x)), min(FLOOR_DEEP - 6, max(Z0 + 6, z)), up
+                    at = min(X1 - 6, max(X0 + 6, x)), min(self.end - 6, max(Z0 + 6, z)), up
                     best = far, ("window", at, away, right - left, (name, n), (along, up))
         return best and best[1]
 
@@ -681,7 +706,7 @@ class RoamScreen(View):
                 if (name, n) in self.mayhem.windows:
                     continue
                 along, high = (left + right) / 2 - X0, (top + bottom) / 2
-                spot = {"back": (X0 + along, Z0), "front": (X0 + along, FLOOR_DEEP),
+                spot = {"back": (X0 + along, Z0), "front": (X0 + along, self.end),
                         "left": (X0, Z0 + along), "right": (X1, Z0 + along)}[name]
                 targets.append((*spot, high))
         if not self.mayhem.case and self.z > COUNTER_Z:
@@ -707,7 +732,7 @@ class RoamScreen(View):
 
     def hang_front(self):
         """The front door, set into the front wall. That wall is seen mirrored, like the calendar's."""
-        picture = door.picture(clock.phase(), "EXIT" if self.guest else "PORCH")
+        picture = door.picture(clock.phase(), "EXIT" if self.guest else "PATIO")
         px, py = 640 / (X1 - X0), 200 / TALL
         tall = door.TALL
         wide = tall * picture.get_width() / picture.get_height()
@@ -752,7 +777,7 @@ class RoamScreen(View):
 
     def breakages(self):
         """A frame of what is in the air."""
-        room = (X0, X1, Z0, FLOOR_DEEP, TALL, self.room.glass if self.room else {}, COUNTER_Z, COUNTER_X,
+        room = (X0, X1, Z0, self.end, TALL, self.room.glass if self.room else {}, COUNTER_Z, COUNTER_X,
                 COUNTER_HIGH, bakecase.WIDE, hop.TABLE_TOP)
         broke = self.mayhem.step(room, self.folk, self.tables())
         self.count_broken(broke, "cup")
@@ -854,10 +879,10 @@ class RoamScreen(View):
         self.app.screen.hush = SETTLE
 
     peered = False
-    way = "FRONT DOOR: PORCH"               # how the hint says where to go
+    way = "FRONT DOOR: PATIO"               # how the hint says where to go
 
     def step_out(self):
-        """Through the front door, onto the porch."""
+        """Through the front door, onto the patio."""
         import porch
         self.mayhem.held = None
         self.brawl.release(self.floor(), self.app.chairs())
@@ -872,7 +897,7 @@ class RoamScreen(View):
         if self.seat or self.leaving or self.hopper.up:
             return False
         reach = door.REACH if self.mode == "third" else door.FAR_REACH
-        return math.hypot(door.AT[0] - self.x, door.AT[1] - self.z) <= reach
+        return math.hypot(door.AT[0] - self.x, self.depth(door.AT[1]) - self.z) <= reach
 
     def leave(self):
         """You said so at the door. A customer is waved off first."""
@@ -898,7 +923,7 @@ class RoamScreen(View):
             self.stand()
         self.brawl.release(self.floor(), self.app.chairs())
         self.petting, self.picking, self.leaving = None, False, 1
-        self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, 345.0, 0.0, 175.0, 70.0
+        self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, self.depth(345.0), 0.0, 175.0, 70.0
         lines = ["BYE-BYE! COME AGAIN SOON!", "SEE YOU! SAFE TRAVELS!", "COME BACK SOON, OKAY?",
                  "THANKS FOR VISITING! NYA~"]
         if self.eaten:
@@ -1246,7 +1271,7 @@ class RoamScreen(View):
             if dz < 0:
                 hits.append(((Z0 - cz) / dz, "back"))
             elif dz > 0:
-                hits.append(((FLOOR_DEEP - cz) / dz, "front"))
+                hits.append(((self.end - cz) / dz, "front"))
             if dx < 0:
                 hits.append(((X0 - cx) / dx, "left"))
             elif dx > 0:
@@ -1440,20 +1465,22 @@ class RoamScreen(View):
                 person(*at, avatar.of(g), key=f"staff{n}" if n else "barista", apron=hd.APRON)
         cook = app.chef
         if own and app.hd_on() and cook.room == "cafe":         # out front with a tray
-            person(cook.x, cook.z, kitchen.CHEF, key=chef.KEY, apron=kitchen.WHITES, mood="happy",
+            cz = self.depth(cook.z)
+            person(cook.x, cz, kitchen.CHEF, key=chef.KEY, apron=kitchen.WHITES, mood="happy",
                    step=1 + tick // 5 % 2 if cook.walking else 0, arm=1 if cook.carrying else tick // 16 % 2,
-                   back=cook.walking and self.away(chef.KEY, cook.x, cook.z))
+                   back=cook.walking and self.away(chef.KEY, cook.x, cz))
             for n, item in enumerate(cook.tray if chef.KEY not in hurt else []):
-                out.append((cook.x + 16, cook.z + 1, [part(menucard.icon(item), 34, up=24 + n * 7)]))
+                out.append((cook.x + 16, cz + 1, [part(menucard.icon(item), 34, up=24 + n * 7)]))
             if cook.words() and chef.KEY not in hurt:
-                says.append((cook.x, cook.z, 78, None, cook.words()))
+                says.append((cook.x, cz, 78, None, cook.words()))
         if "barista" in said and "barista" not in hurt:
             says.append(STAFF_AT[0] + (58,) + said["barista"])
 
         if service:
             x, z = service.waitress
+            z = self.depth(z)
             if self.leaving:                    # she comes down the aisle to see you off
-                x, z = 320.0, 215.0
+                x, z = 320.0, self.depth(215.0)
             person(x, z, hd.WAITRESS, key="waitress", apron=hd.WAITRESS_APRON, cat=hd.CAT, step=1 + tick // 4 % 2 if service.walking() else 0,
                    arm=1 if service.carrying() else 0, mood="closed" if tick % 130 < 4 else "sweet",
                    back=self.away("waitress", x, z) and service.walking())
@@ -1470,6 +1497,8 @@ class RoamScreen(View):
             for g in sitting.values():
                 at = service.guest_at(g["id"])
                 errand = service.errand_at(g["id"])
+                at = at and (at[0], self.depth(at[1]), *at[2:])
+                errand = errand and (errand[0], self.depth(errand[1]), *errand[2:])
                 if at:
                     person(at[0], at[1], avatar.of(g), key=g["id"], step=1 + tick // 5 % 2, mood="happy",
                            back=self.away(g["id"], at[0], at[1]))
@@ -1481,12 +1510,13 @@ class RoamScreen(View):
 
         if own:                             # the door, the doorman and whoever is waiting
             greeting = bool(service and set(service.entering) - service.returning)
-            person(*DOORMAN_AT, hd.DOORMAN, key="doorman", cap=hd.DOORMAN_CAP, mood="fierce", crossed=True,
+            doorman = DOORMAN_AT[0], self.depth(DOORMAN_AT[1])
+            person(*doorman, hd.DOORMAN, key="doorman", cap=hd.DOORMAN_CAP, mood="fierce", crossed=True,
                    nod=2 if greeting and tick // 7 % 2 else 0)
-            if "doorman" not in hurt and not greeting and math.dist(near, DOORMAN_AT) < 80:
-                says.append(DOORMAN_AT + (68, None, "WHAT? KEEP MOVING."))
+            if "doorman" not in hurt and not greeting and math.dist(near, doorman) < 80:
+                says.append(doorman + (68, None, "WHAT? KEEP MOVING."))
             for n, g in enumerate(app.guests.at_gate()[:6]):
-                person(262 - n * 34, DOOR_GATE + 14, avatar.of(g), key=g["id"])
+                person(262 - n * 34, self.depth(DOOR_GATE + 14), avatar.of(g), key=g["id"])
         for key, (ago, _, (emote, words, _)) in self.bonked.items():
             who = folk.get(key)
             if who and key not in hurt:
@@ -1723,7 +1753,7 @@ class RoamScreen(View):
                tuple((p["kind"], p["x"], p["y"], p["paint"], p.get("turn")) for p in pieces),
                () if self.shown else wallshelf.key(wallshelf.kept(self.app.cafe.data)[0]))
         if key != self.room_of:
-            self.room, self.room_of = Room(styles, pieces), key
+            self.room, self.room_of = Room(styles, pieces, self.end), key
             if not self.shown:
                 wallshelf.hang(self.room.walls, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0])
             self.hang_front()
@@ -1763,7 +1793,7 @@ class RoamScreen(View):
         for p in pieces:
             if state.ITEMS[p["kind"]][6] == "tables":
                 self.glow(s, p["x"], p["y"], 38, 26, (110, 66, 22))
-        for x, z in ((180, 170), (460, 170), (320, 300)):
+        for x, z in ((180, self.depth(170)), (460, self.depth(170)), (320, self.depth(300))):
             self.glow(s, x, z, TALL - 20, 50, tuple(int(c * .4 * dimmer.LAMP[dim]) for c in lamp))
         self.sunbeams(s)
         if dim:                         # turned down: only the table candles stay warm
@@ -1804,7 +1834,7 @@ class RoamScreen(View):
         s.fill((0, 0, 0, 0))
         art.behind = scene
         if self.leaving:                        # only the goodbyes now
-            at = self.project(320.0, 215.0, 68)
+            at = self.project(320.0, self.depth(215.0), 68)
             x, y = (at[0], at[1]) if at else (320, 160)
             bubble(s, int(clamp(x, 120, W - 120)), int(clamp(y, 80, H - 110)), None, self.parting)
             bubble(s, 470, H - 40, None, "DOORMAN: MIND THE STEP.")
@@ -1837,7 +1867,8 @@ class RoamScreen(View):
             rect(s, W - 8 - art.width("CUSTOMER") - 16, 38, art.width("CUSTOMER") + 16, 20, INK, GOLD)
             center(s, W - 16 - art.width("CUSTOMER") // 2, 43, "CUSTOMER", GOLD)
             if self.since < 150 and not self.seat and self.floor():
-                at = self.project(*self.app.floor.waitress, 68)
+                wx, wz = self.app.floor.waitress
+                at = self.project(wx, self.depth(wz), 68)
                 if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
                     bubble(s, int(at[0]), int(clamp(at[1], 80, H - 90)), None, "WELCOME IN! SIT ANYWHERE!")
         if self.guest:

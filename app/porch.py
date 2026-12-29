@@ -1,4 +1,4 @@
-"""The porch, out of the front door: an outdoor lounge over a painted valley.
+"""The patio, out of the front door: an outdoor lounge over a painted valley.
 
 The deck is a U round the cafe: wide across the front and down both sides, never behind the
 kitchen. Sit down anywhere and ring the little bell on the table: the cat girl comes out to ask what you
@@ -31,7 +31,7 @@ from art import CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
 
 W, H = roam.W, roam.H
-RAIL, END = state.RAIL, state.END           # the porch's far edge, and where the side walks stop
+RAIL, END = state.RAIL, state.END           # the patio's far edge, and where the side walks stop
 LEFT, RIGHT = state.LEFT, state.RIGHT       # its two sides
 TABLES = tuple((float(p["x"]), float(p["y"])) for p in state.porch_default()["pieces"]
                if p["kind"] == "oak")        # where they start
@@ -189,7 +189,7 @@ CATS = {"ginger": ((236, 156, 70), (196, 110, 46), None), "tabby": ((150, 142, 1
 
 
 def cat(coat, awake, frame):
-    """The porch cat, loafed on the rail with its tail hanging over. Asleep it breathes; awake it looks up."""
+    """The patio cat, loafed on the rail with its tail hanging over. Asleep it breathes; awake it looks up."""
     def draw(s):
         fur, shade, patch = CATS[coat]
         rise, swing = 0 if awake else frame % 2, (-3, 0, 3, 0)[frame % 4]
@@ -273,7 +273,7 @@ def scallops(s, wide, awning):
 
 
 def front(phase, boards="wood", awning="red"):
-    """The cafe seen from the porch: boards, trim, the door, and two holes to look in through."""
+    """The cafe seen from the patio: boards, trim, the door, and two holes to look in through."""
     def draw(s):
         night = phase in ("night", "sunset")
         cladding(s, 640, boards, awning)
@@ -330,7 +330,7 @@ def planter():
 
 
 def picture_of(kind, paint, lights):
-    """A piece's sprite and how tall it stands, for the porch and for its plan."""
+    """A piece's sprite and how tall it stands, for the patio and for its plan."""
     if kind == "lantern":
         return lantern(), 82
     if kind == "planter":
@@ -395,6 +395,7 @@ class PorchRoom(roam.Room):
 
 
 class PorchScreen(roam.RoamScreen):
+    deep = False
     way = "HOME: THE SIGNPOST"
     lost = "THE WAY HOME IS BY THE SIGNPOST"
     walk = (LEFT + 14, RIGHT - 14, RAIL + 14, END - 14)
@@ -1183,7 +1184,7 @@ class PorchScreen(roam.RoamScreen):
         for n, line in enumerate(words):
             center(s, 78, 17 + n * 13, line, INK)
         for n, (label, colour, name) in enumerate((("TAKE BACK", WOOD, "undo"), ("NEW GAME", WOOD, "new_game"),
-                                                   (f"SHE: {table.level}", TEAL, "level"), ("THE PORCH", roam.BTN, "board_back"))):
+                                                   (f"SHE: {table.level}", TEAL, "level"), ("THE PATIO", roam.BTN, "board_back"))):
             self.button(12, 272 + n * 27, 128, label, colour, name)
         if table.promote:
             rect(s, 208, 150, 224, 80, CREAM, INK)
@@ -1482,7 +1483,7 @@ class PorchScreen(roam.RoamScreen):
         return out, says
 
     def backdrop(self, scene):
-        """The valley goes straight onto the HD picture, sharper than the porch in front of it."""
+        """The valley goes straight onto the HD picture, sharper than the patio in front of it."""
         vista.draw(scene, self.view[3], self.horizon * scene.get_height() / H, self.app.tick)
 
     def render(self):

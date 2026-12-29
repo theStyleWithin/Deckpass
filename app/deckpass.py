@@ -1039,8 +1039,8 @@ class App:
             self.play_chime()
 
     def waterfall(self):
-        """Out on the porch you can hear the falls. Step indoors, or away, and it fades out."""
-        at = self.screen.back if isinstance(self.screen, StarScreen) else self.screen     # you, on the porch
+        """Out on the patio you can hear the falls. Step indoors, or away, and it fades out."""
+        at = self.screen.back if isinstance(self.screen, StarScreen) else self.screen     # you, on the patio
         here = ((isinstance(at, PorchScreen) or type(at).__name__ == "PotteryScreen") and not self.screens and not self.quiet
                 and not (self.hidden or self.in_tray))
         if not self.sound_ok:

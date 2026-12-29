@@ -1,4 +1,4 @@
-"""The view from the porch: an original painted valley that suits the hour and the season.
+"""The view from the patio: an original painted valley that suits the hour and the season.
 
 The paintings are made by tools/paint_vista.py and go all the way round, so turning the camera
 looks along them. Clouds and peaks, floating isles, a lake and meadows; here a little is added that

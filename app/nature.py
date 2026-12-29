@@ -1,4 +1,4 @@
-"""Which sounds of nature suit the porch at this hour and season, and how loud each is."""
+"""Which sounds of nature suit the patio at this hour and season, and how loud each is."""
 
 
 def mix(phase, season):

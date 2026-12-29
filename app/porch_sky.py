@@ -1,4 +1,4 @@
-"""The telescope on the porch rail: a round look at the sky, to aim where you like.
+"""The telescope on the patio rail: a round look at the sky, to aim where you like.
 
 Original constellations hide up there. The moon shows tonight's real phase. All drawn in code.
 """

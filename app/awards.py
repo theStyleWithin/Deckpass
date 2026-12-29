@@ -54,11 +54,11 @@ LADDERS = (
     ("pat", "HEAD PATS", "PAT THE CAT GIRL.", "PAT THE CAT GIRL {} TIMES."),
     ("chess", "CHESS GAMES", "PLAY A GAME OF CHESS.", "PLAY {} GAMES OF CHESS."),
     ("win", "CHESS WINS", "BEAT THE CAT GIRL AT CHESS.", "BEAT HER {} TIMES."),
-    ("porch", "PORCH VISITS", "STEP OUT ON THE PORCH.", "GO OUT ON THE PORCH {} TIMES."),
-    ("view", "THE VIEW", "SIT BACK ON THE PORCH A WHILE.", "TAKE IN THE VIEW {} TIMES."),
+    ("porch", "PATIO VISITS", "STEP OUT ON THE PATIO.", "GO OUT ON THE PATIO {} TIMES."),
+    ("view", "THE VIEW", "SIT BACK ON THE PATIO A WHILE.", "TAKE IN THE VIEW {} TIMES."),
     ("cook", "KITCHEN", "BAKE OR COOK SOMETHING.", "BAKE OR COOK {} TIMES."),
     ("stars", "STARGAZER", "LOOK THROUGH THE TELESCOPE.", "STARGAZE {} TIMES."),
-    ("cat", "PORCH CAT", "PET THE PORCH CAT.", "PET THE CAT {} TIMES."),
+    ("cat", "PATIO CAT", "PET THE PATIO CAT.", "PET THE CAT {} TIMES."),
     ("order", "ORDERS", "ORDER AT YOUR OWN TABLE.", "ORDER {} TIMES."),
 )
 AWARDS += tuple((f"{key}{n}", f"{name} {n}X", once if n == 1 else many.format(n))
@@ -74,7 +74,7 @@ def pays(key):
     return PAY.get(step, 25)
 
 
-RECORD = ("ACHIEVEMENTS", "GLASS BROKEN", "CHESS GAMES", "CHESS WINS", "PORCH VISITS")     # what a card may show
+RECORD = ("ACHIEVEMENTS", "GLASS BROKEN", "CHESS GAMES", "CHESS WINS", "PATIO VISITS")     # what a card may show
 
 
 def record(data):

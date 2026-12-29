@@ -157,7 +157,8 @@ def doorway(label):
 class KitchenRoom(roam.Room):
     """Tiled walls, a chequered floor and the way back."""
 
-    def __init__(self, walls=0, floor_look=0):
+    def __init__(self, walls=0, floor_look=0, end=roam.FLOOR_DEEP):
+        self.end, self.middle = end, (320.0, end / 2)
         self.windows, self.turned, self.glass = [], {}, {}       # no windows back here
         tile = layout.WALLS[walls][2]
         _, _, light, dark_look = layout.FLOORS[floor_look]
@@ -183,12 +184,12 @@ class KitchenRoom(roam.Room):
         tall = 130
         big = pygame.transform.scale(way, (int(way.get_width() * tall / way.get_height() * 1.1), tall))
         self.walls["back"].blit(big, big.get_rect(midbottom=((BACK_AT[0] - roam.X0) / (roam.X1 - roam.X0) * 640, 200)))
-        self.floor = pygame.Surface((640, roam.FLOOR_DEEP), pygame.SRCALPHA)
-        for z in range(roam.Z0, roam.FLOOR_DEEP, 30):
+        self.floor = pygame.Surface((640, end), pygame.SRCALPHA)
+        for z in range(roam.Z0, end, 30):
             for x in range(roam.X0, roam.X1, 30):
                 dark = ((x - roam.X0) // 30 + (z - roam.Z0) // 30) % 2
                 self.floor.fill(dark_look if dark else light,
-                                (x, z, min(30, roam.X1 - x), min(30, roam.FLOOR_DEEP - z)))
+                                (x, z, min(30, roam.X1 - x), min(30, end - z)))
 
 
 class KitchenScreen(roam.RoamScreen):
@@ -197,7 +198,7 @@ class KitchenScreen(roam.RoamScreen):
         super().__init__(app, back)
         app.floor.visiting = visiting
         self.mode = back.mode
-        self.x, self.z = START
+        self.x, self.z = START[0], self.depth(START[1])
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
         self.room = None
         self.arranging = None           # {"pick": which thing, "held": bool, "item": catalogue place}
@@ -225,19 +226,24 @@ class KitchenScreen(roam.RoamScreen):
     def dress(self):
         """Paint the walls and floor as chosen."""
         plan = self.plan()
-        self.room = KitchenRoom(plan["walls"], plan["floor"])
+        self.room = KitchenRoom(plan["walls"], plan["floor"], self.end)
         wallshelf.hang(self.room.walls, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], (106, 150))
+
+    def stands(self, what):
+        """Where a station or decoration is on the walked floor, which is deeper than the plan."""
+        x, y = self.where(what)
+        return x, self.depth(y)
 
     def island_reach(self):
         """(half its width, half its depth) on the floor: swapped when it is turned side on."""
         return (18, ISLAND_HALF) if self.plan().get("turns", {}).get("island", 0) % 2 else (ISLAND_HALF, 18)
 
     def ledges(self):
-        (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+        (cx, cz), (wide, deep) = self.stands("island"), self.island_reach()
         return [(ISLAND_HIGH, lambda x, at: abs(x - cx) < wide and abs(at - cz) < deep)]
 
     def around(self, x, z):
-        (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+        (cx, cz), (wide, deep) = self.stands("island"), self.island_reach()
         if abs(x - cx) < wide and abs(z - cz) < deep:
             if wide > deep:
                 z = cz + (deep if z >= cz else -deep)
@@ -247,8 +253,7 @@ class KitchenScreen(roam.RoamScreen):
 
     def near_station(self):
         reach = REACH if self.mode == "third" else FAR_REACH
-        spots = self.plan()["spots"]
-        near = [(math.hypot(spots[n][0] - self.x, spots[n][1] - self.z), n) for n in MAKES]
+        near = [(math.dist(self.stands(n), (self.x, self.z)), n) for n in MAKES]
         return min(near)[1] if not self.hopper.up and min(near)[0] <= reach else None
 
     def near_way_back(self):
@@ -310,7 +315,7 @@ class KitchenScreen(roam.RoamScreen):
         if on:
             self.before = self.mode, self.x, self.z, self.yaw, self.horizon, self.height
             self.arranging = {"pick": 0, "held": False, "item": 0}
-            self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, 500.0, 0.0, 48.0, 150.0
+            self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, self.depth(500.0), 0.0, 48.0, 165.0
             self.hopper.reset()
             self.focus = 1              # on MOVE IT, so L or R then A picks a piece up
         else:
@@ -457,14 +462,14 @@ class KitchenScreen(roam.RoamScreen):
             self.arrange_act("store" if button == "x" else "paint")
 
     def floor_point(self, pos):
-        """Where on the floor the pointer is, or None."""
+        """Where on the plan the pointer is, or None."""
         if not self.horizon + 4 < pos[1] < H - 94:
             return None
         cx, cz, high, yaw = self.view
         far = high * roam.LENS / (pos[1] - self.horizon)
         side = (pos[0] - W / 2) * far / roam.LENS
         fx, fz = math.sin(yaw), -math.cos(yaw)
-        return cx + fx * far - fz * side, cz + fz * far + fx * side
+        return cx + fx * far - fz * side, roam.unfar(cz + fz * far + fx * side)
 
     def tap(self, pos):
         if not self.arranging:
@@ -555,7 +560,7 @@ class KitchenScreen(roam.RoamScreen):
         spots = plan["spots"]
 
         def station(name, image, per=1.55):
-            x, z = spots[name]
+            x, z = self.stands(name)
             out.append(self.stood(name, x, z, part(image, image.get_height() * per), turn=plan.get("turns", {}).get(name)))
 
         station("fridge", fridge())
@@ -564,9 +569,9 @@ class KitchenScreen(roam.RoamScreen):
         station("sink", sink(), 1.6)
         for p in plan["pieces"]:
             image = hd.made(*hd.decor(p["kind"], p["paint"], self.app.cafe.data["styles"]["lights"]))
-            out.append(self.stood(p["kind"], p["x"], p["y"], part(image, image.get_height() / 17 * roam.UNIT),
+            out.append(self.stood(p["kind"], p["x"], self.depth(p["y"]), part(image, image.get_height() / 17 * roam.UNIT),
                                   turn=p.get("turn")))
-        x, z = spots["island"]
+        x, z = self.stands("island")
         top = island()
         wide = top.get_width() * ISLAND_HIGH * 1.18 / top.get_height()
         ready = cook.tray if cook.room == "kitchen" and cook.job == "plate" else []
@@ -576,7 +581,7 @@ class KitchenScreen(roam.RoamScreen):
                                        solid.FACES[plan.get("turns", {}).get("island", 0)], dishes)))
 
         if here:
-            cx, cz = cook.x, cook.z
+            cx, cz = cook.x, self.depth(cook.z)
             how = {"mood": "happy", "arm": 0 if cook.walking else self.app.tick // (6 if cook.job == "knead" else 16) % 2,
                    "step": 1 + self.app.tick // 5 % 2 if cook.walking else 0,
                    "back": bool(cook.job in ("bake", "cook", "gather") and not cook.walking)}      # facing their work
@@ -618,7 +623,7 @@ class KitchenScreen(roam.RoamScreen):
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
         if self.mine and self.hopper.up >= ISLAND_HIGH - hop.STEP:
-            (cx, cz), (wide, deep) = self.plan()["spots"]["island"], self.island_reach()
+            (cx, cz), (wide, deep) = self.stands("island"), self.island_reach()
             if abs(self.x - cx) < wide and abs(self.z - cz) < deep + 2:          # stood on the island, so drawn over it
                 things.remove(self.mine)
                 things.append(self.mine)
@@ -628,7 +633,7 @@ class KitchenScreen(roam.RoamScreen):
             self.glow(s, x, z, roam.TALL - 20, 56, (120, 90, 56))
         if self.cooking:
             name = self.cooking[0]
-            at = self.project(*self.plan()["spots"][name], 110)
+            at = self.project(*self.stands(name), 110)
             if at and 0 < at[0] < roam.W:
                 done = 1 - self.cooking[1] / COOKING
                 pygame.draw.rect(s, INK, (at[0] - 32, at[1] - 6, 64, 10))
@@ -636,7 +641,7 @@ class KitchenScreen(roam.RoamScreen):
         self.fist(s)
         if self.arranging:
             what = self.picked()
-            at = self.project(*self.where(what))
+            at = self.project(*self.stands(what))
             if at:
                 x, y = int(at[0]), int(at[1])
                 pygame.draw.ellipse(s, GOLD, (x - 30, y - 9, 60, 18), 2)

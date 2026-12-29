@@ -1609,9 +1609,9 @@ def pottery_table(s, data):
 
 
 def moments_table(s, deeds):
-    """The porch, the chess board, the mischief and the quiet things."""
+    """The patio, the chess board, the mischief and the quiet things."""
     n = deeds.get
-    groups = (((116, 88), "ON THE PORCH", (("VISITS", n("porch_visits", 0)), ("MINUTES OUT", n("porch_seconds", 0) // 60),
+    groups = (((116, 88), "ON THE PATIO", (("VISITS", n("porch_visits", 0)), ("MINUTES OUT", n("porch_seconds", 0) // 60),
                                            ("VIEWS ENJOYED", n("views", 0)),
                                            ("STARGAZING", n("stargazes", 0)), ("STARS MAPPED", n("constellations", 0)))),
               ((324, 88), "CHESS", (("GAMES", n("chess_games", 0)), ("YOU WON", n("chess_won", 0)),
@@ -1820,7 +1820,7 @@ class SettingsMenu(View):
 class OptionsScreen(View):
     """The game's own switches."""
     SOUNDS = (("nature", "NATURE SOUNDS", "BIRDS, CRICKETS, WEATHER AND ICE"),
-              ("falls", "WATERFALL", "THE FALLS YOU HEAR ON THE PORCH"),
+              ("falls", "WATERFALL", "THE FALLS YOU HEAR ON THE PATIO"),
               ("game", "GAME SOUNDS", "EVERY EFFECT, THESE TWO INCLUDED"))
 
     def __init__(self, app, back):
@@ -2222,7 +2222,7 @@ class VisitScreen(View):
         self.button(278, 370, 84, "BACK", WOOD, "back")
         if art.HD:
             self.button(372, 370, 104, "WALK IN", TEAL, "roam")
-            self.button(486, 370, 104, "PORCH", TEAL, "porch")
+            self.button(486, 370, 104, "PATIO", TEAL, "porch")
         self.outline()
 
 

@@ -1,4 +1,4 @@
-"""Chess on the porch, looked down on: the board, the cat girl across it and your coffee beside."""
+"""Chess on the patio, looked down on: the board, the cat girl across it and your coffee beside."""
 import math
 import random
 import threading

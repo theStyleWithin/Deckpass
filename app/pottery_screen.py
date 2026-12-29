@@ -16,7 +16,7 @@ from ui import View
 CX, BASE, TALL = 250, 310, 190      # the pot on the wheel: middle, foot and size
 CLAY_AREA = pygame.Rect(100, 84, 300, 250)
 SIDE = 486                          # the slim panel of buttons on the right
-VIEW, HORIZON = .35, 180            # out on the porch, looking at the falls
+VIEW, HORIZON = .35, 180            # out on the patio, looking at the falls
 SETTLE = .8                         # seconds after the last change before the pot is saved
 NUDGE = .04                         # one press of WIDER or NARROWER
 LIFT = .07                          # one press of TALLER or SHORTER
@@ -586,7 +586,7 @@ class PotteryScreen(View):
 
     # ---- drawing --------------------------------------------------------------
     def outside(self, s):
-        """The valley, live, at this hour and season, seen over your own porch rail."""
+        """The valley, live, at this hour and season, seen over your own patio rail."""
         import porch                                    # it opens this screen, so not at the top
         self.s, self.buttons = s, []
         styles = self.app.cafe.data["porch"]["styles"]
@@ -598,7 +598,7 @@ class PotteryScreen(View):
         if hd.available():
             scene = self.app.scene_surface()
             vista.draw(scene, VIEW, HORIZON * scene.get_height() / 400, self.app.tick)
-            if art.HD:                                  # sharp, with the porch laid over it
+            if art.HD:                                  # sharp, with the patio laid over it
                 s.fill((0, 0, 0, 0))
                 art.behind = scene
             else:
@@ -660,7 +660,7 @@ class PotteryScreen(View):
             self.outline(INK if self.view == "paint" else GOLD if self.view == "shape" else TEAL)
 
     def stage(self, s, now, words):
-        """Out on the porch, with the step you are on along the top."""
+        """Out on the patio, with the step you are on along the top."""
         self.outside(s)
         self.plate(52, 6, "POTTERY", GOLD)
         x = 318

@@ -1,4 +1,4 @@
-"""The porch cat off its rail: once it likes you, it may hop down, trot over, say hello and go back to sleep."""
+"""The patio cat off its rail: once it likes you, it may hop down, trot over, say hello and go back to sleep."""
 import math
 import random
 
