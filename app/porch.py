@@ -79,7 +79,7 @@ def _art(key, wide, high, draw):
     return _made[key]
 
 
-WHEEL, SHELF = (-100, 142), (-100, 84)     # the pottery corner, front left; state.porch_clamp keeps it clear
+WHEEL, SHELF = (-32, 92), (-108, 96)       # the pottery corner, the wheel right by the rail; state.porch_clamp keeps it clear
 
 
 def potter_wheel():
@@ -611,7 +611,8 @@ class PorchScreen(roam.RoamScreen):
 
     def taken_spots(self, but):
         """(x, z, room needed) of what a pot must not sit in: the cat, telescopes and other pots."""
-        spots = [(*CAT, 44)] if self.plan()["styles"]["cat"] != "none" else []
+        spots = [(*WHEEL, 40), (*SHELF, 46)]
+        spots += [(*CAT, 44)] if self.plan()["styles"]["cat"] != "none" else []
         spots += [(float(q["x"]), float(q["y"]), 46) for q in self.plan()["pieces"] if q["kind"] == "telescope"]
         return spots + [(q["x"], q["z"], 26) for q in self.out_pots() if q["id"] != but]
 

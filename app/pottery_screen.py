@@ -609,18 +609,18 @@ class PotteryScreen(View):
             pygame.draw.ellipse(s, lit((84, 128, 92)), (260, 190, 520, 220))
         tones = porch.DECKS[styles["deck"]]
         for n in range(-9, 10):                         # boards running away from you
-            points = [(320 + n * 46, 272), (320 + (n + 1) * 46, 272), (320 + (n + 1) * 86, 400), (320 + n * 86, 400)]
+            points = [(320 + n * 46, 318), (320 + (n + 1) * 46, 318), (320 + (n + 1) * 86, 400), (320 + n * 86, 400)]
             pygame.draw.polygon(s, lit(tones[n % 3]), points)
             pygame.draw.line(s, lit(tuple(int(c * .62) for c in tones[1])), points[0], points[3], 2)
-        s.fill(lit(tuple(int(c * .55) for c in tones[1])), (0, 270, 640, 4))
+        s.fill(lit(tuple(int(c * .55) for c in tones[1])), (0, 316, 640, 4))
         baluster, post, top = porch.RAILS[styles["rail"]]
         for x in range(8, 640, 26):
-            wide, colour, up = (10, post, 232) if x % 156 == 8 else (5, baluster, 238)
-            s.fill(INK, (x - 1, up, wide + 2, 272 - up))
-            s.fill(lit(colour), (x, up, wide, 271 - up))
-        s.fill(INK, (0, 232, 640, 11))
-        s.fill(lit(top), (0, 233, 640, 8))
-        s.fill(lit(tuple(min(255, c + 24) for c in top)), (0, 233, 640, 2))
+            wide, colour, up = (10, post, 278) if x % 156 == 8 else (5, baluster, 284)
+            s.fill(INK, (x - 1, up, wide + 2, 318 - up))
+            s.fill(lit(colour), (x, up, wide, 317 - up))
+        s.fill(INK, (0, 278, 640, 11))
+        s.fill(lit(top), (0, 279, 640, 8))
+        s.fill(lit(tuple(min(255, c + 24) for c in top)), (0, 279, 640, 2))
 
     def plate(self, cx, y, words, color=CREAM):
         """Words on a small dark board, easy to read against any sky."""
