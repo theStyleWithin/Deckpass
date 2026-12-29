@@ -419,7 +419,8 @@ class RoamScreen(View):
 
     def throw(self, hand=None):
         if self.mayhem.held:                    # your hands are full: a click or punch throws it
-            self.fling()
+            if not isinstance(self.mayhem.held, dict):      # never a pot: only its THROW button
+                self.fling()
             return
         if not self.may_punch():
             return
@@ -739,7 +740,10 @@ class RoamScreen(View):
             else:
                 at = self.project(self.x, self.z, self.hopper.up + 30)
                 if at:
-                    self.drawn(s, held, (at[0] + LENS * 15 / at[2], at[1]), max(8, LENS * 12 / at[2]), 0)
+                    x, y = at[0] + LENS * 15 / at[2], at[1]
+                    if isinstance(held, dict):              # clear of the buttons along the bottom
+                        x, y = at[0] + LENS * 26 / at[2], min(y, H - 92)
+                    self.drawn(s, held, (x, y), max(8, LENS * 12 / at[2]), 0)
 
     def drawn(self, s, what, at, size, turn):
         if what == "glass":

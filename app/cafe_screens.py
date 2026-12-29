@@ -549,7 +549,7 @@ class CafeScreen(View):
     def tap(self, pos):
         app, i = self.app, self.at(pos)
         name = self.buttons[i][1] if i is not None else None
-        if art.HD and name in (None, "card", "greet") and app.punching_allowed() and app.antics.down(pos, app.tick):
+        if art.HD and name in (None, "card", "greet") and app.antics.down(pos, app.tick):
             self.pressed = pos
             return
         View.tap(self, pos)
@@ -638,7 +638,7 @@ class CafeScreen(View):
                 else:
                     art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
             # under GUESTS; the classic look has its key guide there, so they stay on the left
-            x, y, w = (565, 158, 72) if art.HD else (4, 258, 70)
+            x, y, w = (565, 188, 72) if art.HD else (4, 258, 70)
             self.button(x, y, w, "GREET", TEAL, "greet", "all")
             self.button(x, y + 30, w, "LET ALL", WOOD, "letall")
             if not art.HD:

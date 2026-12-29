@@ -62,7 +62,11 @@ class Antics:
         self.press = (key, pos, tick) if key else None
         return bool(key)
 
+    can_lift = None         # asked before anyone leaves the floor; a press that may not lift stays a click
+
     def lift(self, floor, tick):
+        if self.can_lift and not self.can_lift():
+            return
         key, pos, _ = self.press
         self.press = None
         self.held = {"key": key, "at": pos, "since": tick}

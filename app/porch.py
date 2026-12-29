@@ -841,7 +841,9 @@ class PorchScreen(roam.RoamScreen):
             if not self.greet:
                 out.append(("CATNIP", TEAL, "catnip"))
         if self.may_smash():
-            if self.mayhem.held:                    # hands full: X throws, as indoors
+            if isinstance(self.mayhem.held, dict):  # a pot: X is the safe one, throwing is chosen
+                out[:0] = [("PUT IT BACK", TEAL, "put_back"), ("THROW", ROSE, "fling")]
+            elif self.mayhem.held:                  # hands full: X throws, as indoors
                 out.insert(0, ("THROW", ROSE, "fling"))
             elif not self.mayhem.flying:
                 if self.cup_near() is not None:
@@ -928,6 +930,8 @@ class PorchScreen(roam.RoamScreen):
             self.drag = self.pressed = None
             self.picking, self.mayhem.held = False, None
             self.app.screen = PotteryScreen(self.app, self)
+        elif name == "put_back" and isinstance(self.mayhem.held, dict):
+            self.mayhem.held = None
         elif name == "grab_pot" and self.may_smash() and not self.mayhem.held and self.shelf_pots():
             self.mayhem.held = self.shelf_pots()[-1]
         elif name == "stars" and not self.seat and self.near_telescope():
@@ -1292,7 +1296,7 @@ class PorchScreen(roam.RoamScreen):
             out.append((x, z, parts))
         out.append((STEPS[0], STEPS[1], [part(signpost(), 56)]))
         if self.potting():
-            out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[:6]), 62)]))
+            out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[-6:]), 62)]))
             out.append((*WHEEL, [part(potter_wheel(), 42)]))
         coat, awake = plan["styles"]["cat"], self.purring > 0
         if coat != "none" and self.greet:

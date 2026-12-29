@@ -347,6 +347,7 @@ class App:
         self.chef = chef.Chef()     # the pastry chef's routine, wherever you are looking
         self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
+        self.antics.can_lift = self.punching_allowed
         self.brawl = punch.Brawl()                          # who has just been punched
         self.my_seat = None                                 # the chair you are sitting in
         self.noted = -60.0                                  # when the calendar last looked for a game
