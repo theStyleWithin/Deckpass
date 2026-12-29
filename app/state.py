@@ -100,7 +100,7 @@ PORCH_STYLES = {
 }
 PORCH_MOST = 48
 PORCH_FEWEST_TABLES = 2         # one for your journal and one for chess
-WHEEL = -145, -5, 70, 135       # the pottery wheel's corner (x from, x to, z from, z to): no furniture
+WHEEL = -145, 28, 70, 140       # the pottery corner (x from, x to, z from, z to): no furniture
 
 
 def porch_item(kind):

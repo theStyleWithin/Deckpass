@@ -671,7 +671,14 @@ class PotteryScreen(View):
             x += wide + 6
         self.plate(CX, 30, words)
 
+    def coffee(self, s):
+        """Your cup, on its own little table beside the wheel."""
+        import porch
+        table = porch.coffee_table(self.app.tick)
+        s.blit(pygame.transform.scale(table, (table.get_width() * 2, table.get_height() * 2)), (34, 214))
+
     def wheel_and_pot(self, s, turning):
+        self.coffee(s)
         rect(s, CX - 62, BASE + 10, 124, 22, WOOD_D, INK)
         pygame.draw.ellipse(s, (120, 110, 112), (CX - 112, BASE - 10, 224, 30))
         pygame.draw.ellipse(s, (158, 148, 146), (CX - 112, BASE - 14, 224, 30))

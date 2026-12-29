@@ -82,6 +82,28 @@ def _art(key, wide, high, draw):
 WHEEL, SHELF = (-32, 92), (-108, 96)       # the pottery corner, the wheel right by the rail; state.porch_clamp keeps it clear
 
 
+COFFEE = (10, 118)                          # a little table for your cup, beside the wheel
+
+
+def coffee_table(tick):
+    """A small round table with a full cup, the steam curling off it."""
+    frame = tick // 6 % 8
+
+    def draw(s):
+        s.fill(INK, (17, 36, 6, 24)); s.fill((120, 82, 56), (18, 36, 4, 23))
+        s.fill(INK, (11, 58, 18, 4))
+        pygame.draw.ellipse(s, INK, (2, 28, 36, 13)); pygame.draw.ellipse(s, (176, 124, 80), (3, 29, 34, 10))
+        pygame.draw.ellipse(s, (240, 232, 220), (11, 30, 18, 6))                    # saucer
+        s.fill(INK, (14, 23, 12, 11)); s.fill((244, 240, 232), (15, 24, 10, 9))
+        pygame.draw.rect(s, (244, 240, 232), (25, 26, 4, 5), 1)
+        s.fill((96, 58, 40), (16, 24, 8, 2))
+        for wisp, x in enumerate((17, 22)):
+            for up in range(18):
+                sway = round(math.sin((up + (frame + wisp * 3) % 8 * math.tau) / 3.2 - frame * math.tau / 8) * 2.2)
+                s.fill((255, 255, 255, max(30, 190 - up * 10)), (x + sway, 21 - up, 2, 1))
+    return _art(("coffeetable", frame), 40, 62, draw)
+
+
 def potter_wheel():
     def draw(s):
         for x in (8, 40):
@@ -557,7 +579,7 @@ class PorchScreen(roam.RoamScreen):
                 nx, nz = (nx / far, nz / far) if far else (0, 1)
                 x, z = tx + nx * 44, tz + nz * 22
         if self.potting():
-            for (cx, cz), wide, deep in ((WHEEL, 34, 16), (SHELF, 46, 12)):
+            for (cx, cz), wide, deep in ((WHEEL, 34, 16), (SHELF, 46, 12), (COFFEE, 24, 12)):
                 nx, nz = (x - cx) / wide, (z - cz) / deep
                 far = math.hypot(nx, nz)
                 if far < 1:
@@ -611,7 +633,7 @@ class PorchScreen(roam.RoamScreen):
 
     def taken_spots(self, but):
         """(x, z, room needed) of what a pot must not sit in: the cat, telescopes and other pots."""
-        spots = [(*WHEEL, 40), (*SHELF, 46)]
+        spots = [(*WHEEL, 40), (*SHELF, 46), (*COFFEE, 28)]
         spots += [(*CAT, 44)] if self.plan()["styles"]["cat"] != "none" else []
         spots += [(float(q["x"]), float(q["y"]), 46) for q in self.plan()["pieces"] if q["kind"] == "telescope"]
         return spots + [(q["x"], q["z"], 26) for q in self.out_pots() if q["id"] != but]
@@ -1386,6 +1408,7 @@ class PorchScreen(roam.RoamScreen):
         if self.potting():
             out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[-6:]), 62)]))
             out.append((*WHEEL, [part(potter_wheel(), 42)]))
+            out.append((*COFFEE, [part(coffee_table(self.app.tick), 46)]))
             for pot in self.out_pots():
                 x, z, up = pot["x"], pot["z"], 0
                 if pot["where"] == "rail":          # nudged indoors, to sort in front of its own rail
