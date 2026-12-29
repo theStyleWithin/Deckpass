@@ -83,6 +83,7 @@ class Guests:
         guest["look"] = data.get("look")
         guest["cafe"] = data.get("cafe")
         guest["record"] = data.get("record")
+        guest["pots"] = data.get("pots")
         guest["has_picture"], guest["picture_mark"] = bool(data["picture"]), mark
         path = self.picture_path(gid)
         if data["picture"]:

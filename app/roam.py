@@ -28,6 +28,7 @@ import looks
 import menucard
 import pat
 import payroll
+import pottery
 import punch
 import smash
 import state
@@ -626,9 +627,18 @@ class RoamScreen(View):
                 targets.append((*spot, high))
         if not self.mayhem.case and self.z > COUNTER_Z:
             targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_Z, COUNTER_HIGH * .5))
+        what = self.mayhem.held
         self.mayhem.throw(start, yaw, targets)
-        self.app.cafe.count("cups_thrown")
+        self.flung(what)
         self.mayhem.react(smash.GASP, self.folk)
+
+    def flung(self, what):
+        """Count the throw. A pot that leaves your hand is gone for good."""
+        if isinstance(what, dict):
+            pottery.remove(self.app.cafe.data["pottery"], what["id"])
+            self.app.cafe.count("pots_smashed")
+        else:
+            self.app.cafe.count("cups_thrown")
 
     def hang_door(self):
         wall = self.room.walls["back"]
@@ -735,7 +745,13 @@ class RoamScreen(View):
         if what == "glass":
             smash.draw_bit(s, at, size * .5, math.radians(turn) - 1.2, (196, 232, 244), False)
             return
-        image = hd.made(*hd.cup())
+        if isinstance(what, dict):              # one of your own pots
+            from pottery_screen import draw_pot
+            image = pygame.Surface((64, 64), pygame.SRCALPHA)
+            draw_pot(image, what, 32, 60, 56)
+            size *= 1.4
+        else:
+            image = hd.made(*hd.cup())
         high = int(size)
         image = pygame.transform.scale(image, (image.get_width() * high // image.get_height(), high))
         if turn:

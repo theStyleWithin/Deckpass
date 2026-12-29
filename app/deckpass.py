@@ -1175,7 +1175,7 @@ class App:
         return True
 
     CONTROLS = (pygame.KEYDOWN, pygame.TEXTINPUT, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION,
-                pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP, pygame.CONTROLLERAXISMOTION)
+                pygame.MOUSEWHEEL, pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP, pygame.CONTROLLERAXISMOTION)
 
     def handle(self, event):
         if self.in_tray and event.type in self.CONTROLS:
@@ -1237,8 +1237,12 @@ class App:
             self.target().tap(self.to_canvas(event.pos))
         elif event.type == pygame.MOUSEMOTION:
             self.target().hover(self.to_canvas(event.pos))
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+        elif event.type == pygame.MOUSEBUTTONUP and event.button in (1, 3):
             self.target().release()
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and hasattr(self.target(), "alt_tap"):
+            self.target().alt_tap(self.to_canvas(event.pos))
+        elif event.type == pygame.MOUSEWHEEL and hasattr(self.target(), "wheel"):
+            self.target().wheel(event.y)
 
     def read_trackpad(self):
         """The Deck's right trackpad, as mouse events of our own."""
@@ -1326,7 +1330,7 @@ class App:
         self.serve_tables()
         self.goof_about()
         self.waterfall()
-        if isinstance(self.screen, (RoamScreen, StarScreen)) and not self.screens:
+        if (isinstance(self.screen, (RoamScreen, StarScreen)) or type(self.screen).__name__ == "PotteryScreen") and not self.screens:
             self.screen.step()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()

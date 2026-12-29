@@ -10,6 +10,8 @@ import random
 
 import pygame
 
+import pottery
+
 GRAVITY, SPEED = .3, 11.0       # per frame
 REACH = 62                      # how near a table or some glass must be to take from it
 AIM = .5                        # how far off (radians) a throw still finds a window or the case
@@ -169,15 +171,19 @@ class Mayhem:
         rng = self.rng
         self.flying = None
         self.flash = 6 if broke in ("window", "case") else 0
-        for n in range(16 if what == "cup" else 8):
-            colour = (240, 232, 220) if what == "cup" else (196, 232, 244)
-            if what == "cup" and n > 9:
+        glass = what == "glass"
+        clay = [pottery.COLOURS[c][1] for c in what["bands"]] if isinstance(what, dict) else None
+        for n in range(8 if glass else 24 if clay else 16):
+            colour = (196, 232, 244) if glass else (240, 232, 220)
+            if clay:
+                colour = clay[n % len(clay)]            # a pot breaks in its own colours
+            elif not glass and n > 9:
                 colour = (110, 66, 46)                  # and the coffee
             a = rng.uniform(0, math.tau)
             fast = rng.uniform(.4, 2.6)
             self.bits.append([x, z, max(1, up), math.cos(a) * fast + away[0], math.sin(a) * fast + away[1],
                               rng.uniform(-1, 3), rng.uniform(1.5, 3.5), rng.uniform(0, math.tau),
-                              rng.uniform(-.5, .5), colour, what == "glass"])
+                              rng.uniform(-.5, .5), colour, glass])
         del self.bits[:-MOST]
         return sound, broke, hit
 

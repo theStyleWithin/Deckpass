@@ -19,6 +19,7 @@ import hd
 import hop
 import journal_screen
 import porch_cat
+import pottery
 import porch_sky
 import looks
 import smash
@@ -76,6 +77,33 @@ def _art(key, wide, high, draw):
         draw(s)
         _made[key] = s
     return _made[key]
+
+
+WHEEL, SHELF = (-100, 142), (-100, 84)     # the pottery corner, front left; state.porch_clamp keeps it clear
+
+
+def potter_wheel():
+    def draw(s):
+        for x in (8, 40):
+            s.fill(INK, (x - 1, 22, 6, 18)); s.fill((120, 82, 56), (x, 23, 4, 16))
+        s.fill(INK, (3, 17, 46, 9)); s.fill((160, 112, 72), (4, 18, 44, 7))
+        pygame.draw.ellipse(s, INK, (9, 9, 34, 13)); pygame.draw.ellipse(s, (170, 168, 176), (10, 10, 32, 10))
+        pygame.draw.ellipse(s, INK, (18, 1, 16, 16)); pygame.draw.ellipse(s, (196, 122, 92), (19, 2, 14, 14))
+        s.fill(INK, (21, 0, 10, 4)); s.fill((150, 88, 66), (22, 1, 8, 2))
+    return _art("potwheel", 52, 40, draw)
+
+
+def pot_shelf(pots):
+    """Up to six of the pots you kept, on two boards."""
+    def draw(s):
+        from pottery_screen import draw_pot
+        for x in (2, 66):
+            s.fill(INK, (x, 2, 5, 56)); s.fill((120, 82, 56), (x + 1, 3, 3, 54))
+        for n, y in enumerate((28, 54)):
+            s.fill(INK, (0, y, 73, 6)); s.fill((160, 112, 72), (1, y + 1, 71, 4))
+            for i, pot in enumerate(pots[n * 3:n * 3 + 3]):
+                draw_pot(s, pot, 17 + i * 20, y, 24)
+    return _art(("potshelf", str(pots)), 73, 60, draw)
 
 
 def signpost():
@@ -439,8 +467,9 @@ class PorchScreen(roam.RoamScreen):
         targets = [(*self.world(wall, (a + b) / 2), (top + bottom) / 2)
                    for wall in WALLS if self.outside(self.x, self.z, wall)
                    for n, (a, b, top, bottom) in enumerate(self.panes(wall)) if (wall, n) not in self.mayhem.windows]
+        what = self.mayhem.held
         self.mayhem.throw(start, yaw, targets)
-        self.app.cafe.count("cups_thrown")
+        self.flung(what)
 
     def into_a_wall(self):
         """What the cup in the air breaks on the cafe this frame, if it gets that far."""
@@ -506,6 +535,13 @@ class PorchScreen(roam.RoamScreen):
             if far < 1:
                 nx, nz = (nx / far, nz / far) if far else (0, 1)
                 x, z = tx + nx * 44, tz + nz * 22
+        if self.potting():
+            for (cx, cz), wide, deep in ((WHEEL, 34, 16), (SHELF, 46, 12)):
+                nx, nz = (x - cx) / wide, (z - cz) / deep
+                far = math.hypot(nx, nz)
+                if far < 1:
+                    nx, nz = (nx / far, nz / far) if far else (0, 1)
+                    x, z = cx + nx * wide, cz + nz * deep
         return self.hold(x, z, (self.x, self.z))
 
     def hold(self, x, z, was):
@@ -521,6 +557,27 @@ class PorchScreen(roam.RoamScreen):
     # ---- sitting out ------------------------------------------------------
     def chairs_here(self):
         return [(x + side * CHAIR, z - 4, side) for x, z in self.tables() for side in (-1, 1)]
+
+    # -- the pottery corner: your own, never on a visit or as a customer -------
+    def potting(self):
+        return not (self.guest or self.customer)
+
+    def shelf_pots(self):
+        held = self.mayhem.held
+        return [pot for pot in self.app.cafe.data["pottery"]["pots"]
+                if pot["where"] == "shelf" and not (isinstance(held, dict) and held["id"] == pot["id"])]
+
+    def pottery_offers(self):
+        if not self.potting():
+            return []
+        out = []
+        if self.near(WHEEL):
+            out.append(("POTTERY WHEEL", GOLD, "pottery"))
+        if self.near(SHELF) and self.may_smash() and not (self.mayhem.held or self.mayhem.flying) and self.shelf_pots():
+            take = ("TAKE POT", WOOD, "grab_pot")
+            nearer = math.dist(SHELF, (self.x, self.z)) < math.dist(WHEEL, (self.x, self.z))
+            out.insert(0 if nearer else len(out), take)
+        return out
 
     def near_telescope(self):
         return any(self.near((p["x"], p["y"])) for p in self.plan()["pieces"] if p["kind"] == "telescope")
@@ -776,6 +833,7 @@ class PorchScreen(roam.RoamScreen):
             return out
         if self.near_chair():
             out.append(("SIT DOWN", TEAL, "sit"))
+        out += self.pottery_offers()
         if self.near_telescope():
             out.append(("TELESCOPE", GOLD, "stars"))
         if self.near_cat():
@@ -865,6 +923,13 @@ class PorchScreen(roam.RoamScreen):
             self.coming = [arg, frames, frames]
         elif name == "arrange" and not (self.seat or self.guest or self.customer):
             self.arrange()
+        elif name == "pottery" and not self.seat and self.potting():
+            from pottery_screen import PotteryScreen
+            self.drag = self.pressed = None
+            self.picking, self.mayhem.held = False, None
+            self.app.screen = PotteryScreen(self.app, self)
+        elif name == "grab_pot" and self.may_smash() and not self.mayhem.held and self.shelf_pots():
+            self.mayhem.held = self.shelf_pots()[-1]
         elif name == "stars" and not self.seat and self.near_telescope():
             self.drag = self.pressed = None
             self.picking = False
@@ -1226,6 +1291,9 @@ class PorchScreen(roam.RoamScreen):
                 out.append((x + side * CHAIR, z - 4, [sprite(chair, 21)]))
             out.append((x, z, parts))
         out.append((STEPS[0], STEPS[1], [part(signpost(), 56)]))
+        if self.potting():
+            out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[:6]), 62)]))
+            out.append((*WHEEL, [part(potter_wheel(), 42)]))
         coat, awake = plan["styles"]["cat"], self.purring > 0
         if coat != "none" and self.greet:
             g = self.greet

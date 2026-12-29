@@ -24,6 +24,7 @@ import looks
 import pat
 import payroll
 import porch_cat
+import pottery
 import recipes
 import steam
 import report
@@ -576,6 +577,10 @@ class CafeScreen(View):
         if name == "display":
             self.app.screen = DisplayScreen(self.app, self)
             return
+        if name == "pottery":               # straight to the wheel, no walking needed
+            from pottery_screen import PotteryScreen
+            self.app.screen = PotteryScreen(self.app, self)
+            return
         if name == "journal":
             self.app.screen = journal_screen.JournalScreen(self.app, self)
             return
@@ -669,14 +674,14 @@ class CafeScreen(View):
         top = under = 30 if art.HD else 0   # CLOSET over CUSTOM, the lights under it
         if art.HD:                          # the chandelier's dimmer
             self.button(565, 38 + top, 72, "LIGHTS", GOLD, "dim", ink=INK)
-        for n, (label, name) in enumerate((("CUSTOM", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
+        for n, (label, name) in enumerate((("CUSTOM", "arrange"), ("MUSIC", "music"), ("POTTERY", "pottery"), ("GUESTS", "book"))):
             self.button(565, 8 + top + n * 30 + (under if n else 0), 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
         a, x, y, menu = (app.button_name(n) for n in ("a", "x", "y", "start"))
         if art.HD:      # small key tags on the buttons, so nothing covers the guests
             rect(s, 80, 322, art.width(y) + 8, 14, (36, 20, 30), INK)       # beside CAMERA
             text(s, 84, 324, y, GOLD)
-            for n, label in enumerate((menu, None, x)):
+            for n, label in enumerate((menu, None, None, x)):
                 if not label:
                     continue
                 w = art.width(label) + 8
@@ -685,8 +690,8 @@ class CafeScreen(View):
                 text(s, 565 - w, y + 2, label, GOLD)
         else:
             for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (menu, "CUSTOM"))):
-                center(s, 601, 112 + n * 30, label, GOLD)
-                center(s, 601, 124 + n * 30, what, CREAM)
+                center(s, 601, 142 + n * 30, label, GOLD)
+                center(s, 601, 154 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
             center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM)
         if not sitting and not waiting and time.monotonic() >= app.message_until:
@@ -1274,7 +1279,7 @@ class CardScreen(View):
         elif hiring:
             left, wide = (254, 68) if theirs else (270, 100)
             self.button(left, 300, wide, "LET GO" if g["staff"] else "HIRE", BTN, "hire")
-        shows = visible and not waiting and bool(g.get("record"))
+        shows = visible and not waiting and bool(g.get("record") or pottery.packed(g.get("pots")))
         spots = ((182, 66), (251, 66), (320, 66), (389, 66)) if shows else ((186, 84), None, (278, 84), (370, 84))
         first, extra, third, last = spots
         if waiting:
@@ -1282,7 +1287,7 @@ class CardScreen(View):
         elif not locked:
             self.button(first[0], 340, first[1], "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
         if shows:
-            self.button(extra[0], 340, extra[1], "RECORD", GOLD, "record", ink=INK)
+            self.button(extra[0], 340, extra[1], "RECORD" if g.get("record") else "POTS", GOLD, "record", ink=INK)
         self.button(third[0], 340, third[1], "SURE?" if self.sure and time.monotonic() - self.armed_at <= self.ARMED else "BLOCK", ROSE, "block")
         self.button(last[0], 340, last[1], "LATER" if at_gate else "CLOSE", WOOD, "close")
         if visible and has_games and not waiting:
@@ -1321,14 +1326,23 @@ class CardScreen(View):
         self.button(270, 342, 100, "CANCEL", WOOD, "cancel")
 
     def draw_record(self, s):
-        self.box(s, 170, 80, 300, 240)
-        text(s, 188, 96, "THEIR CAFE RECORD")
-        rect(s, 186, 116, 268, 2, GOLD)
-        for n, (name, value) in enumerate(zip(awards.RECORD, self.guest().get("record") or ())):
-            rect(s, 186, 126 + n * 26, 268, 22, WHITE, INK)
-            text(s, 194, 132 + n * 26, name, INK)
-            text(s, 446 - art.width(str(value)), 132 + n * 26, str(value), TEAL)
-        self.button(270, 278, 100, "BACK", WOOD, "cancel")
+        record, pots = self.guest().get("record") or (), pottery.unpack(self.guest().get("pots"))
+        top = 80 if not pots else 40 if record else 110
+        high = 70 + len(record) * 26 + (84 if pots else 0) + 40
+        self.box(s, 170, top, 300, high)
+        text(s, 188, top + 16, "THEIR CAFE RECORD" if record else "THEIR POTS")
+        rect(s, 186, top + 36, 268, 2, GOLD)
+        for n, (name, value) in enumerate(zip(awards.RECORD, record)):
+            rect(s, 186, top + 46 + n * 26, 268, 22, WHITE, INK)
+            text(s, 194, top + 52 + n * 26, name, INK)
+            text(s, 446 - art.width(str(value)), top + 52 + n * 26, str(value), TEAL)
+        if pots:
+            from pottery_screen import draw_pot
+            foot = top + 46 + len(record) * 26 + 72
+            rect(s, 186, foot, 268, 4, WOOD, INK)
+            for n, pot in enumerate(pots):
+                draw_pot(s, pot, 320 + (n * 2 - len(pots) + 1) * 40, foot, 64)
+        self.button(270, top + high - 34, 100, "BACK", WOOD, "cancel")
 
     def draw_report(self, s):
         self.box(s, 120, 34, 400, 332)
@@ -1375,9 +1389,9 @@ class BookScreen(View):
         elif name == "award_page":
             self.award_page = getattr(self, "award_page", 0) + 1
         elif name == "moments":
-            self.moments = not getattr(self, "moments", False)
-        elif name == "share_record":
-            self.app.me.data["share_record"] = not self.app.me.data["share_record"]
+            self.moments = (int(getattr(self, "moments", 0)) + 1) % 3      # people, moments, pottery
+        elif name in ("share_record", "share_pots"):
+            self.app.me.data[name] = not self.app.me.data[name]
             self.app.me.save()
             self.app.publish()
         elif name == "sound":
@@ -1495,16 +1509,19 @@ class BookScreen(View):
         self.button(290, 344, 134, f"SOUND: {'ON' if loud else 'OFF'}", TEAL if loud else BTN, "sound")
 
     def draw_activity(self, s):
-        moments = getattr(self, "moments", False)
-        text(s, 116, 66, "DAYS AT THE CAFE" if moments else "CAFE SHENANIGANS", WOOD)
-        self.button(424, 60, 100, "PEOPLE" if moments else "MOMENTS", TEAL, "moments", h=18)
+        page = int(getattr(self, "moments", 0))
+        text(s, 116, 66, ("CAFE SHENANIGANS", "DAYS AT THE CAFE", "AT THE WHEEL")[page], WOOD)
+        self.button(424, 60, 100, ("MOMENTS", "POTTERY", "PEOPLE")[page], TEAL, "moments", h=18)
         rect(s, 116, 80, 408, 2, GOLD)
         d = self.app.me.data
         if d["role"] != "child" and not d["child"]:        # a child's record is never on a card
-            on = d["share_record"]
-            self.button(352, 320, 172, "ON MY CARD: " + ("YES" if on else "NO"), TEAL if on else BTN, "share_record", h=20)
-        if moments:
+            key = "share_pots" if page == 2 else "share_record"
+            on = d[key]
+            self.button(352, 320, 172, "ON MY CARD: " + ("YES" if on else "NO"), TEAL if on else BTN, key, h=20)
+        if page == 1:
             return moments_table(s, self.app.cafe.data["deeds"])
+        if page == 2:
+            return pottery_table(s, self.app.cafe.data)
         antics_table(s, self.app.cafe.data["antics"], 92)
         text(s, 116, 310, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
         text(s, 116, 340, "SAVED ON THIS DEVICE.", WOOD)
@@ -1545,6 +1562,17 @@ class BookScreen(View):
             center(s, x + 48, y + 22, first, color)
             center(s, x + 48, y + 40, second, color)
         text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
+
+
+def pottery_table(s, data):
+    deeds, pots = data["deeds"], data["pottery"]["pots"]
+    for n, (name, value) in enumerate((("POTS MADE", deeds.get("pots_made", 0)), ("POTS YOU HAVE", len(pots)),
+                                       ("WAITING FOR AUCTION", sum(p["where"] == "crate" for p in pots)),
+                                       ("POTS SOLD", deeds.get("pots_sold", 0)), ("COINS FROM POTS", deeds.get("pot_coins", 0)),
+                                       ("POTS SMASHED", deeds.get("pots_smashed", 0)))):
+        rect(s, 116, 92 + n * 28, 408, 22, WHITE, INK)
+        text(s, 124, 98 + n * 28, name, INK)
+        text(s, 516 - art.width(str(value)), 98 + n * 28, str(value), TEAL)
 
 
 def moments_table(s, deeds):

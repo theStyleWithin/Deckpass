@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 import looks
+import pottery
 from recipes import INGREDIENTS, NAMES, STAMPS
 
 # kind: (title, price, half width, height, y lowest, y highest, category)
@@ -99,6 +100,7 @@ PORCH_STYLES = {
 }
 PORCH_MOST = 48
 PORCH_FEWEST_TABLES = 2         # one for your journal and one for chess
+WHEEL = -145, -55, 70, 165      # the pottery wheel's corner (x from, x to, z from, z to): no furniture
 
 
 def porch_item(kind):
@@ -130,6 +132,11 @@ def porch_clamp(kind, x, y):
             y = int(front)
         else:
             x = int(edge)
+    wide, deep = (80, 48) if table else (10, 8)
+    x0, x1, y1 = WHEEL[0] - wide, WHEEL[1] + wide, WHEEL[3] + deep
+    if x0 < x < x1 and y < y1:          # off the wheel, the shortest way that stays on the deck
+        ways = [(y1 - y, x, y1), (x1 - x, x1, y)] + ([(x - x0, x0, y)] if x0 >= LEFT + side else [])
+        _, x, y = min(ways)
     return x, y
 
 
@@ -319,7 +326,8 @@ WHO = ("doorman", "waitress", "barista", "staff", "guest")
 # moments the activity page and the achievements count; all kept on this device
 MOMENTS = ("porch_visits", "porch_seconds", "views", "chess_games", "chess_won", "chess_lost", "chess_drawn",
            "cups_thrown", "windows_punched", "windows_cup", "case_punched", "case_cup", "pats", "bounces", "cooked",
-           "stargazes", "constellations", "cat_pets", "catnip")
+           "stargazes", "constellations", "cat_pets", "catnip",
+           "pots_made", "pots_sold", "pot_coins", "pots_smashed")
 
 
 def default_state():
@@ -330,7 +338,8 @@ def default_state():
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
-            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "porch": porch_default()}
+            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "porch": porch_default(),
+            "pottery": pottery.default()}
 
 
 def bounds(kind):
@@ -355,7 +364,7 @@ def cleaned(saved):
     data = default_state()
     for key, fallback in data.items():
         value = saved.get(key)
-        if key not in ("version", "pieces", "styles", "layouts", "porch") and type(value) is type(fallback):
+        if key not in ("version", "pieces", "styles", "layouts", "porch", "pottery") and type(value) is type(fallback):
             data[key] = value
     if isinstance(saved.get("pieces"), list):
         data["pieces"] = [clamp_piece(p) for p in saved["pieces"][:200] if valid_piece(p)]
@@ -368,6 +377,7 @@ def cleaned(saved):
             if isinstance(layout, list):
                 data["layouts"][n] = [clamp_piece(p) for p in layout[:200] if valid_piece(p)]
     data["porch"] = porch_cleaned(saved.get("porch"))
+    data["pottery"] = pottery.cleaned(saved.get("pottery"))
     old = saved.get("version")
     if (type(old) is not int or old < 3) and data["pieces"] == OLD_START:
         # never rearranged: take the roomier start, and keep the other four tables in storage

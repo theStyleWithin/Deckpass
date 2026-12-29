@@ -22,6 +22,7 @@ import plans
 import family
 import games
 import hardware
+import pottery
 import recipes
 from me import Me
 from store import data_dir, read_json, write_json
@@ -89,19 +90,20 @@ class Passer:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
         shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
-        cafe = record = None
+        cafe = record = pots = None
         adult = d["role"] != "child" and not d["child"]
-        if adult and (d["share_cafe"] or d["share_record"]):
+        if adult and (d["share_cafe"] or d["share_record"] or d["share_pots"]):
             saved = read_json(self.folder / "cafe.json", {})
             if isinstance(saved, dict) and isinstance(saved.get("pieces"), list):
                 try:
                     kept = state.cleaned(saved)
                     cafe = state.pack(kept) if d["share_cafe"] else None
                     record = awards.record(kept) if d["share_record"] else None
+                    pots = pottery.pack(kept["pottery"]) if d["share_pots"] else None
                 except (KeyError, TypeError, ValueError, AttributeError):
                     pass
         self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id),
-                               look=d.get("avatar"), cafe=cafe, record=record)
+                               look=d.get("avatar"), cafe=cafe, record=record, pots=pots)
         self.built = time.monotonic()
 
     def header(self):

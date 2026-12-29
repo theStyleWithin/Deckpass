@@ -90,6 +90,16 @@ In desktop mode, delete the file `~/.local/share/deckpass/profile.json`. Then op
 
 Play time is recorded **on your device only**, for parents to check on their child, and is kept for 30 days. **The developer has no dashboard and cannot see how anyone plays the game.** Nor do I want to know: it's none of my business. Nothing is sent to me. A game report is only shared if you attach it to an issue yourself.
 
+
+## The pottery corner
+
+A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the wheel, or stroll to it on the left front porch.
+
+- **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
+- **Keep or sell.** Kept pots sit on your porch shelf. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits.
+- **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
+- **Smash them, if you dare.** With ROUGH PLAY on you can take a pot off the shelf and throw it. There is no warning and no undo.
+
 ## See it before you download it
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
