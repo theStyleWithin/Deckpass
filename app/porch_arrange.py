@@ -73,6 +73,8 @@ class PorchArrange(View):
         self.app.save()
 
     def apply(self, tool, i):
+        if not 0 <= i < len(self.porch.pieces):
+            return
         if tool == "paint":
             self.porch.paint(i)
         elif not self.porch.put_away(i):
@@ -84,6 +86,8 @@ class PorchArrange(View):
     def act(self, name, arg=None):
         if name not in ("piece", "store", "paint"):
             self.tool = None
+        if name == "piece" and not 0 <= arg < len(self.porch.pieces):
+            return                              # it was stored a moment ago, and not yet redrawn
         if name == "piece":
             if self.tool:
                 return self.apply(self.tool, arg)
@@ -172,6 +176,8 @@ class PorchArrange(View):
         self.focus = i
         if name == "piece" and not self.tool:
             self.drop()
+            if not 0 <= arg < len(self.porch.pieces):
+                return                          # stored a moment ago, and not yet redrawn
             self.grab(arg)
             p, (x, z) = self.porch.pieces[arg], world(*pos)
             self.grip = x - p["x"], z - p["y"]

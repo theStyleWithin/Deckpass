@@ -111,9 +111,11 @@ class FamilyScreen(FamilyView):
         elif name == "parent":
             app.add_profile("parent")
         elif name == "more":
-            self.page += 1
+            self.page += arg or 1
 
     def press(self, button):
+        if button in ("l", "r"):
+            return self.act("more", 1 if button == "r" else -1)
         if button in ("b", "start"):
             self.act("back")
         else:

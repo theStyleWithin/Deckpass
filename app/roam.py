@@ -327,9 +327,6 @@ class RoamScreen(View):
                 out.append((hop.TABLE_TOP, lambda x, z, p=p: math.hypot((x - p["x"]) / 44, (z - p["y"]) / 22) < 1))
         return out
 
-    def nintendo(self):
-        return self.app.behaves_nintendo()
-
     def jump_about(self, dx, dz):
         """A frame of moving on your feet: momentum, ledges and gravity. Gives the new place."""
         body, ledges = self.hopper, self.ledges()
@@ -392,8 +389,7 @@ class RoamScreen(View):
     def jumping(self):
         """Is the jump button being held down?"""
         keys = pygame.key.get_pressed()
-        held = self.app.held("a") or self.nintendo() and self.app.held("b")      # B or A, the Nintendo way
-        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or held
+        return keys[pygame.K_SPACE] or keys[pygame.K_RETURN] or self.app.held("a")
 
     def bounce(self):
         app, count = self.app, self.hopper.count
@@ -659,7 +655,7 @@ class RoamScreen(View):
         self.room.walls["left"].blit(pygame.transform.flip(page, True, False), (CALENDAR_AT - 32, 62))
 
     def near_calendar(self):
-        if self.seat or self.leaving or self.guest or self.shown:
+        if self.seat or self.leaving or self.guest or self.shown or self.customer:     # the keeper's, not a customer's
             return False
         z = Z0 + CALENDAR_AT / 640 * (X1 - X0)
         far = self.mode != "third"
@@ -1018,6 +1014,9 @@ class RoamScreen(View):
         elif name == "view":
             self.cycle()
 
+    def corner_buttons(self):
+        """A room's own extra buttons, drawn with the rest so the outline finds them."""
+
     def may_custom(self):
         """Your own room, on your feet, as its keeper."""
         return not (self.seat or self.guest or self.customer or self.shown or self.leaving)
@@ -1035,14 +1034,12 @@ class RoamScreen(View):
         elif self.asking:
             if button == "a":
                 View.press(self, "a")
-            elif button == "b":
+            elif button in ("b", "start"):
                 self.asking = False
         elif button == "b" and self.seat:
             self.stand()
-        elif button == "b" and self.picking and not self.nintendo():
+        elif button == "b" and self.picking:
             self.picking = False
-        elif button == "b" and self.mode != "free" and self.nintendo():
-            self.hopper.press()                 # their B is the jump; + leaves
         elif button == "start" and self.may_custom():     # START is CUSTOM, in every room
             self.custom()
         elif button == "start" and self.seat:
@@ -1050,7 +1047,7 @@ class RoamScreen(View):
         elif button in ("b", "start"):          # never a way out by accident: that is what the door is for
             self.app.say(self.lost)
         elif button == "a" and self.seat:
-            if len(self.buttons) > 2 and self.focus >= 1:
+            if len(self.buttons) > 2:
                 View.press(self, "a")
         elif button == "a" and self.picking:
             View.press(self, "a")
@@ -1712,9 +1709,6 @@ class RoamScreen(View):
         if self.may_punch():
             a, x, l, r = (self.app.button_name(n) for n in "axlr")
             hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   PUNCH: {x}, {l}, {r}   " + self.way
-        if self.nintendo():
-            a, b, x = (self.app.button_name(n) for n in "abx")
-            hint = f"MOVE: STICK   JUMP: {b} OR {a}   RUN" + (" + PUNCH" if self.may_punch() else "") + f": {x}   " + self.way
         if self.mode == "free":
             up, down = self.app.button_name("r"), self.app.button_name("l")
             keys = self.app.pad_kind() == "keyboard"
@@ -1723,7 +1717,7 @@ class RoamScreen(View):
         if self.leaving:
             hint = f"SEE YOU SOON!   {self.app.button_name('b')}: GO NOW"
         if self.picking:
-            hint = f"D-PAD: CHOOSE   {self.app.button_name('a')}: PRESS IT   MOVE TO CARRY ON"
+            hint = f"{'ARROWS' if self.app.pad_kind() == 'keyboard' else 'D-PAD'}: CHOOSE   {self.app.button_name('a')}: PRESS IT   MOVE TO CARRY ON"
         if self.seat:
             waiting = self.ordered()
             if self.app.floor.waiting_on_you():
@@ -1739,6 +1733,7 @@ class RoamScreen(View):
         if self.holding_card():
             menucard.draw(self, s, self.app.me.cafe_name(), self.app.cafe.data["wallet"])
             self.button(245, 340, 150, "PUT IT DOWN", BTN, "card", h=22)
+        self.corner_buttons()
         offer = tuple(b[1:] for b in self.buttons[2:]) if self.seat else ()
         if offer != self.offer:                         # new choices: start on the first of them
             self.offer, self.focus = offer, 2

@@ -60,7 +60,7 @@ class Screens(View):
 
     # ---- keyboard ---------------------------------------------------------
     def open_keyboard(self, field):
-        self.typing, self.focus, self.external = field, 0, False
+        self.typing, self.focus, self.external, self.aimed = field, 0, False, False
         self.entry = "" if field in ("pin", "note") else self.d[field]
         self.shift, self.symbols = not self.entry, False
 
@@ -71,6 +71,8 @@ class Screens(View):
                 "cafe": profile.CAFE_MAX, "pin": 4}[self.typing]
 
     def type(self, chars):
+        if not self.typing:                 # DONE and a letter in the same frame
+            return
         for c in chars:
             ok = c.isdigit() if self.typing == "pin" else c in art.FONT
             if ok and len(self.entry) < self.limit():
@@ -79,6 +81,8 @@ class Screens(View):
 
     def finish_typing(self, keep=True):
         field, value = self.typing, self.entry.strip()
+        if not field:
+            return
         if field == "note":                 # a line for the calendar, not part of the profile
             if keep and value:
                 self.on_note(value)
@@ -218,7 +222,7 @@ class Screens(View):
         elif name == "cheats_ok":           # a parent may let a child cheat; never use mods
             self.with_pin(lambda: d.update(cheats_ok=not d["cheats_ok"]))
         elif name == "punch_ok":            # slapstick, but a parent's call for a child
-            self.with_pin(lambda: d.update(punch_ok=not d["punch_ok"]))
+            self.with_pin(lambda: d.update(punch_ok=not d["punch_ok"], rough=True))
         elif name == "simulated":           # only a parent, and only for this account
             self.with_pin(lambda: d.update(simulated=not d["simulated"]))
         elif name == "mode":
@@ -235,7 +239,7 @@ class Screens(View):
             d["blocked_games"] = [g for g in d["blocked_games"] if g != arg]
             self.page = 0
         elif name == "more":
-            self.page = (self.page + 1) % max(1, (len(d["blocked_games" if self.step == "banned" else "blocked"]) + PER_PAGE - 1) // PER_PAGE)
+            self.page = (self.page + (arg or 1)) % max(1, (len(d["blocked_games" if self.step == "banned" else "blocked"]) + PER_PAGE - 1) // PER_PAGE)
         elif name == "save":
             if not d["pin"]:
                 self.note = "SET A PIN FIRST"
@@ -318,8 +322,11 @@ class Screens(View):
                 continue        # not a picture after all
 
     # ---- input ------------------------------------------------------------
+    button_name = None      # set by the game while a controller is in use
+    aimed = False           # have the arrows or D-pad moved to a key since the last typed letter?
+
     def move(self, dx, dy):
-        self.external = False
+        self.external, self.aimed = False, True
         super().move(dx, dy)
 
     def press(self, button):
@@ -332,8 +339,12 @@ class Screens(View):
              "y": lambda: self.type(" "), "l": lambda: self.act("shift"),
              "r": lambda: self.act("symbols"), "start": lambda: self.act("typed")
              }.get(button, lambda: None)()
+        elif button == "start":                     # START is BACK, as in every other menu
+            self.press("b")
         elif self.step == "games" and button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
+        elif self.step in ("blocks", "banned") and button in ("l", "r"):
+            self.act("more", 1 if button == "r" else -1)
         elif button == "b" and self.step == "look":
             self.step, self.focus = "who", 0
         elif button == "b" and self.step in ("blocks", "banned"):
@@ -357,7 +368,7 @@ class Screens(View):
     def outside_text(self, chars):
         """Steam's keyboard or a plugged-in one: ours steps aside."""
         if self.typing:
-            self.external = True
+            self.external, self.aimed = True, False
             self.type(chars)
 
     # ---- drawing ----------------------------------------------------------
@@ -537,7 +548,7 @@ class Screens(View):
             shown.append(("simulated", "SIMULATED PASSING", "PRETEND VISITORS, FAMILY GAMES"))
         if d["child"] or d["role"] == "child":
             shown.append(("cheats_ok", "ALLOW CHEATS", "BUILT-IN ONLY. NEVER MODS."))
-            shown.append(("punch_ok", "ALLOW PUNCHING", "CARTOON PUNCHES IN THE CAMERA VIEW"))
+            shown.append(("punch_ok", "ALLOW ROUGH PLAY", "PUNCH, LIFT, THROW AND SMASH"))
         for n, (key, label, _) in enumerate(shown):
             own = key in ("child", "simulated", "cheats_ok", "punch_ok")
             y = 48 + n * (21 if len(shown) < 10 else 19)
@@ -651,6 +662,15 @@ class Screens(View):
             self.button(268, y, 159, "SPACE", WHITE, "char", " ", h=30, ink=INK)
         self.button(433, y, 79, "DELETE", ROSE, "delete", h=30)
         self.button(518, y, 74, "DONE", TEAL, "typed", h=30)
-        center(s, 320, 340, "TOUCH, D-PAD OR A REAL KEYBOARD")
+        name = self.button_name
+        if not name:
+            lines = ["TOUCH, D-PAD OR A REAL KEYBOARD"]
+        else:
+            jobs = [("x", "DELETE")] + ([] if self.typing == "pin" else [("y", "SPACE"), ("l", "SHIFT"), ("r", "SYMBOLS")])
+            words = [f"{name(b)}: {what}" for b, what in jobs + [("start", "DONE"), ("b", "CANCEL")]]
+            half = (len(words) + 1) // 2                    # two lines: long button names must fit
+            lines = ["   ".join(words[:half]), "   ".join(words[half:])]
+        for n, line in enumerate(lines):
+            center(s, 320, 340 + n * 13, line)
         if pads.on_steam_deck():
-            center(s, 320, 354, "STEAM + X: STEAM'S KEYBOARD", WOOD)
+            center(s, 320, 341 + len(lines) * 13, "STEAM + X: STEAM'S KEYBOARD", WOOD)

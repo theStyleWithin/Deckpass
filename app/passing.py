@@ -71,8 +71,16 @@ class Characteristic(ServiceInterface):
 
 
 class Advert(ServiceInterface):
+    released = False            # BlueZ let go of it: register again
+
     def __init__(self):
         super().__init__("org.bluez.LEAdvertisement1")
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Discoverable(self) -> "b":
+        # Low Energy only. A discoverable PC is otherwise taken for a classic device too, and the
+        # other side then tries to connect that way and never finds the card.
+        return False
 
     @dbus_property(access=PropertyAccess.READ)
     def Type(self) -> "s":
@@ -84,10 +92,12 @@ class Advert(ServiceInterface):
 
     @method()
     def Release(self):
-        pass
+        self.released = True
 
 
 class Helper(passcore.Passer):
+    advert = drift = None
+
     def __init__(self, bus, folder, home=None, root=None):
         super().__init__(folder, home, root)
         self.bus = bus
@@ -101,7 +111,8 @@ class Helper(passcore.Passer):
                 lambda i=i: self.card[i * card.PIECE:(i + 1) * card.PIECE])))
         for n, char in enumerate(chars):
             self.bus.export(f"{APP}/service0/char{n}", char)
-        self.bus.export(ADVERT, Advert())
+        self.advert = Advert()
+        self.bus.export(ADVERT, self.advert)
 
     # ---- BlueZ --------------------------------------------------------------
     async def call(self, path, interface, member, signature="", body=(), timeout=20):
@@ -109,7 +120,8 @@ class Helper(passcore.Passer):
             destination="org.bluez", path=path, interface=interface, member=member,
             signature=signature, body=list(body))), timeout)
         if reply.message_type == MessageType.ERROR:
-            raise RuntimeError(f"{member}: {reply.error_name}")
+            why = f" ({reply.body[0]})" if reply.body and isinstance(reply.body[0], str) else ""
+            raise RuntimeError(f"{member}: {reply.error_name}{why}")
         return reply.body
 
     async def quietly(self, *args):
@@ -124,11 +136,17 @@ class Helper(passcore.Passer):
     async def start(self):
         path = self.adapter
         self.build_card()
-        await self.call(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
-        await self.call(path, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
-                        "oa{sv}", [ADVERT, {}])
-        await self.call(path, "org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}", [{
-            "Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE])}])
+        if self.advert:
+            self.advert.released = False
+        try:
+            await self.call(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
+            await self.call(path, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
+                            "oa{sv}", [ADVERT, {}])
+            await self.call(path, "org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}", [{
+                "Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE])}])
+        except BaseException:           # half registered would refuse every later try as AlreadyExists
+            await self.unregister()
+            raise
         self.active = True
 
     async def find_adapter(self):
@@ -202,10 +220,21 @@ class Helper(passcore.Passer):
             return
         self.active = False
         self.allowed.clear()
+        await self.unregister()
+
+    async def unregister(self):
         await self.quietly(self.adapter, "org.bluez.Adapter1", "StopDiscovery")
         await self.quietly(self.adapter, "org.bluez.LEAdvertisingManager1",
                            "UnregisterAdvertisement", "o", [ADVERT])
         await self.quietly(self.adapter, "org.bluez.GattManager1", "UnregisterApplication", "o", [APP])
+
+    async def lapsed(self):
+        """Has BlueZ forgotten us: restarted, reset the adapter, or the machine slept?"""
+        slept, self.drift = self.drift, time.time() - time.monotonic()      # only one clock runs in sleep
+        if self.advert and self.advert.released or slept is not None and self.drift - slept > 30:
+            return True
+        manager = (await self.objects()).get(self.adapter, {}).get("org.bluez.LEAdvertisingManager1", {})
+        return "ActiveInstances" in manager and manager["ActiveInstances"].value == 0
 
     async def characteristics(self, device):
         for _ in range(40):
@@ -225,6 +254,7 @@ class Helper(passcore.Passer):
 
     async def meet(self, device):
         try:
+            await self.quietly(self.adapter, "org.bluez.Adapter1", "StopDiscovery")    # many radios cannot do both
             await self.call(device, "org.bluez.Device1", "Connect")
             chars = await self.characteristics(device)
 
@@ -256,7 +286,9 @@ class Helper(passcore.Passer):
         ours = sum(1 for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value)
         self.note(f"scan: {len(near)} Bluetooth devices in range, {ours} running Deckpass; "
                   f"advertising {value('org.bluez.LEAdvertisingManager1', 'ActiveInstances')}, "
-                  f"looking {value('org.bluez.Adapter1', 'Discovering')}", False)
+                  f"looking {value('org.bluez.Adapter1', 'Discovering')}, "
+                  f"powered {value('org.bluez.Adapter1', 'Powered')}, "
+                  f"discoverable {value('org.bluez.Adapter1', 'Discoverable')}", False)
         if not ours:
             self.note("PASS = FALSE: no other Deckpass seen", False)
     async def look(self):

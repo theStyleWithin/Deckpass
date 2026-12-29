@@ -18,24 +18,23 @@ PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "C
 DOES = {
     "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "CAMERA", "start": "CUSTOM",
              "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
-    "foot": {"a": "JUMP", "b": "STOP PICKING", "start": "CUSTOM", "x": "USE, PUNCH, THROW", "y": "CHANGE THE CAMERA",
+    "foot": {"a": "JUMP", "b": "STOP PICKING", "start": "CUSTOM", "x": "USE, PUNCH; HOLD: RUN", "y": "CHANGE THE CAMERA",
              "l": "LEFT FIST (FREE:DOWN)", "r": "RIGHT FIST (FREE: UP)", "ls_move": "WALK", "rs_move": "LOOK AROUND",
              "dpad": "PICK ANOTHER OFFER"},
-    "seat": {"a": "PRESS WHAT IS LIT", "b": "STAND UP", "y": "CHANGE THE CAMERA", "x": "PUNCH, THROW",
-             "l": "LEFT FIST", "r": "RIGHT FIST",
+    "seat": {"a": "PRESS WHAT IS LIT", "b": "STAND UP", "y": "CHANGE THE CAMERA",
              "ls_move": "PICK FROM THE MENU", "rs_move": "LOOK AROUND", "dpad": "PICK FROM THE MENU"},
-    "chess": {"a": "PICK / PUT A PIECE", "b": "LET GO, THEN BACK", "x": "TAKE BACK",
+    "chess": {"start": "LEAVE THE BOARD", "a": "PICK / PUT A PIECE", "b": "LET GO, THEN BACK", "x": "TAKE BACK",
               "ls_move": "MOVE ON THE BOARD", "dpad": "MOVE ON THE BOARD"},
     "arrange": {"a": "PICK UP, PUT DOWN", "b": "CANCEL, THEN DONE", "x": "STORE", "y": "PAINT", "l": "TAB BACK",
                 "r": "TAB ON", "start": "DONE", "back": "GRID (CAFE)", "ls": "UNDO", "rs": "MIRROR (CAFE)",
                 "ls_move": "MOVE IT", "dpad": "MOVE IT"},
-    "kitchen": {"a": "JUMP; CUSTOM: PICK UP", "b": "CUSTOM: CANCEL, DONE", "x": "USE; CUSTOM: STORE",
-                "y": "CAMERA; CUSTOM: PAINT", "l": "CUSTOM: LAST PIECE", "r": "CUSTOM: NEXT PIECE",
+    "kitchen": {"a": "JUMP; CUSTOM: PICK UP", "b": "STOP; CUST: BACK OUT", "x": "USE, HIT; CUST: STORE",
+                "y": "CAMERA; CUSTOM: PAINT", "l": "FIST; CUSTOM: LAST", "r": "FIST; CUSTOM: NEXT",
                 "start": "CUSTOM, OR DONE", "ls_move": "WALK; MOVE A PIECE", "rs_move": "LOOK AROUND",
                 "dpad": "PICK ANOTHER OFFER"},
     "sky": {"a": "STOP LOOKING", "b": "STOP LOOKING", "start": "STOP LOOKING", "ls_move": "AIM", "rs_move": "AIM",
             "dpad": "AIM"},
-    "menus": {"a": "PRESS WHAT IS LIT", "b": "BACK", "start": "BACK", "x": "ON A CARD: BLOCK",
+    "menus": {"a": "PRESS WHAT IS LIT", "b": "BACK", "start": "BACK", "x": "CARD: BLOCK, TWICE",
               "y": "A VISIT: WALK IN", "l": "LESS, OR ONE BACK", "r": "MORE, OR ONE ON",
               "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
     "activity": {"a": "PRESS WHAT IS LIT", "b": "CLOSE", "x": "CLOSE",
@@ -43,7 +42,7 @@ DOES = {
                  "dpad": "MOVE THE HIGHLIGHT"},
     "journal": {"a": "PRESS WHAT IS LIT", "b": "BACK", "l": "PAGE OR MONTH BACK", "r": "PAGE OR MONTH ON",
                 "start": "BACK", "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
-    "music": {"a": "PRESS WHAT IS LIT", "b": "BACK", "x": "REMOVE FROM LIBRARY",
+    "music": {"a": "PRESS WHAT IS LIT", "b": "BACK", "x": "REMOVE SONG",
               "l": "PAGE BACK", "r": "PAGE ON", "start": "CLOSE THE PLAYER", "ls_move": "MOVE THE HIGHLIGHT",
               "dpad": "MOVE THE HIGHLIGHT"},
     "closet": {"a": "PRESS WHAT IS LIT", "b": "DONE", "l": "TAB BACK", "r": "TAB ON", "start": "DONE",
@@ -59,8 +58,6 @@ def does(part, kind, place, data):
     """What the button in this place does, in this part of the game, with your settings."""
     nintendo = pads.nintendo_like(data["layout"], kind)
     action = pads.action_of(place, data["binds"], nintendo)
-    if action == "b" and nintendo and part in ("foot", "kitchen"):
-        return "JUMP, NINTENDO STYLE"
     return DOES[part].get(action, NOT_USED)
 
 
@@ -76,7 +73,7 @@ def places(kind):
 def names(kind):
     labels = pads.LABELS[kind]
     out = dict(zip(("a", "b", "x", "y", "l", "r"), labels))
-    out["start"] = {"nintendo": "PLUS", "playstation": "OPTIONS", "deck": "MENU"}.get(kind, "START")
+    out["start"] = pads.START.get(kind, "START")
     out["back"] = {"nintendo": "MINUS", "playstation": "SHARE", "deck": "VIEW"}.get(kind, "BACK")
     out["ls"], out["rs"] = ("L3", "R3") if kind in ("playstation", "deck") else ("LS CLICK", "RS CLICK")
     return out
@@ -197,7 +194,7 @@ class ButtonMapScreen(View):
             rows = [(key, DOES[part][what]) for key, what in KEYS
                     if what in DOES[part]]
             if part in ("foot", "kitchen"):             # out walking, the arrows walk and do not pick
-                rows = [("ARROWS", DOES[part]["ls_move"])] + [r for r in rows if r[0] != "ARROWS"]
+                rows = [("ARROWS, W S", DOES[part]["ls_move"])] + [r for r in rows if r[0] != "ARROWS"]
             rows += [("CLICK", "PRESS WHAT YOU POINT AT")]
             for n, (key, what) in enumerate(rows):
                 text(s, 150, 72 + n * 19, key, WOOD)

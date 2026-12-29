@@ -184,7 +184,13 @@ class PlayerScreen(Screens):
         elif button == "start":
             self.on_done()
         elif button == "x":
-            self.act("remove")
+            if self.buttons:                        # the song that is lit, not the last one played
+                _, name, arg = self.buttons[self.focus % len(self.buttons)]
+                if name == "song":
+                    self.chosen = arg
+                    self.act("remove")
+                elif name == "remove":
+                    self.act("remove")
         elif button in ("l", "r"):                  # previous and next, on whichever list is showing
             self.act("trackpage" if self.tab == "lofi" else "page", 1 if button == "r" else -1)
 
@@ -217,7 +223,7 @@ class PlayerScreen(Screens):
         (self.draw_lofi if self.tab == "lofi" else self.draw_mine)()
         self.draw_controls()
         # a note takes the hint's line, so the two never sit on top of each other
-        center(canvas, 320, 374, self.note or f"{self.button_name('x')}: REMOVE FROM LIBRARY. THE FILE STAYS.",
+        center(canvas, 320, 374, self.note or f"{self.button_name('x')}: REMOVE FROM {'THIS LIST' if self.list_at is not None else 'LIBRARY'}. THE FILE STAYS.",
                ROSE if self.note else WOOD_L)
         self.outline()
 

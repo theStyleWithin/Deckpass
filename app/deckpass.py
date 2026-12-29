@@ -45,6 +45,8 @@ import plugins  # noqa: E402
 import simulate  # noqa: E402
 import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
+import cafe_screens
+from porch_arrange import PorchArrange
 from cafe_screens import (BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen,  # noqa: E402
                           SettingsMenu, LightsScreen)
 from guests import Guests, ordinal, seating  # noqa: E402
@@ -323,6 +325,7 @@ class App:
         """Load one person's save: their cafe, visitors, settings and music."""
         self.hail.expect()
         self.profile, self.folder = pid, family.folder_of(self.root, pid)
+        self.chess_table = None                 # the next person gets their own board
         self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
         self.me = family.open_me(self.root, pid)
@@ -889,12 +892,14 @@ class App:
         me = self.me.data
         return me.get("role") == "child" or bool(me.get("child"))
 
-    def punching_allowed(self):
+    def rough_permitted(self):
         """Grown-ups always; a child only if a parent said so."""
         me = self.me.data
-        if not me["done"]:
-            return False
         return me["punch_ok"] or (me.get("role") != "child" and not me.get("child"))
+
+    def punching_allowed(self):
+        """Punching, lifting, throwing and smashing: permitted, and not switched off."""
+        return self.me.data["done"] and self.me.data["rough"] and self.rough_permitted()
 
     def pretend_visitor(self):
         """One made-up visitor at the gate, from the game's own lists. False if there is nobody new."""
@@ -1013,6 +1018,8 @@ class App:
             a.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})
 
     def add_demo_visitor(self):
+        if not self.cafe.seats():               # every table stored: nowhere to put anyone
+            return self.turn_away()
         n = self.demo_next
         self.demo_next += 1
         if n >= len(self.cafe.seats()):
@@ -1032,7 +1039,8 @@ class App:
 
     def waterfall(self):
         """Out on the porch you can hear the falls. Step indoors, or away, and it fades out."""
-        here = (isinstance(self.screen, (PorchScreen, StarScreen)) and not self.screens and not self.quiet
+        at = self.screen.back if isinstance(self.screen, StarScreen) else self.screen     # you, on the porch
+        here = (isinstance(at, PorchScreen) and not self.screens and not self.quiet
                 and not (self.hidden or self.in_tray))
         if not self.sound_ok:
             return
@@ -1052,8 +1060,8 @@ class App:
             self.falls_channel = self.falls_sound.play(loops=-1)
         if self.falls_channel:
             # it comes from where the falls are in the view, and swells a little toward the railing
-            near = 1.0 - .25 * min(1.0, max(0.0, (self.screen.z - 200) / 200)) if here else .75
-            turn = math.sin(getattr(self.screen, "yaw", 0.0) + .5) if here else 0.0
+            near = 1.0 - .25 * min(1.0, max(0.0, (at.z - 200) / 200)) if here else .75
+            turn = math.sin(getattr(at, "yaw", 0.0) + .5) if here else 0.0
             loud = self.falls_loud * near
             self.falls_channel.set_volume(loud * (1 + .35 * min(0, -turn)), loud * (1 - .35 * max(0, turn)))
 
@@ -1106,11 +1114,17 @@ class App:
                            self.handheld)
 
     def behaves_nintendo(self):
-        return pads.nintendo_like(self.data["layout"], self.pad_kind())
+        kind = self.pad_kind()
+        if kind == "keyboard" and self.pads:        # a key was tapped: the pad is still the pad
+            names = [p.name for p in self.pads.values()]
+            kind = pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, None, self.handheld)
+        return pads.nintendo_like(self.data["layout"], kind)
 
     def press(self, button):
         """A controller button: a b x y l r start back ls rs (positions, not labels). Keys do not come here."""
         self.target().press(pads.action_of(button, self.data["binds"], self.behaves_nintendo()))
+
+    eat_space = -1.0
 
     def button_name(self, action):
         """What is printed on the button, on the controller you hold, that does this."""
@@ -1118,7 +1132,7 @@ class App:
         if kind == "keyboard":
             return {"a": "ENTER", "b": "ESC", "x": "X", "y": "Y", "l": "Q", "r": "E", "start": "TAB"}[action]
         place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
-        return dict(zip(pads.BUTTONS, (*pads.LABELS[kind], "PLUS" if kind == "nintendo" else "START")))[place]
+        return dict(zip(pads.BUTTONS, (*pads.LABELS[kind], pads.START.get(kind, "START"))))[place]
 
     def held(self, action):
         """Is a controller button that does this being held down?"""
@@ -1184,20 +1198,31 @@ class App:
                     self.direction(*way)
             elif event.button in self.BUTTONS:
                 button = self.BUTTONS[event.button]
-                if getattr(self.screen, "waiting", None) and button in pads.BUTTONS and not self.screens:
+                listening = isinstance(self.screen, cafe_screens.ControllerScreen) and self.screen.waiting
+                if not self.first_report(button, event.instance_id):
+                    pass
+                elif listening and button in pads.BUTTONS and not self.screens:
                     self.screen.captured(button)        # CONTROLLER is listening for the new button
-                elif self.first_report(button, event.instance_id):
+                else:
                     self.press(button)
         elif event.type == pygame.TEXTINPUT:
-            if self.screens and isinstance(self.screens, Screens) and self.screens.typing:
+            if event.text == " " and time.monotonic() - self.eat_space < .1:
+                self.eat_space = -1.0
+            elif self.screens and isinstance(self.screens, Screens) and self.screens.typing:
                 self.last_used = "keyboard"
                 self.screens.outside_text(event.text)
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
             typing = getattr(self.screens, "typing", None)
             what = self.ARROWS.get(event.key) or self.KEYS.get(event.key)
+            aimed = typing and self.screens.aimed and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+            if event.key == pygame.K_SPACE and (aimed or not typing):
+                self.eat_space = time.monotonic()       # its letter follows: it was a press, not a space
             if what and not self.first_report(what, "keys"):
                 pass
+            elif aimed:
+                self.screens.external = False
+                self.screens.press("a")
             elif event.key in self.ARROWS:
                 self.direction(*self.ARROWS[event.key])
             elif typing:
@@ -1273,7 +1298,7 @@ class App:
         way, stick = self.held_direction()
         if way != self.held_way:
             self.held_way, self.repeat = way, REPEAT_WAIT
-            if way and stick:                     # D-pad and keys already sent a press
+            if way and stick and self.first_report(way, "stick"):     # D-pad and keys already sent a press
                 self.direction(*way)
         elif way:
             self.repeat -= min(dt, 0.05)          # a slow frame must not bring a repeat early
@@ -1301,7 +1326,7 @@ class App:
         self.serve_tables()
         self.goof_about()
         self.waterfall()
-        if isinstance(self.screen, RoamScreen) and not self.screens:
+        if isinstance(self.screen, (RoamScreen, StarScreen)) and not self.screens:
             self.screen.step()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
@@ -1358,6 +1383,7 @@ class App:
             self.screen.draw(s)             # redrawn each frame, or the shade piles up to black
             self.screens.draw(s)
         elif self.screens:
+            self.screens.button_name = None if self.pad_kind() == "keyboard" else self.button_name
             self.screens.draw(s, self.my_picture())
         else:
             self.screen.draw(s)
@@ -1433,7 +1459,7 @@ class App:
         return out
 
     def close(self):
-        if isinstance(self.screen, ArrangeScreen):
+        if isinstance(self.screen, (ArrangeScreen, PorchArrange)):
             self.screen.drop(cancel=True)
         self.save()
         self.save_guests()

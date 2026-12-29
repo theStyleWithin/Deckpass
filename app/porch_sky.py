@@ -117,7 +117,8 @@ class StarScreen(View):
             self.act("done")
 
     def move(self, dx, dy):
-        self.look(dx * 24, dy * 24)
+        if not any(self.back.controls()[:2]):       # a stick or arrow is already aiming, in step()
+            self.look(dx * 24, dy * 24)
 
     def tap(self, pos):
         if self.at(pos) is None:

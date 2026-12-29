@@ -622,7 +622,7 @@ class PorchScreen(roam.RoamScreen):
         return self.sat_at(CHESS)
 
     def at_journal(self):
-        return self.sat_at(JOURNAL)
+        return not self.customer and self.sat_at(JOURNAL)
 
     def holding_card(self):
         return bool(not self.guest and self.customer and self.card and self.seat and not self.mmm and not self.coming
@@ -783,8 +783,8 @@ class PorchScreen(roam.RoamScreen):
             if not self.greet:
                 out.append(("CATNIP", TEAL, "catnip"))
         if self.may_smash():
-            if self.mayhem.held:
-                out.append(("THROW", ROSE, "fling"))
+            if self.mayhem.held:                    # hands full: X throws, as indoors
+                out.insert(0, ("THROW", ROSE, "fling"))
             elif not self.mayhem.flying:
                 if self.cup_near() is not None:
                     out.append(("TAKE CUP", WOOD, "grab"))
@@ -909,7 +909,9 @@ class PorchScreen(roam.RoamScreen):
         if not self.playing:
             return super().press(button)
         table = self.app.chess_table
-        if button == "b":
+        if button == "start":
+            self.act("board_back")
+        elif button == "b":
             if table.promote or table.picked is not None:
                 table.promote = table.picked = None
             else:
@@ -1013,7 +1015,7 @@ class PorchScreen(roam.RoamScreen):
     def peek(self, side):
         """Draw the cafe as it is this moment, seen in through one window."""
         back, floor_ = self.back, self.app.floor
-        kept = {k: getattr(back, k) for k in ("mode", "x", "z", "yaw", "horizon", "height", "seat", "mine", "folk", "view", "peered")}
+        kept = {k: getattr(back, k) for k in ("mode", "x", "z", "yaw", "horizon", "height", "seat", "mine", "folk", "view", "peered") if hasattr(back, k)}   # a visited cafe was never drawn
         stood = floor_.waitress
         mark = None
         out_here = self.visit and self.visit[0] != "notice" or self.serving or self.coming and self.waitress_at()

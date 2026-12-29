@@ -548,7 +548,7 @@ class CafeScreen(View):
     def tap(self, pos):
         app, i = self.app, self.at(pos)
         name = self.buttons[i][1] if i is not None else None
-        if art.HD and name in (None, "card", "greet") and app.antics.down(pos, app.tick):
+        if art.HD and name in (None, "card", "greet") and app.punching_allowed() and app.antics.down(pos, app.tick):
             self.pressed = pos
             return
         View.tap(self, pos)
@@ -739,6 +739,8 @@ class ArrangeScreen(View):
 
     def apply(self, tool, i):
         """Store or paint piece i."""
+        if not 0 <= i < len(self.cafe.pieces):
+            return
         self.cafe.put_away(i) if tool == "store" else self.cafe.paint(i)
         if self.cafe.pieces:
             self.want = ("piece", min(i, len(self.cafe.pieces) - 1))
@@ -749,6 +751,8 @@ class ArrangeScreen(View):
         app, cafe = self.app, self.cafe
         if name not in ("piece", "store", "paint"):
             self.tool = None
+        if name == "piece" and not 0 <= arg < len(self.cafe.pieces):
+            return                              # it was stored a moment ago, and not yet redrawn
         if name == "piece":
             if self.tool:
                 return self.apply(self.tool, arg)
@@ -873,6 +877,8 @@ class ArrangeScreen(View):
         self.focus = i
         if name == "piece" and not self.tool:
             self.drop()
+            if not 0 <= arg < len(self.cafe.pieces):
+                return                          # stored a moment ago, and not yet redrawn
             self.grab(arg)
             p = self.cafe.pieces[arg]
             x, y = self.under(pos)
@@ -1104,6 +1110,7 @@ class CardScreen(View):
         return self.app.guest(self.id)
 
     def turn(self, step):
+        self.sure = False                   # another person: ask about them afresh
         g = self.guest()
         people = self.app.guests.at_gate() if g and g.get("waiting") else self.app.everyone()
         ids = [p["id"] for p in people]
@@ -1113,8 +1120,16 @@ class CardScreen(View):
     def waiting(self):
         return self.app.me.rule("approve") and not self.guest()["approved"]
 
+    sure, armed_at = False, -1e9    # BLOCK was pressed once; pressing it again does it
+    ARMED = 3.0                     # seconds, as long as the message asking for it
+
     def act(self, name, arg=None):
         app, g = self.app, self.guest()
+        if name != "block":
+            self.sure = False
+        elif not self.sure or time.monotonic() - self.armed_at > self.ARMED:
+            self.sure, self.armed_at = True, time.monotonic()
+            return app.say("PRESS AGAIN TO BLOCK")
         if name == "games":
             self.over, self.focus = "pick", 0
         elif name == "cancel":
@@ -1268,7 +1283,7 @@ class CardScreen(View):
             self.button(first[0], 340, first[1], "BLUR" if g["revealed"] else "REVEAL", TEAL, "reveal")
         if shows:
             self.button(extra[0], 340, extra[1], "RECORD", GOLD, "record", ink=INK)
-        self.button(third[0], 340, third[1], "BLOCK", ROSE, "block")
+        self.button(third[0], 340, third[1], "SURE?" if self.sure and time.monotonic() - self.armed_at <= self.ARMED else "BLOCK", ROSE, "block")
         self.button(last[0], 340, last[1], "LATER" if at_gate else "CLOSE", WOOD, "close")
         if visible and has_games and not waiting:
             self.button(362, 128, 92, "BLOCK GAME", ROSE, "games", h=18)
@@ -1659,6 +1674,7 @@ class BackupScreen(View):
         getattr(self, "draw_" + self.step)(s)
         if self.note:
             center(s, 320, 318, self.note, ROSE)
+        self.outline()
 
     def draw_menu(self, s):
         self.button(150, 72, 340, "EXPORT THIS PROFILE", TEAL, "export", False, h=30)
@@ -1759,6 +1775,11 @@ class OptionsScreen(View):
             self.app.screen = self.back
         elif name == "tab":
             self.tab = arg
+        elif name == "rough":
+            if not self.app.rough_permitted():
+                return self.app.say("A PARENT HAS TO ALLOW IT")
+            self.app.me.data["rough"] = not self.app.me.data["rough"]
+            self.app.me.save()
         elif name == "debug":
             debuglog.switch(not debuglog.on())
         elif name == "steam" and steam.offered() and not backup.is_child(self.app.me):
@@ -1810,6 +1831,8 @@ class OptionsScreen(View):
             x += wide + 4
         if steam.offered() and not backup.is_child(self.app.me):      # bottom left, on every tab
             self.button(108, 298, 112, "ADD TO STEAM", BTN, "steam", h=24)
+        calm = not (self.app.me.data["rough"] and self.app.rough_permitted())
+        self.button(420, 298, 112, "ROUGH PLAY OFF" if calm else "ROUGH PLAY ON", BTN if calm else TEAL, "rough", h=24)
         if self.tab == "debug":
             return self.draw_debug(s)
         if self.tab == "demo":
@@ -1958,6 +1981,7 @@ class DisplayScreen(View):
             self.button(156, 278, 328, "MINIMIZE TO TRAY", WOOD, "minimize")
             center(s, 320, 307, "STILL RUNNING. OPEN IT FROM THE TRAY ICON.", WOOD)
         self.button(278, 334, 84, "CLOSE", WOOD, "close")
+        self.outline()
 
 
 class ControllerScreen(View):
@@ -2053,11 +2077,13 @@ class PluginsScreen(View):
         elif name == "switch":
             self.slot.switch(arg)
         elif name == "page":
-            self.page += 1
+            self.page += arg or 1
 
     def press(self, button):
         if button == "a":
             View.press(self, button)
+        elif button in ("l", "r"):
+            self.act("page", 1 if button == "r" else -1)
         elif button in ("b", "start"):
             self.act("close")
 
@@ -2095,6 +2121,7 @@ class PluginsScreen(View):
         if pages > 1:
             self.button(116, 344, 84, "MORE", BTN, "page")
         self.button(440, 344, 84, "CLOSE", WOOD, "close")
+        self.outline()
 
 
 class VisitScreen(View):

@@ -220,6 +220,9 @@ class Passer:
             await self.stop()
             self.status("BLUETOOTH BLOCKED" if self.denied else "BLUETOOTH OFF")
             return
+        if self.active and await self.lapsed():
+            self.note("Bluetooth forgot us: registering again")
+            await self.stop()
         if not self.active:
             await self.start()
             self.note("passing on: advertising and looking")
@@ -230,6 +233,9 @@ class Passer:
         await self.look()
         if len(self.tried) > 500:
             self.tried.clear()
+
+    async def lapsed(self):
+        return False
 
     def due_again(self, device):
         return time.monotonic() - self.tried.get(device, -1e9) >= AGAIN_AFTER

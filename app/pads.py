@@ -15,6 +15,9 @@ TITLES = {"auto": "AUTO", "deck": "STEAM DECK", "xbox": "XBOX",
           "playstation": "PLAYSTATION", "nintendo": "NINTENDO", "keyboard": "KEYBOARD"}
 
 
+# what is printed on the START button
+START = {"nintendo": "PLUS", "playstation": "OPTIONS", "deck": "MENU"}
+
 # the buttons you may move about, by where they sit: (name, what it does in the game)
 BUTTONS = ("a", "b", "x", "y", "l", "r", "start")
 ACTIONS = ("CONFIRM / JUMP", "BACK", "USE / PUNCH", "CAMERA / PAINT", "PREVIOUS", "NEXT", "CUSTOM / DONE")
