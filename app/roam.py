@@ -1389,7 +1389,20 @@ class RoamScreen(View):
         hurt = self.brawl.hurt
         startled = []
 
-        def person(x, z, look, up=0, key=None, **how):
+        real = {}           # key -> True for those met by passing
+        self.marked = []
+
+        def marker(x, z, body):
+            """The handheld just over what is really drawn of someone, whatever the empty space above."""
+            _, up, image, height = body
+            top = up + height * (1 - image.get_bounding_rect().top / image.get_height())
+            mark = part(hd.made(*hd.handheld_mark()), 34, up=top + 1 + tick // 8 % 2 * 2)
+            self.marked.append((x, z, mark[1] + mark[3] + 3))         # words go above this
+            return mark
+
+        def person(x, z, look, up=0, key=None, who=None, **how):
+            if key and app.met(who or key):
+                real[key] = True
             if key:
                 keep = {k: v for k, v in how.items() if k in ("apron", "cap", "cat")}
                 folk[key] = {"x": x, "z": z, "look": look, "how": keep}
@@ -1420,7 +1433,10 @@ class RoamScreen(View):
                     body = body[0], up, image, body[3] * image.get_height() / body[2].get_height()
                 elif key == "waitress" and self.petting:
                     body = body[0], up, pat.nuzzle(body[2], self.petting[0]), body[3]
-            out.append((x, z, [body]))
+            parts = [body]
+            if key in real:                     # someone real: the handheld over their head
+                parts.append(marker(x, z, body))
+            out.append((x, z, parts))
 
         own = not self.shown
         service = app.floor if own and app.hd_on() else None
@@ -1478,12 +1494,12 @@ class RoamScreen(View):
 
         # behind the counter
         if self.shown:
-            person(*STAFF_AT[0], avatar.of(self.guest), key="barista", apron=hd.APRON, mood="happy")
+            person(*STAFF_AT[0], avatar.of(self.guest), key="barista", who=self.guest["id"], apron=hd.APRON, mood="happy")
         elif app.cafe.data["staff"] == "npc":
             person(*STAFF_AT[0], hd.BARISTA, key="barista", apron=hd.APRON, arm=1 if tick % 120 < 50 else 0)
         else:
             for n, (at, g) in enumerate(zip(STAFF_AT, app.staff())):
-                person(*at, avatar.of(g), key=f"staff{n}" if n else "barista", apron=hd.APRON)
+                person(*at, avatar.of(g), key=f"staff{n}" if n else "barista", who=g["id"], apron=hd.APRON)
         cook = app.chef
         if own and app.hd_on() and cook.room == "cafe":         # out front with a tray
             cz = self.depth(cook.z)
@@ -1523,6 +1539,8 @@ class RoamScreen(View):
                 if at:
                     person(at[0], at[1], avatar.of(g), key=g["id"], step=1 + tick // 5 % 2, mood="happy",
                            back=self.away(g["id"], at[0], at[1]))
+                    if g["id"] in said:
+                        says.append((at[0], at[1], 68) + said[g["id"]])
                 elif errand:
                     person(errand[0], errand[1], avatar.of(g), key=g["id"], step=1 + tick // 5 % 2 if errand[2] else 0,
                            back=self.away(g["id"], errand[0], errand[1]) and errand[2])
@@ -1568,7 +1586,10 @@ class RoamScreen(View):
                 says.insert(1, (who["x"], who["z"], who["top"] + 34, emote, None))
         for key, state_ in hurt.items():
             image, up = self.pose(state_)
-            out.append((state_["x"], state_["z"], [part(image, 27, up=up)]))
+            parts = [part(image, 27, up=up)]
+            if key in real:
+                parts.append(marker(state_["x"], state_["z"], parts[0]))
+            out.append((state_["x"], state_["z"], parts))
             phase = state_["phase"]
             words = state_["cry"] if phase == "reel" else self.brawl.line(key, state_) if phase == "upset" else None
             if words:
@@ -1865,6 +1886,7 @@ class RoamScreen(View):
     def draw(self, s):
         from cafe_screens import bubble
         self.s, self.buttons = s, []
+        self.marked = []                        # (x, z, height) of each handheld drawn
         says = self.render()
         scene = self.app.scene_surface()
         self.backdrop(scene)
@@ -1890,6 +1912,7 @@ class RoamScreen(View):
             says = sorted(cries, key=lambda c: c[1] != self.folk.get("waitress", {}).get("z")) or says
         placed = []                             # so that nobody's words cover anybody else's
         for x, z, up, emote, words in says[:4]:
+            up = max([up] + [high for mx, mz, high in self.marked if abs(mx - x) < 2 and abs(mz - z) < 2])
             at = self.project(x, z, up)
             if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
                 wide = art.width(words or "") + 24

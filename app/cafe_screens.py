@@ -85,6 +85,18 @@ def bubble(s, x, y, emote=None, words=None):
             s.fill(INK, (x + dx - 1, y - 1, 2, 2))
 
 
+def mark_rise(app, key, per):
+    """How far a bubble moves up, on the menu canvas, to clear a real guest's handheld."""
+    return int(5 * max(2.0, per / 26) + 3) if key and app.met(key) else 0
+
+
+def classic_mark(app, s, g, x, y):
+    """The little handheld over a real guest's picture box, centred on x with its foot at y."""
+    if app.met(g["id"]):
+        image = hd.made(*hd.handheld_mark())
+        s.blit(image, (x - image.get_width() // 2, y - image.get_height() - app.tick // 8 % 2))
+
+
 def draw_room_hd(app, s, spread, show=None):
     """The same cafe, painted: the room on its own surface, the game's words and menus on s.
 
@@ -142,6 +154,12 @@ def draw_room_hd(app, s, spread, show=None):
             if not lifted("barista" if n == 0 else f"staff{n}", "staff", avatar.of(g), {"apron": hd.APRON},
                           x, .45, 10.45, 24):
                 hd.place(scene, hd.figure(avatar.of(g), apron=hd.APRON, **pose), x, .45, 10.45, 24)
+    behind = {}                     # who is behind the counter, by the name the room knows them by
+    if show:
+        behind = {"host": (-1.5, show[1]["id"])}
+    elif data["staff"] != "npc":
+        behind = {f"staff{n}" if n else "barista": (x, g["id"])
+                  for n, (x, g) in enumerate(zip(hd.STAFF_X, app.staff()[:3]))}
     if not show and app.chef.room == "cafe":            # out with a tray, behind the counter
         from kitchen import chef_figure
         hdx = -3.3 + (app.chef.x - 254) / (368 - 254) * 6.4
@@ -149,6 +167,9 @@ def draw_room_hd(app, s, spread, show=None):
             step=1 + tick // 5 % 2 if app.chef.walking else 0, mood="happy")), hdx, .45, 10.4, 24)
     hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()),
                       None if show else app.chef.stock)
+    for key, (x, gid) in behind.items():
+        if app.met(gid) and not (goof and goof.out(key)):
+            hd.mark_over(scene, *hd.project(x, .45 + 1.9, 10.45), hd.per_unit(.45, 10.45) / 26, tick)
     seats = [] if show else cafe.seats()
     sitting = app.sitting(len(seats)) if not show else {}
     occupants = {seats[n]: g for n, g in sitting.items()}
@@ -184,6 +205,8 @@ def draw_room_hd(app, s, spread, show=None):
                     talk_heads.append((int(sx / 2), int((foot - 2.0 * per) / 2) - 24, mark, None))
             else:
                 hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
+            if key and app.met(key):
+                hd.mark_over(scene, sx, foot - 1.85 * per, per / 26, tick)
             if carry:               # on a tray, held out
                 scene.fill((180, 190, 200), (round(sx + .25 * per), round(foot - .72 * per), round(.62 * per), 4))
                 item = hd.served(carry)
@@ -191,9 +214,9 @@ def draw_room_hd(app, s, spread, show=None):
             if key:
                 app.walking[key] = hd.canvas_box(sx - .6 * per, foot - 1.8 * per, sx + .6 * per, foot)
             if shout and t >= pat.LASTS:
-                talk_heads.append((int(sx / 2), int((foot - 1.9 * per) / 2)) + shout)
+                talk_heads.append((int(sx / 2), int((foot - 1.9 * per) / 2) - mark_rise(app, key, per)) + shout)
             elif (emote or words) and t >= pat.LASTS:
-                heads.append((int(sx / 2), int((foot - 1.8 * per) / 2), emote, words))
+                heads.append((int(sx / 2), int((foot - 1.8 * per) / 2) - mark_rise(app, key, per), emote, words))
         return y, draw
 
     movers, up = [], set()
@@ -208,7 +231,7 @@ def draw_room_hd(app, s, spread, show=None):
                 up.add(g["id"])                 # not through the door yet
             elif at:
                 up.add(g["id"])
-                movers.append(stroll(at[0], at[1], avatar.of(g), g["id"],
+                movers.append(stroll(at[0], at[1], avatar.of(g), g["id"], shout=said.get(g["id"]),
                                      step=1 + app.floor_clock // 5 % 2 if at[2] else 0,
                                      mood="happy"))
     if lively:
@@ -287,10 +310,14 @@ def draw_room_hd(app, s, spread, show=None):
                     goof.note(g["id"], "seat", avatar.of(g), {}, cx, seat, hd.per_unit(.46, z) / 27)
                 hd.stand(scene, *hd.figure(avatar.of(g), sit=True, device=holding and not d["pose"].get("arm"),
                                            **d["pose"]), cx, seat, hd.per_unit(.46, z) / 27)
+                if app.met(g["id"]):
+                    hd.mark_over(scene, cx, seat - 1.8 * per, per / 26, tick)
                 if g["id"] in said:
-                    talk_heads.append((int(cx / 2), int((seat - 1.75 * per) / 2)) + said[g["id"]])
+                    talk_heads.append((int(cx / 2), int((seat - 1.75 * per) / 2) - mark_rise(app, g["id"], per))
+                                      + said[g["id"]])
                 elif d["emote"] or d["say"]:
-                    heads.append((int(cx / 2), int((seat - 1.75 * per) / 2), d["emote"], d["say"]))
+                    heads.append((int(cx / 2), int((seat - 1.75 * per) / 2) - mark_rise(app, g["id"], per),
+                                  d["emote"], d["say"]))
                 if holding:
                     hd.glow(scene, cx, hd.project(0, 1.2, z)[1], 34, (90, 180, 255), .55)
         foot = hd.project(0, 0, z - .2)[1]
@@ -334,6 +361,9 @@ def draw_room_hd(app, s, spread, show=None):
             continue
         hd.shadow(scene, hd.project(x, y, z)[0], z, .9)
         hd.place(scene, hd.figure(avatar.of(g), device=n % 3 == 1, mood="happy" if hop else ""), x, y + hop, z, 27)
+        if app.met(g["id"]):
+            mx, my = hd.project(x, y + hop + 1.85, z)
+            hd.mark_over(scene, mx, my, hd.per_unit(y, z) / 26, tick)
     if show:
         pass
     elif app.scene:
@@ -373,7 +403,24 @@ def draw_room_hd(app, s, spread, show=None):
             talk_heads.append((int(gx / 2), int(gy / 2) - 34, None, line) if len(said) == 0 else
                               (int(gx / 2), int(gy / 2) - 34, "bang", None))
     if goof:
-        talk_heads += goof.draw(scene, tick)
+        shouts = goof.draw(scene, tick)
+        ids = {key: gid for key, (_, gid) in behind.items()}
+        away = {key: (state["x"], state["y"]) for key, state in goof.loose.items()}
+        if goof.held:
+            away[goof.held["key"]] = goof.hang(tick)[:2]
+        for key, (x, foot) in away.items():
+            gid = ids.get(key, key)
+            if app.met(gid):
+                factor = goof.people[key]["factor"]
+                top = max(30, foot - goof.tall(goof.people[key]) - 2)       # never off the screen
+                hd.mark_over(scene, x, top, factor, tick)
+                if goof.held and goof.held["key"] == key:      # no room above them: their cry goes beside
+                    shouts = [(h[0] + art.width(h[3]) // 2 + 24, h[1] + 8) + h[2:] if h[0] == int(x / 2) else h
+                              for h in shouts]
+                else:
+                    shouts = [(h[0], h[1] - mark_rise(app, gid, factor * 27)) + h[2:] if h[0] == int(x / 2) else h
+                              for h in shouts]
+        talk_heads += shouts
     dim = 0 if show else dimmer.level(app.cafe.data)
     hd.finish(scene, tick, styles, dimmer.LAMP[dim])
     if dim:                         # turn the room down, then let the candles have their say
@@ -465,6 +512,7 @@ def draw_room(app, s, arranging=False, show=None):
             x = 214 + n * 24 + (150 if n else 0)
             rect(s, x - 2, 28, 22, 22, CREAM, INK)
             s.blit(app.picture(g), (x, 30))
+            classic_mark(app, s, g, x + 9, 27)
     seats = cafe.seats()
     sitting = app.sitting(len(seats))
     occupants = {seats[n]: g for n, g in sitting.items()}
@@ -482,16 +530,18 @@ def draw_room(app, s, arranging=False, show=None):
                 x = p["x"] + side * 38 - 9
                 rect(s, x - 2, p["y"] - 18, 22, 22, GOLD if g["count"] > 1 else CREAM, INK)
                 s.blit(app.picture(g), (x, p["y"] - 16))
+                classic_mark(app, s, g, x + 9, p["y"] - 20)
                 pygame.draw.polygon(s, CREAM, [(x + 7, p["y"] + 4), (x + 11, p["y"] + 4), (x + 9, p["y"] + 7)])
                 art.handheld(s, p["x"] + (-22 if side < 0 else 2), p["y"] + 15, TEAL if side < 0 else GOLD)
                 if not arranging and app.screen is app.home:
                     d = life.doing(g["id"], app.tick, g.get("bring") or "")
                     if d["emote"]:
-                        bubble(s, x + 9, p["y"] - 22, d["emote"])
+                        bubble(s, x + 9, p["y"] - 22 - (12 if app.met(g["id"]) else 0), d["emote"])
     art.gate(s)
     waiting = app.guests.at_gate()
     for n, g in reversed(list(enumerate(waiting[:8]))):
         art.person(s, 262 - n * 26, 359, app.picture(g), (TEAL, ROSE, art.GREEN, GOLD)[n % 4])
+        classic_mark(app, s, g, 271 - n * 26, 357)
     if app.scene:
         see_off(app, s)
     else:
@@ -839,6 +889,10 @@ class ArrangeScreen(View):
             self.tool = None if self.tool == name else name
             if self.tool:
                 app.say(f"NOW PICK A PIECE TO {name.upper()}")
+        elif name == "look3d":
+            self.drop()
+            import lookaround
+            app.screen = lookaround.CafeLook(app, self)
         elif name == "layouts":
             self.drop()
             return app.action("layouts")
@@ -985,12 +1039,12 @@ class ArrangeScreen(View):
                ("TURN", TEAL if self.tool == "turn" else BTN, "turn"),
                ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
                ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("LAYOUTS", BTN, "layouts"),
-               ("DONE", WOOD, "done")]
-        left = 86
+               ("3D", BTN, "look3d"), ("DONE", WOOD, "done")]
+        left = 84
         for label, color, name in bar:
-            width = art.width(label) + 16
+            width = art.width(label) + 12
             self.button(left, 374, width, label, color, name, h=22)
-            left += width + 5
+            left += width + 4
         self.settle(was)
         self.draw_selection()
 
@@ -1120,7 +1174,7 @@ class CheatsScreen(View):
             data["awards"] = list(awards.KEYS)
             app.say("EVERY AWARD. NO SHAME.")
         elif name == "summon":
-            app.say("SOMEONE IS AT THE GATE" if app.pretend_visitor() else "NOBODY LEFT TO SUMMON")
+            app.say("SOMEONE DROPPED BY" if app.pretend_visitor() else "NOBODY LEFT TO SUMMON")
         app.save()
 
     def press(self, button):

@@ -38,6 +38,22 @@ MARKS = "abcdefghijklmnopqrstuvwx"      # a painted square is its colour's lette
 BRUSHES = ("small", "big", "ring", "stripe", "dots", "erase")
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")    # as date.weekday()
 PLAIN = .5                  # a fresh lump's width
+FRESH = .35                 # how uneven a fresh lump is: 0 is machine round, 1 is very homemade
+# what comes out of the cupboard as pots are made: (pots fired, what to call it, what it opens)
+LADDER = (
+    (1, "THE STRIPE BRUSH", (("brush", "stripe"),)),
+    (2, "BLACK, SLATE AND SILVER", (("colour", 11), ("colour", 12), ("colour", 13))),
+    (3, "THE WAVY RIM", (("lip", 3),)),
+    (4, "COCOA, SAND AND PEACH", (("colour", 14), ("colour", 15), ("colour", 16))),
+    (5, "THE DOTS BRUSH", (("brush", "dots"),)),
+    (6, "PAW FEET", (("foot", 3),)),
+    (7, "ORANGE, BUTTER AND LIME", (("colour", 17), ("colour", 18), ("colour", 19))),
+    (8, "THE POURING SPOUT", (("lip", 4),)),
+    (10, "THE TALL STAND", (("foot", 2),)),
+    (12, "TWO HANDLES", (("handles", 2),)),
+    (15, "FOREST, MINT AND LILAC", (("colour", 20), ("colour", 21), ("colour", 22))),
+    (20, "BERRY", (("colour", 23),)),
+)
 SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring feels
 
 
@@ -45,9 +61,23 @@ def default():
     return {"draft": None, "pots": [], "day": 5, "last_auction": ""}
 
 
+def needed(made, kind, key):
+    """How many more pots until this is yours to use; 0 if it already is."""
+    for at, _, things in LADDER:
+        if (kind, key) in things:
+            return max(0, at - made)
+    return 0
+
+
+def unlocked_at(made):
+    """What the pot that made the count `made` opened, or ""."""
+    return next((name for at, name, _ in LADDER if at == made), "")
+
+
 def new_pot():
     return {"id": secrets.token_hex(6), "shape": [PLAIN] * RINGS, "height": .75, "lip": 0, "foot": 0,
-            "handles": 0, "bands": [0] * BANDS, "paint": "", "where": "shelf"}
+            "handles": 0, "bands": [0] * BANDS, "paint": "", "where": "shelf",
+            "wobble": FRESH, "seed": secrets.randbelow(1000)}
 
 
 def _width(value):
@@ -80,6 +110,9 @@ def _pot(saved, used):
         paint = ""
     pot = {"id": key, "shape": shape, "height": _height(saved.get("height")), "bands": bands, "paint": paint,
            "where": "crate" if saved.get("where") == "crate" else "shelf"}
+    wobble, seed = saved.get("wobble"), saved.get("seed")
+    pot["wobble"] = float(min(1.0, max(0.0, wobble))) if type(wobble) in (int, float) and wobble == wobble else 0.0
+    pot["seed"] = seed if type(seed) is int and 0 <= seed < 1000 else 0
     spot = saved.get("x"), saved.get("z")
     if saved.get("where") in OUT and all(type(n) in (int, float) and -1000 < n < 1000 for n in spot):
         pot.update(where=saved["where"], x=float(spot[0]), z=float(spot[1]))
@@ -116,30 +149,38 @@ def push(pot, ring, amount):
         return
     amount = min(1.0, max(-1.0, amount))
     ring = min(RINGS - 1, max(0, int(ring)))
+    _rough(pot, abs(amount) * 1.2)
     for away, share in SPREAD:
         for i in {ring - away, ring + away}:
             if 0 <= i < RINGS:
                 pot["shape"][i] = round(min(HIGH, max(LOW, pot["shape"][i] + amount * share)), 4)
 
 
+def _rough(pot, amount):
+    """Every push leaves the clay a little less even. SMOOTH settles it."""
+    pot["wobble"] = round(min(1.0, pot.get("wobble", 0.0) + amount), 3)
+
+
 def stretch(pot, amount):
     """Taller (+) or shorter (-)."""
+    _rough(pot, abs(amount) * .5)
     pot["height"] = round(_height(pot["height"] + amount), 4)
 
 
 def smooth(pot):
     """Ease every ring toward its neighbours, keeping the foot and the mouth."""
     s = pot["shape"]
+    pot["wobble"] = round(pot.get("wobble", 0.0) * .45, 3)
     pot["shape"] = [s[0]] + [round((s[i - 1] + 2 * s[i] + s[i + 1]) / 4, 4) for i in range(1, RINGS - 1)] + [s[-1]]
 
 
 def preset(pot, name):
     shape, pot["height"], pot["lip"], pot["foot"], pot["handles"] = PRESETS[name]
-    pot["shape"] = list(shape)
+    pot["shape"], pot["wobble"] = list(shape), FRESH
 
 
 def snapshot(pot):
-    return {k: list(pot[k]) if isinstance(pot[k], list) else pot[k] for k in FORM}
+    return {k: list(pot[k]) if isinstance(pot[k], list) else pot[k] for k in FORM + ("wobble",)}
 
 
 def cells(pot):

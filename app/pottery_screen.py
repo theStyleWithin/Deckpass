@@ -1,6 +1,7 @@
 """The pottery on screen: the wheel, the shelf and the weekly auction. Calm: big buttons, plain words, no clock."""
 import datetime
 import math
+import random
 import time
 
 import pygame
@@ -66,7 +67,9 @@ class Form:
             f = at - i
             p0, p1, p2, p3 = (shape[min(rings - 1, max(0, i + d))] for d in (-1, 0, 1, 2))
             v = p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))
-            half.append(max(1.0, min(1.0, max(pottery.LOW, v)) * size * WIDE))
+            # hand-thrown: swells a touch here and there
+            swell = 1 + pot.get("wobble", 0.0) * .11 * math.sin(row / self.tall * 13 + pot.get("seed", 0) * 1.7)
+            half.append(max(1.0, min(1.0, max(pottery.LOW, v)) * size * WIDE * swell))
         if pot.get("lip") == 2:                         # flared
             start = self.tall * .82
             for row in range(int(start), self.tall):
@@ -75,18 +78,24 @@ class Form:
         self.stand = round(size * (0, .035, .11, .06)[pot.get("foot", 0)])
         self.floor = base_y - round(self.half[0] * ROUND)               # where the front of the foot rests
         self.base = self.floor - self.stand                             # the body's sides at the foot
+        lean = pot.get("wobble", 0.0) * size * .06                      # and leans off true as it rises
+        seed = pot.get("seed", 0)
+        self.shift = [round(lean * math.sin(row / self.tall * 5.5 + seed) * min(1, row / self.tall * 3))
+                      for row in range(self.tall)]
 
     def point(self, up, u):
         """The screen place `up` pixels up the pot, at u across it."""
-        w = self.half[min(self.tall - 1, max(0, int(up)))]
-        return (self.cx + u * w, self.base - up + w * ROUND * math.sqrt(max(0, 1 - u * u)))
+        row = min(self.tall - 1, max(0, int(up)))
+        w = self.half[row]
+        return (self.cx + self.shift[row] + u * w, self.base - up + w * ROUND * math.sqrt(max(0, 1 - u * u)))
 
     def find(self, x, y):
         """(pixels up, u) for a place on the screen. Either may be off the pot."""
         up = self.base - y
         for _ in range(4):
-            w = self.half[min(self.tall - 1, max(0, int(up)))]
-            u = (x - self.cx) / w
+            row = min(self.tall - 1, max(0, int(up)))
+            w = self.half[row]
+            u = (x - self.cx - self.shift[row]) / w
             up = self.base - y + w * ROUND * math.sqrt(max(0, 1 - u * u))
         return up, u
 
@@ -94,7 +103,8 @@ class Form:
 def draw_pot(surface, pot, cx, base_y, height):
     """A pot standing on (cx, base_y). `height` is the room a biggest pot takes, so any size keeps its shape."""
     key = (tuple(pot["shape"]), pot.get("height", 1.0), pot.get("lip", 0), pot.get("foot", 0),
-           pot.get("handles", 0), tuple(pot["bands"]), pot.get("paint") or "", height)
+           pot.get("handles", 0), tuple(pot["bands"]), pot.get("paint") or "", height,
+           pot.get("wobble", 0.0), pot.get("seed", 0))
     image = _pots.get(key)
     if image is None:                                   # drawn once, then copied
         if len(_pots) > 150:
@@ -138,7 +148,8 @@ def _render(s, pot, form):
         high, low = int(tall * .78), int(tall * .3)
         out = max(half[low:high + 1]) + size * .13
         a, d = form.point(high, side * .93), form.point(low, side * .93)
-        b, c = (cx + side * out, a[1] - size * .05), (cx + side * out, d[1])
+        hx = cx + form.shift[min(tall - 1, high)]
+        b, c = (hx + side * out, a[1] - size * .05), (hx + side * out, d[1])
         curve = [tuple((1 - t) ** 3 * a[i] + 3 * t * (1 - t) ** 2 * b[i] + 3 * t * t * (1 - t) * c[i] + t ** 3 * d[i]
                        for i in (0, 1)) for t in (n / 14 for n in range(15))]
         coat = colour_at(min(tall - 1, int(tall * .6)), side * .9)
@@ -169,7 +180,10 @@ def _render(s, pot, form):
             pygame.draw.circle(s, art._shade(clay, .8), at, r)
             pygame.draw.circle(s, INK, at, r, 1)
     edge = max(1, size // 100)
+    grooves = max(4, size // 18)                        # rings left by the potter's fingers
+    specks = random.Random(pot.get("seed", 0))          # and flecks in the clay, the same every time
     for row, w in enumerate(half):
+        mid = cx + form.shift[row]
         below, above = max(0, row - 5), min(tall - 1, row + 5)
         slope = (half[above] - half[below]) / max(1, above - below)
         norm = math.sqrt(1 + slope * slope)
@@ -184,19 +198,28 @@ def _render(s, pot, form):
                 continue
             front = math.sqrt(1 - u * u)
             tone = _tone(colour_at(row, u), u / norm, -slope / norm, front / norm)
-            s.fill(tone, (cx + x0, y + round(sag * front), x1 - x0, 2 if row else 1))
+            if size >= 60 and row % grooves == 0:
+                tone = art._shade(tone, .82)
+            elif size >= 60 and row % grooves == 1:
+                tone = art._shade(tone, 1.12)
+            s.fill(tone, (mid + x0, y + round(sag * front), x1 - x0, 2 if row else 1))
         under = half[row - 1] if row else 0
         over = half[row + 1] if row + 1 < tall else w
         step = min(w, max(edge, w - min(under, over))) if row else edge
-        s.fill(INK, (cx - w - 1, y, step + 1, 2))
-        s.fill(INK, (cx + w - step, y, step + 1, 2))
+        if size >= 60 and specks.random() < .45:
+            u = specks.uniform(-.85, .85)
+            at = (mid + round(u * w), y + round(sag * math.sqrt(1 - u * u)))
+            if 0 <= at[0] < s.get_width() and 0 <= at[1] < s.get_height():
+                s.fill(art._shade(s.get_at(at)[:3], .72), (at, (1 + size // 170,) * 2))
+        s.fill(INK, (mid - w - 1, y, step + 1, 2))
+        s.fill(INK, (mid + w - step, y, step + 1, 2))
     for x in range(-w0, w0 + 1):                        # the curve of the foot
-        s.fill(INK, (cx + x, form.base - 1 + round(w0 * ROUND * math.sqrt(1 - (x / w0) ** 2)), 1, edge + 1))
+        s.fill(INK, (cx + form.shift[0] + x, form.base - 1 + round(w0 * ROUND * math.sqrt(1 - (x / w0) ** 2)), 1, edge + 1))
     _mouth(s, form, lip, colour_at(tall - 1, 0))
 
 
 def _mouth(s, form, lip, coat):
-    cx, size, rim = form.cx, form.size, form.half[-1]
+    cx, size, rim = form.cx + form.shift[-1], form.size, form.half[-1]
     y, sag = form.base - form.tall, max(2, rim * ROUND)
     thick = max(1, size // 60) * (3 if lip == 1 else 1)
     wave = max(1, size // 45) if lip == 3 else 0
@@ -221,6 +244,12 @@ def _mouth(s, form, lip, coat):
     if size >= 40 and rim > 4:
         pygame.draw.arc(s, (255, 250, 236), (cx - outer + 2, y - sag, outer * 2 - 4, sag * 2 + thick // 2),
                         math.pi * 1.1, math.pi * 1.35, 1)
+
+
+def padlock(s, x, y):
+    pygame.draw.arc(s, GOLD, (x + 1, y, 7, 10), 0, math.pi, 2)
+    s.fill(GOLD, (x, y + 5, 9, 7))
+    s.fill(INK, (x + 4, y + 7, 1, 3))
 
 
 class PotteryScreen(View):
@@ -290,7 +319,36 @@ class PotteryScreen(View):
     def hands(self, up):
         self.ring = min(pottery.RINGS - 1, max(0, self.ring + up))
 
+    def made(self):
+        """Pots fired so far. The free and infinite cheats open the whole cupboard."""
+        cafe = self.app.cafe
+        if cafe.cheat("free") or cafe.cheat("infinite"):
+            return 10 ** 6
+        return cafe.data["deeds"].get("pots_made", 0)
+
+    def locked(self, kind, key):
+        """True, and says how to earn it, if this is still in the cupboard."""
+        more = pottery.needed(self.made(), kind, key)
+        if more:
+            self.note = f"MAKE {more} MORE POT{'S' * (more > 1)} TO UNLOCK THAT"
+        return bool(more)
+
+    def next_colour(self, step):
+        colour = self.colour
+        for _ in pottery.COLOURS:
+            colour = (colour + step) % len(pottery.COLOURS)
+            if not pottery.needed(self.made(), "colour", colour):
+                break
+        self.pick(colour)
+
+    def next_brush(self):
+        names = [key for key, _ in BRUSHES]
+        at = names.index(self.brush)
+        self.brush = next(n for n in names[at + 1:] + names if not pottery.needed(self.made(), "brush", n))
+
     def pick(self, colour):
+        if self.locked("colour", colour % len(pottery.COLOURS)):
+            return
         self.colour = colour % len(pottery.COLOURS)
         if self.brush == "erase":                       # a colour was asked for: put the eraser down
             self.brush = "big"
@@ -389,7 +447,7 @@ class PotteryScreen(View):
         if self.view == "shape":
             self.widen(NUDGE * step)
         elif self.view == "paint":
-            self.pick(self.colour + step)
+            self.next_colour(step)
         elif self.view in ("shelf", "auction"):
             self.page -= step
 
@@ -453,10 +511,9 @@ class PotteryScreen(View):
             elif button == "x":
                 self.act("undo")
             elif button == "y":
-                names = [key for key, _ in BRUSHES]
-                self.brush = names[(names.index(self.brush) + 1) % len(names)]
+                self.next_brush()
             elif button in ("l", "r"):
-                self.pick(self.colour + (1 if button == "r" else -1))
+                self.next_colour(1 if button == "r" else -1)
         elif button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
         else:
@@ -498,7 +555,8 @@ class PotteryScreen(View):
         elif name == "colour":
             self.pick(arg)
         elif name == "brush":
-            self.brush = arg
+            if not self.locked("brush", arg):
+                self.brush = arg
         elif name == "all":
             self.change(pottery.fill, 0 if self.brush == "erase" else self.colour)
         elif name == "more":
@@ -512,7 +570,10 @@ class PotteryScreen(View):
             self.change(pottery.preset, arg)
         elif name == "style":
             key, names = next(s for s in pottery.STYLES if s[0] == arg)
-            self.change(lambda pot: pot.update({key: (pot[key] + 1) % len(names)}))
+            now = self.draft()[key]
+            following = next(n % len(names) for n in range(now + 1, now + 1 + len(names))
+                             if not pottery.needed(self.made(), key, n % len(names)))
+            self.change(lambda pot: pot.update({key: following}))
         elif name == "fire":
             self.fire()
         elif name == "shelf":
@@ -766,6 +827,9 @@ class PotteryScreen(View):
             x, y = SIDE + 1 + (i % 4) * 37, 51 + (i // 4) * 26
             rect(s, x, y, 35, 24, INK)
             s.fill(rgb, (x + 2, y + 2, 31, 20))
+            if pottery.needed(self.made(), "colour", i):
+                s.fill((74, 62, 70), (x + 2, y + 2, 31, 20))
+                padlock(s, x + 13, y + 6)
             if i == self.colour and self.brush != "erase":
                 pygame.draw.rect(s, INK, (x - 2, y - 2, 39, 28), 4)
                 pygame.draw.rect(s, WHITE, (x - 1, y - 1, 37, 26), 2)
@@ -773,6 +837,8 @@ class PotteryScreen(View):
         for i, (name, label) in enumerate(BRUSHES):
             self.big(SIDE + (i % 2) * 76, 211 + (i // 2) * 33, 72, label,
                      TEAL if name == self.brush else WOOD, "brush", name, h=29)
+            if pottery.needed(self.made(), "brush", name):
+                padlock(s, SIDE + (i % 2) * 76 + 60, 217 + (i // 2) * 33)
         self.big(SIDE, 312, 72, "FILL ALL", ROSE, "all", h=29)
         self.big(SIDE + 76, 312, 72, "UNDO", BTN, "undo", h=29)
         self.big(8, 350, 112, "< BACK", BTN, "back", h=28)
@@ -814,7 +880,9 @@ class PotteryScreen(View):
     def draw_done(self, s):
         self.outside(s)
         self.plate(320, 6, "ALL FINISHED!", GOLD)
-        self.plate(320, 28, "WHAT A LOVELY POT. WHERE SHALL IT GO?")
+        opened = pottery.unlocked_at(self.app.cafe.data["deeds"].get("pots_made", 0))
+        self.plate(320, 28, f"NEW! YOU UNLOCKED {opened}" if opened else "WHAT A LOVELY POT. WHERE SHALL IT GO?",
+                   GOLD if opened else CREAM)
         pot = self.find(self.shown)
         if pot:
             draw_pot(s, pot, 320, 300, 200)

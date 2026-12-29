@@ -25,7 +25,9 @@ import looks
 import smash
 import roam
 import solid
+import land
 import state
+import townsfolk
 import vista
 from art import CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
@@ -52,6 +54,7 @@ WALLS = ("front", "left", "right")
 SIDE_WIDE, SIDE_PANE = 288, (64, 48, 160, 100)          # a side wall's picture, and its window
 PEER_FROM = (200.0, 440.0)                  # where each window looks in from, across the cafe
 COMING, NOTICING = 120, 45                  # frames: her shortest walk out, and hearing you first
+LOOK_IN = 600                  # frames seated before she comes out unasked
 MAKING = 60                                 # and inside, getting it ready
 REACH, FAR_REACH = 66, 130
 STEEP = {"third": 165.0, "first": 235.0, "free": 222.0}       # a level look, out over the valley
@@ -273,7 +276,7 @@ def scallops(s, wide, awning):
         pygame.draw.circle(s, AWNINGS[awning], (x + 11, 18), 11)
 
 
-def front(phase, boards="wood", awning="red"):
+def front(phase, boards="wood", awning="red", name="CAFE"):
     """The cafe seen from the patio: boards, trim, the door, and two holes to look in through."""
     def draw(s):
         night = phase in ("night", "sunset")
@@ -285,11 +288,14 @@ def front(phase, boards="wood", awning="red"):
         s.fill(INK, (296, 62, 48, 56)); s.fill((255, 204, 120) if night else (176, 214, 236), (299, 65, 42, 50))
         s.fill(INK, (318, 65, 4, 50)); s.fill(INK, (299, 88, 42, 4))
         pygame.draw.circle(s, GOLD, (343, 136), 4)
-        s.fill(INK, (290, 22, 60, 22)); s.fill((60, 140, 104), (292, 24, 56, 18))
-        art.center(s, 320, 28, "CAFE", CREAM, 2)
+        label = art.fit(name, 24)                           # the cafe's own name, over its door
+        wide = max(76, art.width(label) + 20)
+        s.fill(INK, (320 - wide // 2 - 2, 14, wide + 4, 25)); s.fill(GOLD, (320 - wide // 2, 16, wide, 21))
+        s.fill((60, 140, 104), (320 - wide // 2 + 2, 18, wide - 4, 17))
+        art.center(s, 320, 22, label, CREAM, 2)
         for pane in PANES:
             frame(s, pane)
-    key = "front", phase, boards, awning
+    key = "front", phase, boards, awning, name
     if key not in _made:
         _made[key] = pygame.Surface((640, 200))
         draw(_made[key])
@@ -759,6 +765,7 @@ class PorchScreen(roam.RoamScreen):
         self.hopper.reset()
         self.card, self.left, self.chew = True, roam.eat.MOUTHFULS, 0
         self.seat, self.picking, self.focus = chair, False, 2
+        self.checked, self.waited = False, 0
         self.x, self.z = chair[0], chair[1] + 3
         self.yaw, self.horizon = self.face(), SEATED[self.mode]
 
@@ -857,6 +864,16 @@ class PorchScreen(roam.RoamScreen):
         if n <= 1:
             self.visit = {"notice": ["coming", self.trip], "coming": ["offer", 0], "going": None}[what]
 
+    def look_in(self):
+        """Sit a while without ringing and she comes out anyway: everyone gets served. Once a sitting."""
+        if not self.seat or self.guest:
+            return
+        self.waited += 1
+        if self.waited < LOOK_IN or self.checked or self.coming or self.visit or self.serving \
+                or floor.YOU in self.app.floor.served:
+            return
+        self.checked, self.visit = True, ["notice", NOTICING]
+
     def linger(self):
         """Time out here, and whether you have sat back long enough to take in the view."""
         now = time.monotonic()
@@ -892,6 +909,7 @@ class PorchScreen(roam.RoamScreen):
             self.score(self.app.chess_table)
             return
         self.visiting()
+        self.look_in()
         self.purring = max(0, self.purring - 1)
         self.nipped = max(0, self.nipped - 1)       # worn out, it goes back to sleep
         self.greeting()
@@ -1242,9 +1260,10 @@ class PorchScreen(roam.RoamScreen):
     def painted(self, wall, phase):
         """A wall's picture, windows filled in or broken."""
         look = self.plan()["styles"]["boards"], self.plan()["styles"]["awning"]
-        key = wall, phase, look
+        name = "THEIR CAFE" if self.guest else self.app.me.cafe_name()
+        key = wall, phase, look, name
         if key not in self.glass:
-            picture = (front(phase, *look) if wall == "front" else side(*look)).copy()
+            picture = (front(phase, *look, name) if wall == "front" else side(*look)).copy()
             spots = [(n, self.peer[n], PANES[n]) for n in (0, 1)] if wall == "front" else \
                 [(0, pygame.transform.smoothscale(self.peer[wall == "right"], SIDE_PANE[2:]), SIDE_PANE)]
             for n, seen, (x, y, w, h_) in spots:
@@ -1403,6 +1422,7 @@ class PorchScreen(roam.RoamScreen):
                 says.append(RESTING + (68, None, "NOT MY SHIFT. JUST ENJOYING THE VIEW."))
         cup = self.app.floor.served.get(floor.YOU)
         chair = art.CHAIRS[plan["styles"]["chairs"]]
+        out_here = [] if self.guest else list(self.app.town.outside)        # townsfolk taking the air
         n = -1
         for p in plan["pieces"]:
             x, z, kind = float(p["x"]), float(p["y"]), p["kind"]
@@ -1428,6 +1448,15 @@ class PorchScreen(roam.RoamScreen):
             parts.append(sprite(hd.bell(), 29, *self.swung(mine, -24 if n == CHESS else 10)))
             for side in (-1, 1):
                 out.append((x + side * CHAIR, z - 4, solid.Chair(self, x + side * CHAIR, z - 4, chair, (-side, 0))))
+            taken = self.seat and abs(self.seat[0] - x) < 90 and abs(self.seat[1] - z) < 60
+            if out_here and n not in (CHESS, JOURNAL) and not taken:
+                key = out_here.pop(0)
+                person = townsfolk.PEOPLE[key]
+                seat_x = x - CHAIR
+                out.append((seat_x, z - 1, [sprite(hd.figure(person["look"], sit=True), 27, 0, 8)]))
+                parts.append(sprite(hd.served(person["order"]), 28, -14, 33))
+                if math.dist((self.x, self.z), (seat_x, z)) < 90:
+                    says.append((seat_x, z, 68, None, person["lines"][self.app.tick // 150 % len(person["lines"])]))
             out.append((x, z, parts))
         out.append((*STEPS, solid.Box(self, *STEPS, signpost(), 56, solid.DEPTH["signpost"], (0, 1))))
         if self.potting():
@@ -1499,6 +1528,7 @@ class PorchScreen(roam.RoamScreen):
         self.view = self.camera()
         s, tick = self.picture, self.app.tick
         s.fill((0, 0, 0, 0))
+        land.draw(s, self.view, self.horizon, roam.LENS, roam.TURN, clock.phase(), clock.season(), self.app.tick)
         self.ground(s)
         self.facade(s)
         self.shards(s, True)

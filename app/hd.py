@@ -25,6 +25,7 @@ LAYERS = ([f"floor_{n}" for n in art.FLOORS] + [f"wall_{n}" for n in art.WALLS]
           + [f"counter_{n}" for n in range(3)]
           + [f"curtain_{n}" for n, colour in art.CURTAINS.items() if colour] + ["gate", "chandelier", "vignette"])
 GOLD_D, GOLD_L = (150, 106, 60), (255, 214, 120)
+INK = avatar.INK
 LAMPS = {"amber": (255, 170, 70), "blue": (110, 170, 255), "pink": (255, 130, 190), "green": (110, 240, 130),
          "violet": (180, 120, 255), "white": (230, 232, 255), "red": (255, 90, 80), "aqua": (90, 240, 230)}
 _cache = {}
@@ -604,3 +605,22 @@ def dim(styles):
         return soft
 
     return made(("dim", tuple(sorted(styles.items())), clock.phase(), clock.season()), make)
+
+
+def handheld_mark():
+    """A little retro handheld that floats over someone you really met by passing."""
+    def make():
+        s = surf(19, 10)
+        s.fill(INK, (1, 0, 17, 10)); s.fill(INK, (0, 2, 19, 6))
+        s.fill((70, 74, 90), (1, 1, 17, 8))
+        s.fill((120, 220, 210), (6, 2, 7, 5)); s.fill((220, 250, 240), (7, 3, 2, 1))
+        s.fill(INK, (2, 3, 3, 1)); s.fill(INK, (3, 2, 1, 3))            # D-pad
+        s.fill((240, 120, 130), (15, 2, 1, 1)); s.fill((250, 210, 90), (14, 4, 1, 1))
+        s.set_at((3, 7), (170, 176, 190)); s.set_at((15, 7), (170, 176, 190))       # the sticks
+        return s
+    return ("handheld mark",), make
+
+
+def mark_over(s, sx, head, factor, tick):
+    """Bob it over a head; factor is screen pixels to one sprite pixel."""
+    stand(s, *handheld_mark(), sx, head - 3 - (tick // 8 % 2) * 2, max(2.0, factor))

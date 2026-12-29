@@ -545,7 +545,7 @@ class Screens(View):
                 ("hide_machine", "HIDE MY DEVICE AND OS", "YOUR CARD SAYS NEITHER")]
         shown = [r for r in rows]
         if d["child"] or d["role"] in ("child", "parent"):      # a parent's choice, account by account
-            shown.append(("simulated", "SIMULATED PASSING", "PRETEND VISITORS, FAMILY GAMES"))
+            shown.append(("simulated", "SIMULATED PASSING", "ONLY THE CAFE'S OWN CAST VISITS"))
         if d["child"] or d["role"] == "child":
             shown.append(("cheats_ok", "ALLOW CHEATS", "BUILT-IN ONLY. NEVER MODS."))
             shown.append(("punch_ok", "ALLOW ROUGH PLAY", "PUNCH, LIFT, THROW AND SMASH"))

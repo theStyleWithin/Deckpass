@@ -13,7 +13,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import numpy as np  # noqa: E402
 import pygame  # noqa: E402
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates  # noqa: E402
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates, median_filter  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "hd"
 S = int(os.environ.get("VISTA_S", 2))   # painted two to the plan unit, then brought down to the size shown
@@ -377,6 +377,34 @@ class Painting:
         m = (cover * gaps)[..., None]
         region = self.img[a:b, cols % W]
         self.img[a:b, cols % W] = region + (colour - region) * m
+        if size >= 26 * S and veil < .06:           # close enough to tell one leaf from the next
+            self.leaves(cols, a, cover, shade, size, light, dark)
+
+    def leaves(self, cols, top, cover, shade, size, light, dark):
+        """Pointed leaves over a near crown, treated like the grass: flat tones, inked round, a lit edge."""
+        rng = np.random.default_rng(int(cols[0]) % 100000 + top)    # its own, so the rest of the picture stays put
+        ys, xs = np.nonzero(cover > .55)
+        if not len(ys):
+            return
+        tones = ((dark, .45), (light, .62), (light, 1.0))
+        inked = [pygame.Surface((W, H)) for _ in tones]
+        sheets = [pygame.Surface((W, H)) for _ in tones]
+        picked = np.sort(rng.choice(len(ys), min(len(ys), int((size / S) * 3.2)), replace=False))     # top first
+        long = max(5.0, size * .068)
+        for i in picked:
+            x, y = float(cols[xs[i]] % W), float(top + ys[i])
+            tone = int(np.clip(shade[ys[i], xs[i]] * 3 + rng.uniform(-.7, .7), 0, 2))
+            angle = math.pi / 2 + rng.uniform(-1.1, 1.1) + (x - cols[len(cols) // 2] % W) / size * -1.2
+            ax, ay = math.cos(angle) * long, math.sin(angle) * long
+            shape = [(x - ax / 2, y - ay / 2), (x - ay * .3, y + ax * .3), (x + ax / 2, y + ay / 2), (x + ay * .3, y - ax * .3)]
+            pygame.draw.polygon(inked[tone], (255, 255, 255), shape)
+            pygame.draw.lines(inked[tone], (255, 255, 255), True, shape, 2 * S)
+            pygame.draw.polygon(sheets[tone], (255, 255, 255), shape)
+        ink = self.lit(dark, .05)
+        for sheet, edge, (colour, sun) in zip(sheets, inked, tones):
+            for layer, paint, strength in ((edge, ink, .7), (sheet, np.clip(self.lit(colour, sun) * 1.04, 0, 1), 1.0)):
+                mask = pygame.surfarray.pixels3d(layer)[..., 0].T.astype(np.float32) / 255
+                self.put(mask * strength, paint.astype(np.float32))
 
     def hill(self, base, tall, cells, veil, light=1.0):
         line = base * S - self.noise.line(cells, 3) * tall * S
@@ -733,6 +761,8 @@ class Painting:
         if self.season == "winter":
             tones = (((138, 122, 112), .5), ((178, 162, 138), .7), ((236, 240, 250), .95))
         sheets = [pygame.Surface((W, H)) for _ in tones]
+        inked = [pygame.Surface((W, H)) for _ in tones]     # the same blades a little fatter, for their outline
+        glints = pygame.Surface((W, H))                     # the lit edge of the front ones
         for x, y in roots:
             for k in range(int(self.rng.integers(3, 6))):
                 tone = min(2, int(self.rng.random() * 2.2 + (k > 1) * .8))
@@ -743,13 +773,23 @@ class Painting:
                 shape = [(bx - half, y), (bx + lean * .3 - half * .6, y - h * .55), (bx + lean, y - h),
                          (bx + lean * .3 + half * .6, y - h * .55), (bx + half, y)]
                 for dx in ((-W, 0, W) if not 60 * S < bx < W - 60 * S else (0,)):
-                    pygame.draw.polygon(sheets[tone], (255, 255, 255), [(float(px + dx), float(py)) for px, py in shape])
-        for sheet, (colour, sun) in zip(sheets, tones):
-            mask = pygame.surfarray.pixels3d(sheet)[..., 0].T.astype(np.float32) / 255
+                    points = [(float(px + dx), float(py)) for px, py in shape]
+                    pygame.draw.polygon(sheets[tone], (255, 255, 255), points)
+                    pygame.draw.polygon(inked[tone], (255, 255, 255), points)
+                    pygame.draw.lines(inked[tone], (255, 255, 255), False, points, 2 * S)
+                    if tone == 2:
+                        pygame.draw.line(glints, (255, 255, 255), points[1], points[2], S)
+        dark_ink = self.lit(self.q["grass"][1], .08) if self.season != "winter" else self.lit((110, 110, 140), .3)
+        for n, (sheet, edge, (colour, sun)) in enumerate(zip(sheets, inked, tones)):
             c = self.lit(colour, sun)
             if sun == 1.0:
                 c = np.clip(c * 1.03, 0, 1)
-            self.put(mask, (c + (self.haze - c) * veil).astype(np.float32))
+            for layer, shade, strength in ((edge, dark_ink, .6), (sheet, c, 1.0)):
+                mask = pygame.surfarray.pixels3d(layer)[..., 0].T.astype(np.float32) / 255
+                self.put(mask * strength * (1 - veil), (shade + (self.haze - shade) * veil).astype(np.float32))
+        tip = np.clip(self.lit(self.q["grass"][0], 1.0) * 1.22 + .05, 0, 1)
+        mask = pygame.surfarray.pixels3d(glints)[..., 0].T.astype(np.float32) / 255
+        self.put(mask * (1 - veil), (tip + (self.haze - tip) * veil).astype(np.float32))
 
     def meadow(self, line, count, deep, tall, wide, veil):
         """Tufts over a hill, from its crest down, drawn far to near."""
@@ -859,14 +899,14 @@ class Painting:
         near = self.hill(HZ + 132, 34, 7, 0, 1.06)
         self.depth(HZ + 118, HZ + 150, .22)
         self.bank(near, -3, 420)
-        self.meadow(near, 2600, 50, 8.5, 1.1, .02)
+        self.meadow(near, 3000, 50, 11, 1.4, .02)
         self.wood(near, 70, 30, .03, 16)
         front = self.hill(HZ + 176, 36, 5, 0, .96)
         self.stones(near, 34, 4, 9, 14)
         self.stones(front, 22, 6, 18, 40)
-        self.meadow(front, 2100, 86, 15, 1.5, 0)
+        self.meadow(front, 2000, 86, 22, 2.1, 0)
         self.flowers(4200, HZ + 122, HIGH - 4)
-        self.meadow(front + 30 * S, 900, 56, 11, 1.2, 0)
+        self.meadow(front + 30 * S, 900, 56, 16, 1.7, 0)
         self.shade_foot(HZ + 168)
         for x, size in ((150, 96), (505, 112), (1215, 90), (1520, 104), (1800, 88), (2210, 110), (2560, 92)):
             y = front[int(x * S) % W] / S + 34
@@ -893,8 +933,25 @@ class Painting:
         img = np.clip(img, 0, 1)
         soft = gaussian_filter(img, (.8, .8, 0))
         img = np.clip(img + (img - soft) * .55, 0, 1)    # crisper
+        img = cel(img)
         big = pygame.surfarray.make_surface((img * 255).astype(np.uint8).swapaxes(0, 1))
         return pygame.transform.smoothscale(big, OUT_SIZE)
+
+
+def cel(img, bands=5):
+    """Cel shading: light falls in flat bands, and edges get an inked line, as in a drawn cartoon."""
+    weight = np.array((.3, .59, .11), np.float32)
+    flat = median_filter(img, size=(S + 1, S + 1, 1))       # smooths brushwork, keeps edges sharp
+    lum = flat @ weight
+    steps = lum * bands
+    banded = (np.floor(steps) + np.clip((steps % 1 - .5) * 8 + .5, 0, 1)) / bands
+    out = flat * ((banded + .04) / (lum + .04))[..., None]
+    soft = gaussian_filter(lum, .45 * S)
+    gy, gx = np.gradient(soft)
+    near = np.clip((np.arange(H, dtype=np.float32)[:, None] - HZ * S) / (130 * S), .2, 1)     # faint far off
+    ink = np.clip((np.hypot(gx, gy) * S - .11) * 7, 0, 1) * .8 * near
+    out = out * (1 - ink[..., None]) + np.array((.12, .09, .20), np.float32) * ink[..., None]
+    return np.clip(out, 0, 1).astype(np.float32)
 
 
 def main():

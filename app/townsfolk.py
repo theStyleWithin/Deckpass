@@ -1,0 +1,101 @@
+"""The townsfolk: the game's own regulars, who drop in when it has been quiet for a while.
+
+They are made with the avatar maker's parts. They are not people you passed: they carry no card,
+never count as a visit and never wear the handheld marker. Real guests always come first for a
+chair. No drawing in this file.
+"""
+import random
+
+import life
+
+FPS = 30
+QUIET = 45 * FPS            # this long with nobody real arriving, and one of them drops in
+BETWEEN = 25 * FPS          # then another, not all at once
+STAY = 150 * FPS            # how long they linger indoors
+PATIO = 120 * FPS           # and outside afterwards, for those who like the air
+INDOORS, OUTDOORS = 3, 2    # never a crowd
+
+
+def look(skin, hair, colour, eyes, top, legs, hat=0, outfit=0, glasses=0, back=0, shoes=0):
+    return {"skin": skin, "hair": hair, "colour": colour, "eyes": eyes, "top": top, "legs": legs, "hat": hat,
+            "outfit": outfit, "glasses": glasses, "back": back, "shoes": shoes, "ears": 0, "frame": 0}
+
+
+def who(n, name, order, outside, figure, lines, bye):
+    return f"town-{n:02x}", {"name": name, "order": order, "outside": outside, "look": figure,
+                             "lines": [f"{line}" for line in lines], "bye": bye}
+
+
+PEOPLE = dict((
+    who(1, "PIP", "COOKIE", False, look(0, 7, 12, 2, 12, 16, hat=19, outfit=5, shoes=9),
+        ["OH OH! GUESS WHAT, PEACHY?", "BEST DAY EVER, PEACHY!", "A COOKIE FIXES EVERYTHING!"], "BYE BYE, PEACHY!"),
+    who(2, "OTTO", "COFFEE", True, look(1, 11, 4, 5, 22, 6, hat=15, outfit=8, glasses=1, shoes=1),
+        ["HMPH. GOOD COFFEE.", "BACK IN MY DAY, HARRUMPH...", "QUIET. JUST HOW I LIKE IT."], "HMPH. SAME TIME TOMORROW."),
+    who(3, "JUNIPER", "MINT TEA", True, look(3, 15, 16, 3, 19, 5, hat=28, outfit=13, shoes=11),
+        ["THE CLOUDS LOOK SOFT, MM-HMM...", "I NAMED MY TEACUP.", "DO PLANTS DREAM, MM-HMM?"], "DRIFTING HOME NOW..."),
+    who(4, "MARLOW", "SANDWICH", True, look(4, 16, 0, 1, 10, 17, hat=8, outfit=9, shoes=2),
+        ["ONE MORE LAP, CHAMP!", "FUEL UP, CHAMP!", "I RAN HERE. TWICE."], "RACE YOU HOME, CHAMP!"),
+    who(5, "BEATRIX", "CAKE", False, look(2, 2, 3, 7, 5, 20, hat=22, outfit=4, glasses=6, shoes=6),
+        ["SIMPLY DIVINE, DARLING.", "ONE MUST HAVE CAKE, DARLING.", "THAT CHANDELIER! APPROVED."], "TA-TA, DARLING."),
+    who(6, "FELIX", "COCOA", False, look(5, 4, 5, 8, 18, 8, hat=3, outfit=2, back=1, shoes=4),
+        ["BRO, SAVE POINT VIBES.", "JUST ONE MORE LEVEL, BRO.", "COCOA BUFF: ACTIVE."], "LOGGING OFF. LATER, BRO."),
+))
+for key, person in PEOPLE.items():
+    life.OWN[key] = (person["lines"], ["heart", "note", "dots", "spark"])
+
+
+class Town:
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self.inside = {}        # id -> {"since", "seat"}
+        self.outside = {}       # id -> tick they head home
+        self.quiet = 0          # the tick someone real last turned up, or was waiting
+        self.next = 0
+
+    def seated(self, taken, seats, mine):
+        """{seat: them}, on chairs no real guest or the player has."""
+        out = {}
+        free = [n for n in range(seats) if n not in taken and n != mine]
+        for key, visit in self.inside.items():
+            seat = visit["seat"] if visit["seat"] in free else free[0] if free else None
+            if seat is None:
+                continue
+            free.remove(seat)
+            visit["seat"] = seat
+            out[seat] = {"id": key, "town": True, "count": 1, "look": PEOPLE[key]["look"]}
+        return out
+
+    def step(self, tick, floor, free, waiting, chairs):
+        """free: chairs nobody has. waiting: real people at the gate. chairs: a call giving {id: where}."""
+        if waiting:
+            self.quiet = tick
+        for key in [k for k, until in self.outside.items() if tick >= until]:
+            del self.outside[key]
+        for key in floor.departed:
+            visit = self.inside.pop(key, None)         # only one the cat girl has served takes it outside
+            if visit and visit.get("had") and PEOPLE[key]["outside"] and len(self.outside) < OUTDOORS:
+                self.outside[key] = tick + PATIO
+        floor.departed.clear()
+        here = chairs()
+        for key in [k for k in self.inside if k not in here]:       # a real guest needed the chair
+            del self.inside[key]
+        busy = floor.entering or floor.going        # one at a time through the door
+        for key, visit in self.inside.items():
+            stayed = tick - visit["since"]
+            if key in floor.served:
+                visit["had"] = True
+            if not busy and key in here and stayed >= STAY and (visit.get("had") or stayed >= STAY * 8) \
+                    and floor.leave(key, here[key], tick, PEOPLE[key]["bye"]):
+                return
+        # one chair is always left over, for you or for someone real
+        if busy or waiting or free < 2 or len(self.inside) >= INDOORS or tick - self.quiet < QUIET or tick < self.next:
+            return
+        away = [k for k in PEOPLE if k not in self.inside and k not in self.outside]
+        if away:
+            key = random.choice(away)
+            self.inside[key] = {"since": tick, "seat": None}
+            self.next = tick + BETWEEN
+            floor.arrive(key, 1, tick)
+            floor.wants[key] = PEOPLE[key]["order"]

@@ -128,6 +128,10 @@ class PorchArrange(View):
             self.tool = None if self.tool == name else name
             if self.tool:
                 self.app.say(f"NOW PICK A PIECE TO {name.upper()}")
+        elif name == "look3d":
+            self.drop()
+            import lookaround
+            self.app.screen = lookaround.PatioLook(self.app, self)
         elif name == "done":
             self.drop()
             self.app.save()
@@ -316,9 +320,9 @@ class PorchArrange(View):
             center(s, 39, 290 + n * 15, line, WOOD_L)
         self.panel(CATEGORIES[self.category])
         rect(s, 80, 368, 480, 32, (30, 22, 40)); rect(s, 80, 368, 480, 2, GOLD)
-        left = 140
+        left = 112
         for label, colour, name in (("UNDO", BTN, "undo"), ("TURN", TEAL if self.tool == "turn" else BTN, "turn"), ("PAINT", TEAL if self.tool == "paint" else BTN, "paint"),
-                                    ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("DONE", WOOD, "done")):
+                                    ("STORE", GOLD if self.tool == "store" else ROSE, "store"), ("3D", BTN, "look3d"), ("DONE", WOOD, "done")):
             width = art.width(label) + 30
             self.button(left, 374, width, label, colour, name, h=22)
             left += width + 12

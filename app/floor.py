@@ -26,6 +26,7 @@ SERVES = ["HERE YOU GO! ENJOY!", "MADE WITH CARE!", "CAREFUL, IT'S WARM!"]
 CHEER = ["HAVE A LOVELY STAY!", "SO HAPPY YOU'RE HERE!", "NEED ANYTHING? JUST ASK!", "WHAT A COZY DAY!",
          "DON'T MIND THOSE TWO!"]
 YOU = "you"                 # the player, when they take a chair
+EXTRA = "town-"             # how the townsfolk's ids start: they wait behind everyone real
 BOSS = {"ask": ["WHAT CAN I GET YOU, BOSS?", "HI BOSS! HUNGRY?"], "serve": ["HERE YOU GO, BOSS!", "MADE WITH CARE, BOSS!"], "thanked": ["THANKS, BOSS! YOU MADE MY DAY!"]}
 PATIENT = FPS * 10          # how long she waits to hear how you liked it
 SWEET = ["AW, YOU'RE SO SWEET!", "YOU MADE MY DAY!", "ANY TIME! I MEAN IT!"]
@@ -47,6 +48,12 @@ def near(a, b, along_x=False, along_y=False):
 def way_in(chair):
     x, y = chair
     return [DOOR, (UP, y + OUT), (x, y + OUT), (x, y)]
+
+
+def way_out(chair):
+    """Down the other side of the aisle, further from the table, so nobody meets those coming in."""
+    x, y = chair
+    return [(x, y), (x, y + BACK), (DOWN, y + BACK), (DOWN, DOOR[1])]
 
 
 def beside(chair, person=None):
@@ -98,6 +105,9 @@ class Walker:
         spot, _ = self.ahead()
         dx, dy = spot[0] - self.x, spot[1] - self.y
         forward = (other[0] - self.x) * dx + (other[1] - self.y) * dy > 0
+        end = self.points[self.next]        # whoever is past where I turn or stop is not in my way
+        if (other[0] - end[0]) * dx + (other[1] - end[1]) * dy > 0 and not near(end, other):
+            return False
         return forward and near(spot, other, abs(dx) > abs(dy), abs(dy) >= abs(dx))
 
 
@@ -120,11 +130,16 @@ class Floor:
         self.served = {}        # person -> what was brought to them
         self.wants = {}         # person -> what they asked for, when they chose it themselves
         self.held = set()       # picked up by the player
+        self.going = set()      # on their way out
+        self.departed = []      # gone through the door since last asked
+        self.byes = {}          # what they call out as they go
         self.returning = set()  # walking back after being put down (not newcomers)
 
     def lift(self, key):
         """The player picks someone up: the floor forgets where they were going."""
         self.held.add(key)
+        self.going.discard(key)
+        self.byes.pop(key, None)
         self.walkers.pop(key, None)
         self.entering.pop(key, None)
         self.returning.discard(key)
@@ -149,6 +164,20 @@ class Floor:
         self.walkers[key] = Walker(between(point, chair), GUEST_SPEED * self.pace)
         return True
 
+    def leave(self, person, chair, tick, bye=""):
+        """Up from their chair and out by the door. False while the waitress or an errand has them."""
+        if person in self.entering or person in self.held or self.trip and self.trip["person"] == person \
+                or self.job and self.job["person"] == person:
+            return False
+        self.queue = [(p, v) for p, v in self.queue if p != person]
+        self.served.pop(person, None)
+        self.entering[person] = tick
+        self.going.add(person)
+        self.returning.add(person)          # the doorman does not nod on the way out
+        self.byes[person] = (None, bye)
+        self.walkers[person] = Walker(way_out(chair), GUEST_SPEED * self.pace)
+        return True
+
     def arrive(self, person, visit, tick):
         """The doorman let them in."""
         if person in self.entering or any(p == person for p, _ in self.queue) or \
@@ -159,14 +188,21 @@ class Floor:
         last = max(self.entering.values(), default=tick - FPS)
         self.entering[person] = max(tick, last + FPS * 2 // 3)      # one after another
         self.returning.discard(person)
-        self.queue.append((person, visit))
         self.served.pop(person, None)
+        if person.startswith(EXTRA):
+            self.queue.append((person, visit))
+            return
+        # someone real: in ahead of any townsfolk still waiting, at the door and for the waitress
+        first = next((n for n, (p, _) in enumerate(self.queue) if p.startswith(EXTRA)), len(self.queue))
+        self.queue.insert(first, (person, visit))
+        for p in [p for p in self.entering if p.startswith(EXTRA) and p not in self.walkers]:
+            self.entering[p] = self.entering.pop(p)
 
     def call(self, tick):
         """You rang your bell: she comes over to ask."""
         self.cancel(YOU)
         self.rang = True
-        self.queue.insert(0, (YOU, tick))
+        self.first(YOU, tick)
 
     def called(self):
         """She has heard you and is not yet at your table."""
@@ -187,6 +223,17 @@ class Floor:
             return
         self.cancel(person)
         self.wants[person] = item
+        self.first(person, tick)
+
+    def first(self, person, tick):
+        """To the front of the line. For you she also turns back from someone she has not reached yet; they
+        keep the next place and what they wanted. An order already taken she sees through first."""
+        job = self.job
+        if person == YOU and job and job["person"] != YOU and job["phase"] == "go":
+            self.queue.insert(0, (job["person"], tick))
+            self.wants[job["person"]] = job["item"]
+            self.job = None
+            self.walkers.pop("waitress", None)
         self.queue.insert(0, (person, tick))
 
     def cancel(self, person):
@@ -297,11 +344,13 @@ class Floor:
         self.now = tick
         for person in [p for p in self.entering if p not in chairs]:
             self.returning.discard(person)
+            self.going.discard(person)
+            self.byes.pop(person, None)
             del self.entering[person]
             self.walkers.pop(person, None)
         for person in [p for p in self.entering if p in self.walkers]:
             w = self.walkers[person]
-            if w.points[-1] != chairs[person]:          # the chair was moved
+            if person not in self.going and w.points[-1] != chairs[person]:          # the chair was moved
                 self.walkers[person] = Walker(between(w.at, chairs[person]), GUEST_SPEED * self.pace)
         self._door(tick, chairs)
         self.queue = [(p, v) for p, v in self.queue if p in chairs]
@@ -343,7 +392,11 @@ class Floor:
 
     def _arrivals(self, tick, chairs, serving=True):
         for person in [p for p in self.entering if p in self.walkers and self.walkers[p].done]:
-            del self.entering[person], self.walkers[person]     # sat down
+            del self.entering[person], self.walkers[person]     # sat down, or gone
+            if person in self.going:
+                self.going.discard(person)
+                self.byes.pop(person, None)
+                self.departed.append(person)
             self.returning.discard(person)
         t = self.trip
         if t:
@@ -359,7 +412,7 @@ class Floor:
                 self.trip = None
         w = self.walkers.get("waitress")
         arrived = bool(w and w.done)
-        if arrived:
+        if arrived and serving:         # or she would forget she got there while her guest is in the air
             del self.walkers["waitress"]
         job = self.job
         if not job or not serving:
@@ -392,6 +445,9 @@ class Floor:
 
     def words(self):
         """{"waitress" | "barista" | person: (emote, words)} to show right now."""
+        return {**self._service_words(), **self.byes}
+
+    def _service_words(self):
         job = self.job
         if not job:
             return {}

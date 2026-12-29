@@ -57,6 +57,7 @@ import playtime  # noqa: E402
 import hardware  # noqa: E402
 import recipes  # noqa: E402
 import shifts  # noqa: E402
+import townsfolk  # noqa: E402
 from library import Library  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
@@ -347,6 +348,7 @@ class App:
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
         self.chef = chef.Chef()     # the pastry chef's routine, wherever you are looking
         self.shift = shifts.Shifts()        # which of the two doormen is on
+        self.town = townsfolk.Town()        # the built-in visitors
         self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
         self.antics.can_lift = self.punching_allowed
@@ -577,6 +579,9 @@ class App:
             self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player, self.button_name)
         elif name == "book":
             self.screen = BookScreen(self, self.screen)
+        elif name == "card" and arg in townsfolk.PEOPLE:
+            person = townsfolk.PEOPLE[arg]
+            self.say(f"{person['name']}: {person['lines'][self.tick // 90 % len(person['lines'])]}")
         elif name == "card" and self.guest(arg):
             self.screen = CardScreen(self, arg, self.screen)
         elif name == "greet":
@@ -657,6 +662,8 @@ class App:
 
     def sitting(self, seats):
         away = {g["id"] for g in self.staff() + self.guests.at_gate()}
+        if self.hd_on():                    # pretend visitors are the cast: they come and go as townsfolk
+            away |= {g["id"] for g in self.everyone() if g.get("simulated")}
         there = seating([g for g in self.everyone() if g["id"] not in away], seats)
         mine = self.my_seat
         if mine is not None and mine in there:          # you have that chair: they take another
@@ -664,6 +671,8 @@ class App:
             moved = there.pop(mine)
             if free is not None:
                 there[free] = moved
+        if self.hd_on():                    # townsfolk take only what is left
+            there.update(self.town.seated(there, seats, mine))
         return there
 
     # ---- the gate -------------------------------------------------------------
@@ -703,8 +712,22 @@ class App:
 
     def come_in(self, g):
         """Past the doorman: they walk to a seat and the waitress takes their order."""
+        if g.get("simulated"):
+            key = simulate.townsperson(g["id"])
+            if key and self.hd_on() and key not in self.town.inside and len(self.town.inside) < townsfolk.INDOORS:
+                self.town.outside.pop(key, None)
+                self.town.inside[key] = {"since": self.floor_clock, "seat": None}
+                self.floor.arrive(key, g["count"], self.floor_clock)
+                self.floor.wants[key] = townsfolk.PEOPLE[key]["order"]
+            return
+        self.town.quiet = self.floor_clock
         if self.hd_on():
             self.floor.arrive(g["id"], g["count"], self.floor_clock)
+
+    def met(self, person):
+        """Is this someone real, met by passing? Not a pretend visitor or one of the townsfolk."""
+        g = self.guest(person)
+        return bool(g and not g.get("simulated"))
 
     def chairs(self):
         """{person: where their chair is}, for everyone who has one."""
@@ -805,10 +828,15 @@ class App:
         """Service goes on while the cafe is in view, and waits while a menu is open."""
         if not self.hd_on():
             self.floor.clear()
+            self.town.clear()
         elif self.chosen and not self.screens and (
                 self.screen is self.home or isinstance(self.screen, RoamScreen) and not self.screen.guest):
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
+            seats = len(self.cafe.seats())
+            free = seats - len(self.sitting(seats)) - (self.my_seat is not None)
+            self.town.step(self.floor_clock, self.floor, free,
+                           [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs)
             self.floor.step(self.floor_clock, self.chairs())
             self.shift.step()
             roam = self.screen if isinstance(self.screen, RoamScreen) else None
@@ -907,14 +935,16 @@ class App:
         return self.me.data["done"] and self.me.data["rough"] and self.rough_permitted()
 
     def pretend_visitor(self):
-        """One made-up visitor at the gate, from the game's own lists. False if there is nobody new."""
+        """One of the cast drops by; the doorman waves them straight in. False if there is nobody new."""
         data = simulate.next_visitor(list(self.guests.all.values()), time.strftime("%Y-%m-%d"),
                                      self.me.blocked_ids())
         if not data or data["id"] in self.me.blocked_ids():
             return False
         g, counted = self.guests.meet(data)
-        g.update(simulated=True, revealed=True, approved=True)
+        g.update(simulated=True, revealed=True, approved=True, waiting=False)   # not real: no gate for them
         self.save_guests()
+        self.come_in(g)
+        self.settle([g])
         self.announce(g, counted)
         if counted and self.data["notify"]:
             self.play_chime()
@@ -1017,7 +1047,7 @@ class App:
             who = "".join(c if c in art.FONT else "?" for c in name) if name else "A REGULAR"
             self.news.append(f"{who} IS BACK! {ordinal(g['count'])} VISIT")
         else:
-            self.news.append("SOMEONE IS AT THE GATE")
+            self.news.append(f"{name} DROPPED BY" if g.get("simulated") and name else "SOMEONE IS AT THE GATE")
         del self.news[:-4]
         for a in self.addons:
             a.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})

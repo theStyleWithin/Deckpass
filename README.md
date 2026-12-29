@@ -50,7 +50,7 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 
 **Play time:** `FAMILY`, then `PLAY TIME`, shows how long your child had Deckpass open. It does not count other games. Your child is told that a grown-up can see it.
 
-**Simulated passing (optional):** want your child's cafe to have visitors without meeting strangers' cards first? Open that account's parental controls (`FAMILY`, then `SETTINGS`, or the `PARENT` tab under `SETTINGS` for your own or a child-mode device) and turn on `SIMULATED PASSING`. Up to 3 pretend visitors a day arrive while the game is open, with made-up names and family-friendly game names from a fixed list. They are labelled `SIMULATED`, only the account you switch it on for gets them, and they count for coins, stamps and achievements. It does not turn real passing off: use `PASSING: OFF` if you want only pretend visitors. Turning it off stops new ones; those already seated stay.
+**Simulated passing (optional):** want your child's cafe to have visitors without meeting strangers' cards first? Open that account's parental controls (`FAMILY`, then `SETTINGS`, or the `PARENT` tab under `SETTINGS` for your own or a child-mode device) and turn on `SIMULATED PASSING`. Only the cafe's own cast visits (Pip, Otto, Juniper, Marlow, Beatrix and Felix): up to 3 a day drop by while the game is open, and the doorman waves them straight in, with family-friendly game names from a fixed list. They are labelled `SIMULATED`, only the account you switch it on for gets them, and they count for coins, stamps and achievements. It does not turn real passing off: use `PASSING: OFF` if you want only pretend visitors. Turning it off stops new ones at the gate.
 
 **Child settings:** `FAMILY`, then `SETTINGS`. **Removing a child:** `FAMILY`, `PLAY TIME`, then `REMOVE PROFILE` twice. This deletes their cafe too. Adult and parent profiles can't be removed in the game yet.
 
@@ -103,6 +103,8 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 
 - **A view while you work.** You throw pots out on the patio, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
 - **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
+- **Made by hand.** Every push leaves the clay a little uneven, so no two pots match. **SMOOTH** settles it.
+- **A cupboard that fills.** Stripe and dots brushes, more colours, wavy and spouted rims, paw feet, a stand and a second handle open as you fire pots. The free and infinite cheats open everything.
 - **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits.
 - **On the walls.** Kept pots also go up on display shelves between the cafe's windows and on the kitchen walls, newest first.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
@@ -222,6 +224,7 @@ The right trackpad moves a pointer: press or tap it to click, hold it pressed to
 
 The door by the doorman, marked **PATIO**, opens onto an outdoor lounge that wraps round the cafe in a U: a wide deck across the front and a walk down each side (never behind the kitchen), with the painted fantasy valley all the way round. It is made for winding down after a game. The valley has banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
 
+- **Everyone gets served.** The cat girl reaches every guest; you go to the front of her line. Sit a while on the patio without ringing and she comes out anyway.
 - **Spring:** blossom and petals, and rain at night.
 - **Summer:** deep green, with fireflies after dark.
 - **Autumn:** gold and red, falling leaves and rain.
@@ -339,6 +342,12 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 ### Make it yours
 
 **Lounge and arcade:** a couch and a lounge chair, and an arcade corner with pinball, a claw machine, air hockey and a racing cabinet, all under DECOR. A new cafe starts with two tables a side.
+
+**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. People you really pass always come first, and only they get the little handheld floating over their heads.
+
+**Solid ground:** past the patio rails the cafe stands on a wooded shore that runs out to the lake, and changes with the season and hour. A few deer graze out there.
+
+**Look in 3D:** press **3D** in CUSTOM (cafe or patio) to fly round what you are arranging. Y flips through ready-made angles (front, the sides, from above, eye level), and B carries on arranging.
 
 **Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
 
