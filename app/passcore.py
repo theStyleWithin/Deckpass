@@ -52,6 +52,7 @@ class Passer:
         self.on_visitor = None   # told how many have arrived today
         self.stage = "connect"   # how far the latest meeting got, for DEBUG MODE
         self.debugging, self.said_state = False, None
+        self.drops, self.resume, self.fell = 0, 0.0, -1e9     # signal lost, and how long to leave it
 
     def note(self, message, out_loud=True):
         if out_loud:
@@ -223,10 +224,13 @@ class Passer:
             self.status("BLUETOOTH BLOCKED" if self.denied else "BLUETOOTH OFF")
             return
         why = self.active and await self.lapsed()
-        if why:
-            self.note(f"Bluetooth forgot us ({why}): putting our signal back")
-            if not await self.restore():
-                await self.stop()
+        if why:     # everything down, scan first, then up again: never re-registered under a running scan
+            wait = self.back_off()
+            self.note(f"Bluetooth forgot us ({why}): starting over" + (f" in {wait} s" if wait else ""))
+            await self.stop()
+        if not self.active and time.monotonic() < self.resume:
+            self.status("NO BLUETOOTH")             # true for now: nothing is going out
+            return
         if not self.active:
             await self.start()
             self.note("passing on: advertising and looking")
@@ -242,9 +246,19 @@ class Passer:
         """Why the radio no longer has us, or "" if it does."""
         return ""
 
-    async def restore(self):
-        """Put back what was lost without dropping the rest. False: start over instead."""
-        return False
+    def back_off(self):
+        """Seconds to leave Bluetooth alone: none the first time, then longer each time it drops again soon."""
+        now = time.monotonic()
+        if now - self.fell > 180:                   # it had been holding: that run is forgotten
+            self.drops = 0
+        self.drops, self.fell = self.drops + 1, now
+        wait = 0 if self.drops == 1 else min(120, 15 * 2 ** (self.drops - 2))
+        self.resume = now + wait
+        return wait
+
+    async def why_dropped(self):
+        """What the system says about a Bluetooth failure, for DEBUG MODE."""
+        return ""
 
     def due_again(self, device):
         return time.monotonic() - self.tried.get(device, -1e9) >= AGAIN_AFTER
@@ -267,6 +281,10 @@ class Passer:
                 why = f"passing paused: {type(e).__name__}: {e}"
                 if why != said:     # once is enough: the log must not grow all day
                     self.note(f"PASS = FALSE: {why}")
+                    system = debuglog.on() and await self.why_dropped()
+                    if system:
+                        self.note(f"the system's Bluetooth log:\n{system}", False)
+                self.back_off()
                 said = why
                 await self.stop()
                 await self.check_radio()

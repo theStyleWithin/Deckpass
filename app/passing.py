@@ -5,6 +5,7 @@ it says who it is, reads the peer's signed card in pieces and leaves it in the
 inbox for the cafe to pick up. No internet, no root.
 """
 import asyncio
+import re
 import subprocess
 import time
 
@@ -23,6 +24,9 @@ from tray import Tray
 APP = "/org/deckpass/app"
 ADVERT = APP + "/advert"
 
+
+TROUBLE = re.compile(r"(?i)segfault|core.?dump|sig(segv|abrt)|abort|assert|fail|error|advertis|"
+                     r"bluetooth daemon|stopp|start(ed|ing) bluetooth|terminat")
 
 class Service(ServiceInterface):
     def __init__(self):
@@ -237,27 +241,24 @@ class Helper(passcore.Passer):
         if slept is not None and self.drift - slept > 30:
             return "this machine slept"
         manager = (await self.objects()).get(self.adapter, {}).get("org.bluez.LEAdvertisingManager1", {})
-        if "ActiveInstances" in manager and manager["ActiveInstances"].value == 0:
+        gone = "ActiveInstances" in manager and manager["ActiveInstances"].value == 0
+        self.silent = self.silent + 1 if gone else 0
+        if self.silent >= 2:                        # twice running: a moment's gap is not a loss
+            self.silent = 0
             return "no signal is going out"
         return ""
 
-    async def restore(self):
-        """The signal again, leaving the scan and anyone connected to us alone."""
-        path = self.adapter
-        self.advert.released = False
-        self.drops += 1
-        await self.quietly(path, "org.bluez.LEAdvertisingManager1", "UnregisterAdvertisement", "o", [ADVERT])
-        # still registered unless BlueZ restarted, and then this says AlreadyExists
-        await self.quietly(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
-        try:
-            await self.call(path, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
-                            "oa{sv}", [ADVERT, {}])
-        except Exception as e:
-            self.note(f"could not put our signal back: {type(e).__name__}: {e}")
-            return False
-        await self.quietly(path, "org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}", [{
-            "Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE])}])
-        return True
+    async def why_dropped(self):
+        def read():
+            try:
+                ran = subprocess.run(["journalctl", "-u", "bluetooth", "-o", "cat", "--no-pager", "--since", "-90s"],
+                                     capture_output=True, text=True, timeout=8)
+            except (OSError, subprocess.SubprocessError) as e:
+                return f"could not be read: {type(e).__name__}"
+            # only what tells of a failure: other devices' names stay out of the report
+            told = [line[:200] for line in ran.stdout.splitlines() if TROUBLE.search(line)]
+            return "\n".join(told[-12:]) or "nothing about a failure that this user may read"
+        return await asyncio.to_thread(read)
 
     async def characteristics(self, device):
         for _ in range(40):
@@ -298,9 +299,9 @@ class Helper(passcore.Passer):
                 pass
 
     # ---- looking around ------------------------------------------------------
+    silent = 0                  # checks running with no signal going out
     scanned = -1e9
     started = None
-    drops = 0                   # times the signal had to be put back
     heard, ours_heard = (), ()  # everything picked up since starting, and which were Deckpass
 
     def summary(self, objects):
@@ -313,7 +314,7 @@ class Helper(passcore.Passer):
         signals = [d["RSSI"].value for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value]
         self.note(f"since starting {round((time.monotonic() - self.started) / 60)} min ago: "
                   f"{len(self.heard)} devices heard, {len(self.ours_heard)} running Deckpass; "
-                  f"signal put back {self.drops} times"
+                  f"signal lost {self.drops} times lately"
                   + (f"; strongest Deckpass signal now {max(signals)}" if signals else ""), False)
         self.note(f"scan: {len(near)} Bluetooth devices in range, {ours} running Deckpass; "
                   f"advertising {value('org.bluez.LEAdvertisingManager1', 'ActiveInstances')}, "
