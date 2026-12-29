@@ -201,6 +201,8 @@ The other patio table has your game journal on it, by one of its chairs: sit the
 
 ### Debug mode (for testers)
 
+On Linux, if the system's Bluetooth service drops while DEBUG is on, the report also keeps the lines of its log that tell of the failure, where your account may read them.
+
 Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and it gains detail as each version needs it.
 
 The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see once a minute (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version, the kind of device (Steam Deck, PC and so on), the system and its version, the Bluetooth software version and, on Linux, Game Mode or desktop mode. It keeps logging from the background while passing runs, until you switch it off again.
