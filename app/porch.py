@@ -935,6 +935,9 @@ class PorchScreen(roam.RoamScreen):
                 self.boings[name] = pygame.mixer.Sound(buffer=make(freq, channels).tobytes())
             self.boings[name].play()
 
+    def level(self):
+        self.horizon, self.height = STEEP["free"], 110.0
+
     def near(self, at):
         return math.hypot(at[0] - self.x, at[1] - self.z) <= (REACH if self.mode == "third" else FAR_REACH)
 
@@ -1079,6 +1082,7 @@ class PorchScreen(roam.RoamScreen):
             self.by_the_cat()
         elif name == "cafe" and self.near(CAFE_DOOR):
             self.brawl.clear()
+            self.back.hush = roam.SETTLE
             self.app.screen = self.back
         elif name == "home" and self.near(STEPS):
             self.asking, self.picking, self.drag, self.focus = True, False, None, 0

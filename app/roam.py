@@ -11,6 +11,7 @@ import random
 import pygame
 
 import art
+import buttonmap
 import avatar
 import awards
 import bakecase
@@ -55,6 +56,11 @@ SEATED_EYES = 46
 SEATED_BEHIND, SEATED_UP = 235, 138
 EYES = 58                       # how high you see from in first person
 PACE, SWING = 4.6, 0.065        # walking and turning, a frame
+DEAD = .25                      # how far a stick moves before it counts, so a worn one does not drift
+SETTLE = 8                      # frames a button's new job is shown before a press counts for it
+EASE = .3                       # how quickly the free camera gets up to speed and stops
+FLY = (1.0, 1.0, .8, .8, .85)   # and its share of the usual walk, walk, turn, tilt and lift
+LEVEL = 150.0                   # where the free camera looks when it is set level again
 DOORMAN_AT, DOOR_GATE = (376, 362), 396
 STAFF_AT = ((250, 76), (390, 76), (320, 70))
 BEHIND, UP = 170, 108           # where the camera follows you from in third person
@@ -63,6 +69,24 @@ SHOULDER = 46                   # and how far to your right, so you do not hide 
 
 def clamp(v, low, high):
     return max(low, min(high, v))
+
+
+def stick(x, y):
+    """A stick past its dead zone, starting gently from nothing instead of jumping."""
+    far = math.hypot(x, y)
+    if far <= DEAD:
+        return 0.0, 0.0
+    k = min(1.0, (far - DEAD) / (1 - DEAD)) / far
+    return x * k, y * k
+
+
+def look(x, y):
+    """The looking stick: turning does not tilt by mistake, and small pushes are fine aim."""
+    if abs(y) < abs(x) * .5:
+        y = 0
+    elif abs(x) < abs(y) * .5:
+        x = 0
+    return tuple(math.copysign(abs(v) ** 1.5, v) for v in stick(x, y))
 
 
 class Room:
@@ -208,6 +232,12 @@ class RoamScreen(View):
         self.asking = False                     # the door is open and wants an answer
         self.picking = False                    # you have D-padded to a button, so A presses it
         self.context = ()                       # what is on offer just now, besides leaving
+        self.lit, self.lit_was, self.lit_at = None, None, -SETTLE  # what X does, what it did, since when
+        self.swapped_at = -SETTLE               # when the choices at your table were last changed
+        self.hush = 0                           # frames after coming through a door that X waits
+        self.drawn_at = 0                       # when you last saw the buttons
+        self.acted = False                      # you pressed something since then
+        self.glide, self.glided_at = [0.0] * 5, 0       # how fast the free camera is going
         self.petting = None                     # [frames so far, her answer] while you pat her
         self.petted = None                      # her last answer, so she does not repeat it
         self.bonked = {}                        # key -> [frames ago, times in a row, what they say]
@@ -254,25 +284,39 @@ class RoamScreen(View):
         tilt = keys[pygame.K_f] - keys[pygame.K_r]
         rise = keys[pygame.K_e] - keys[pygame.K_q]
         for pad in self.app.pads.values():
-            def axis(which):
-                v = pad.get_axis(which) / 32767
-                return v if abs(v) > .25 else 0
-            forward -= axis(pygame.CONTROLLER_AXIS_LEFTY)
-            side += axis(pygame.CONTROLLER_AXIS_LEFTX)
-            turn += axis(pygame.CONTROLLER_AXIS_RIGHTX)
-            tilt += axis(pygame.CONTROLLER_AXIS_RIGHTY)
+            axis = lambda which: pad.get_axis(which) / 32767
+            x, y = stick(axis(pygame.CONTROLLER_AXIS_LEFTX), axis(pygame.CONTROLLER_AXIS_LEFTY))
+            side, forward = side + x, forward - y
+            x, y = look(axis(pygame.CONTROLLER_AXIS_RIGHTX), axis(pygame.CONTROLLER_AXIS_RIGHTY))
+            turn, tilt = turn + x, tilt + y
         rise += self.app.held("r") - self.app.held("l")
         return tuple(clamp(v, -1, 1) for v in (forward, side, turn, tilt, rise))
+
+    def eased(self, wanted):
+        """The free camera picks up speed and slows down softly."""
+        if self.app.tick - self.glided_at > 1:          # back from another screen: stood still
+            self.glide = [0.0] * 5
+        self.glided_at = self.app.tick
+        for n, (want, share) in enumerate(zip(wanted, FLY)):
+            self.glide[n] += (want * share - self.glide[n]) * EASE
+            if not want and abs(self.glide[n]) < .06:
+                self.glide[n] = 0.0
+        return self.glide
+
+    def level(self):
+        """Free camera: look straight again, from the usual height. You stay where you are."""
+        self.horizon, self.height = LEVEL, 110.0
 
     def step(self):
         forward, side, turn, tilt, rise = self.controls()
         if self.asking:                         # stood in the doorway: the stick picks, it does not walk
             forward = side = turn = tilt = rise = 0
-        if forward or side or turn:             # off you go: A is for jumping again
+        if forward or side or turn or tilt:     # off you go: A is for jumping again
             self.picking = False
         if self.seat:                           # you can look around, not wander off
             forward = side = rise = 0
         self.since += 1
+        self.hush = max(0, self.hush - 1)
         if self.leaving:                        # stood at the door, being waved off
             self.leaving += 1
             forward = side = turn = tilt = rise = 0
@@ -281,6 +325,10 @@ class RoamScreen(View):
                 return
         if self.seat and not self.paid and floor.YOU in self.app.floor.served:
             self.settle()
+        if self.mode == "free" and not (self.asking or self.leaving):
+            forward, side, turn, tilt, rise = self.eased((forward, side, turn, tilt, rise))
+        else:
+            self.glide = [0.0] * 5
         self.chew = max(0, self.chew - 1)
         self.mmm = max(0, self.mmm - 1)
         self.yaw = (self.yaw + turn * SWING) % math.tau
@@ -803,6 +851,7 @@ class RoamScreen(View):
         self.brawl.clear()
         self.drag = self.pressed = None
         self.app.screen = kitchen.KitchenScreen(self.app, self)
+        self.app.screen.hush = SETTLE
 
     peered = False
     way = "FRONT DOOR: PORCH"               # how the hint says where to go
@@ -816,6 +865,7 @@ class RoamScreen(View):
         self.drag = self.pressed = None
         self.picking = False
         self.app.screen = porch.PorchScreen(self.app, self)
+        self.app.screen.hush = SETTLE
 
     # ---- the door out ----------------------------------------------------------
     def near_door(self):
@@ -991,12 +1041,27 @@ class RoamScreen(View):
             View.move(self, dx, dy)
         elif any(self.controls()[:3]):
             return                              # that was a stick or an arrow key, walking
-        elif self.picking:
-            View.move(self, dx, dy)
-        elif self.buttons:                      # first press: to what is on offer, else along the top
-            self.picking, self.focus = True, 1 if len(self.buttons) > 1 else 0
+        else:
+            self.pick(dx, dy)
+
+    def pick(self, dx, dy):
+        """D-pad on foot. Left, right and down only choose among what is on offer by your feet, so a
+        bumped pad never leaves A sitting on the camera or CUSTOM; it takes UP to reach those."""
+        offers = [i for i, (box, _, _) in enumerate(self.buttons) if box.y == H - 52]
+        top = [i for i, (box, _, _) in enumerate(self.buttons) if box.y < 40]
+        row = next((r for r in (offers, top) if self.picking and self.focus in r), None)
+        if dy < 0 and row is not top and top:
+            self.picking, self.focus = True, top[0]
+        elif row is top and dy > 0:
+            self.picking, self.focus = bool(offers), offers[0] if offers else 0
+        elif row:
+            way = 1 if dx + dy > 0 else -1
+            self.focus = row[(row.index(self.focus) + way) % len(row)]
+        elif offers:
+            self.picking, self.focus = True, offers[0]
 
     def act(self, name, arg=None):
+        self.acted = True
         if name == "door" and self.near_door() and not self.guest:
             self.step_out()
         elif name == "door" and self.near_door():
@@ -1068,6 +1133,7 @@ class RoamScreen(View):
         self.app.screen = screen
 
     def press(self, button):
+        self.acted = True
         if self.leaving:
             if button in ("a", "b", "start"):
                 self.depart()
@@ -1087,12 +1153,17 @@ class RoamScreen(View):
         elif button in ("b", "start"):          # never a way out by accident: that is what the door is for
             self.app.say(self.lost)
         elif button == "a" and self.seat:
-            if len(self.buttons) > 2:
+            if len(self.buttons) > 2 and self.since - self.swapped_at >= SETTLE:
                 View.press(self, "a")
         elif button == "a" and self.picking:
             View.press(self, "a")
+        elif button == "x" and self.changed_under_you():
+            pass                                # it meant something else a moment ago: press again
         elif button == "x" and self.offers():
             self.act(self.offers()[0][2])
+        elif button == "rs" and self.mode == "free" and not self.seat:
+            if not any(self.controls()[2:4]):   # not a click made by leaning on the looking stick
+                self.level()
         elif button == "y":                     # the one button for the camera
             self.act("view")
         elif button == "a":                     # and A is only ever the jump (the free camera has no feet)
@@ -1104,7 +1175,24 @@ class RoamScreen(View):
         elif button in ("l", "r") and self.mode != "free":      # that hand; up there they are the lift
             self.throw(-1 if button == "l" else 1)
 
+    def first_offer(self):
+        offers = self.offers()
+        return offers[0][2] if offers else None
+
+    def changed_under_you(self):
+        """Has X only just taken on a new job? Then this press was meant for the old one."""
+        if self.hush:
+            return True
+        now = self.first_offer()
+        if now == self.lit and self.since - self.lit_at >= SETTLE:
+            return False
+        was = self.lit if now != self.lit else self.lit_was
+        if was is None:                         # something just came into reach: fine, unless mid-punch
+            return now is not None and self.brawl.swing is not None
+        return was != now
+
     def tap(self, pos):
+        self.acted = True
         if self.at(pos) is None:
             self.drag = self.pressed = pos
         else:
@@ -1766,8 +1854,11 @@ class RoamScreen(View):
         if self.mode == "free":
             up, down = self.app.button_name("r"), self.app.button_name("l")
             keys = self.app.pad_kind() == "keyboard"
-            moves = "MOVE: ARROWS   TURN: A D" if keys else "MOVE: STICK   TURN: RIGHT STICK"
-            hint = f"{moves}   UP: {up}   DOWN: {down}   " + self.way
+            moves = "MOVE: ARROWS  TURN: A D" if keys else "MOVE: STICK  LOOK: R STICK"
+            level = "M" if keys else buttonmap.names(self.app.pad_kind())["rs"].replace(" CLICK", "")
+            hint = f"{moves}  UP: {up}  DOWN: {down}  LEVEL: {level}"
+            if art.width(f"{hint}  {self.way}") < 624:          # long button names leave no room
+                hint += f"  {self.way}"
         if self.leaving:
             hint = f"SEE YOU SOON!   {self.app.button_name('b')}: GO NOW"
         if self.picking:
@@ -1790,7 +1881,13 @@ class RoamScreen(View):
         self.corner_buttons()
         offer = tuple(b[1:] for b in self.buttons[2:]) if self.seat else ()
         if offer != self.offer:                         # new choices: start on the first of them
+            if offer and self.offer and not self.acted and self.since - self.drawn_at <= 2:   # not by you
+                self.swapped_at = self.since
             self.offer, self.focus = offer, 2
+        lit = None if self.seat else self.first_offer()
+        if lit != self.lit:
+            self.lit_was, self.lit, self.lit_at = self.lit, lit, self.since
+        self.drawn_at, self.acted = self.since, False
         context = () if self.seat else tuple(b[1] for b in self.buttons[1:])
         if context != self.context:                     # what you had picked may be gone
             self.context, self.picking = context, False

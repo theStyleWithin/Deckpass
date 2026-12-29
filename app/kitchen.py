@@ -318,7 +318,7 @@ class KitchenScreen(roam.RoamScreen):
             self.mode, self.x, self.z, self.yaw, self.horizon, self.height = self.before
             self.x, self.z = self.around(self.x, self.z)
             self.app.save()
-        self.picking, self.drag = False, None
+        self.picking, self.drag, self.glide = False, None, [0.0] * 5
 
     def custom(self):
         self.arrange(True)
@@ -519,6 +519,7 @@ class KitchenScreen(roam.RoamScreen):
             self.cook()
         elif name == "cafe" and self.near_way_back():
             self.brawl.clear()
+            self.back.hush = roam.SETTLE
             self.app.screen = self.back
         elif name == "view":
             super().act(name, arg)

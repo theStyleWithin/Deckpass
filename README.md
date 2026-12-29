@@ -270,7 +270,7 @@ If you share your cafe on your profile card, your porch goes with it: a visitor'
 
 ### On-screen buttons
 
-While walking about, the sticks (or the arrow keys, with A and D to turn) move you about, and the **D-pad** picks buttons on the screen, such as PAT HER or SIT DOWN; **A** presses the one you picked. Move again and A goes back to jumping.
+While walking about, the sticks (or the arrow keys, with A and D to turn) move you about, and the **D-pad** picks among the buttons at your feet, such as PAT HER or SIT DOWN (press **up** to reach the camera and CUSTOM buttons at the top); **A** presses the one you picked. Move or look and A goes back to jumping. If what **X** would do has only just changed, that press is ignored, so a late press does nothing by mistake. In the free camera the sticks ease in and out, turning does not tilt by accident, and clicking the right stick (**R3**, or M on a keyboard) sets the view level again.
 
 ### Customer mode
 
