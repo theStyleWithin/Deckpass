@@ -148,6 +148,7 @@ class Helper(passcore.Passer):
             await self.unregister()
             raise
         self.active = True
+        self.scanned = max(self.scanned, time.monotonic() - 45)     # first report after 15 s of looking
 
     async def find_adapter(self):
         """(path, switched on) of the Bluetooth adapter, or (None, False)."""
@@ -231,10 +232,31 @@ class Helper(passcore.Passer):
     async def lapsed(self):
         """Has BlueZ forgotten us: restarted, reset the adapter, or the machine slept?"""
         slept, self.drift = self.drift, time.time() - time.monotonic()      # only one clock runs in sleep
-        if self.advert and self.advert.released or slept is not None and self.drift - slept > 30:
-            return True
+        if self.advert and self.advert.released:
+            return "it let go of our signal"
+        if slept is not None and self.drift - slept > 30:
+            return "this machine slept"
         manager = (await self.objects()).get(self.adapter, {}).get("org.bluez.LEAdvertisingManager1", {})
-        return "ActiveInstances" in manager and manager["ActiveInstances"].value == 0
+        if "ActiveInstances" in manager and manager["ActiveInstances"].value == 0:
+            return "no signal is going out"
+        return ""
+
+    async def restore(self):
+        """The signal again, leaving the scan and anyone connected to us alone."""
+        path = self.adapter
+        self.advert.released = False
+        await self.quietly(path, "org.bluez.LEAdvertisingManager1", "UnregisterAdvertisement", "o", [ADVERT])
+        # still registered unless BlueZ restarted, and then this says AlreadyExists
+        await self.quietly(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
+        try:
+            await self.call(path, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
+                            "oa{sv}", [ADVERT, {}])
+        except Exception as e:
+            self.note(f"could not put our signal back: {type(e).__name__}: {e}")
+            return False
+        await self.quietly(path, "org.bluez.Adapter1", "SetDiscoveryFilter", "a{sv}", [{
+            "Transport": Variant("s", "le"), "UUIDs": Variant("as", [SERVICE])}])
+        return True
 
     async def characteristics(self, device):
         for _ in range(40):

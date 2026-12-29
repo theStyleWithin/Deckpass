@@ -222,9 +222,11 @@ class Passer:
             await self.stop()
             self.status("BLUETOOTH BLOCKED" if self.denied else "BLUETOOTH OFF")
             return
-        if self.active and await self.lapsed():
-            self.note("Bluetooth forgot us: registering again")
-            await self.stop()
+        why = self.active and await self.lapsed()
+        if why:
+            self.note(f"Bluetooth forgot us ({why}): putting our signal back")
+            if not await self.restore():
+                await self.stop()
         if not self.active:
             await self.start()
             self.note("passing on: advertising and looking")
@@ -237,6 +239,11 @@ class Passer:
             self.tried.clear()
 
     async def lapsed(self):
+        """Why the radio no longer has us, or "" if it does."""
+        return ""
+
+    async def restore(self):
+        """Put back what was lost without dropping the rest. False: start over instead."""
         return False
 
     def due_again(self, device):
