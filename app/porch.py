@@ -629,24 +629,33 @@ class PorchScreen(roam.RoamScreen):
         out += [("SET DOWN", TEAL, "pot_floor"), ("ON SHELF", WOOD, "put_back")]
         if self.may_smash():
             out.append(("THROW", ROSE, "fling"))
+        if self.near(CAFE_DOOR):                    # you can always walk out: the pot stays yours
+            out.append(("TO THE CAFE", WOOD, "cafe"))
+        if self.near(STEPS):
+            out.append(("LEAVE" if self.guest else "MAIN SCREEN", ROSE, "home"))
         return out
 
     def taken_spots(self, but):
         """(x, z, room needed) of what a pot must not sit in: the cat, telescopes and other pots."""
         spots = [(*WHEEL, 40), (*SHELF, 46), (*COFFEE, 28)]
         spots += [(*CAT, 44)] if self.plan()["styles"]["cat"] != "none" else []
-        spots += [(float(q["x"]), float(q["y"]), 46) for q in self.plan()["pieces"] if q["kind"] == "telescope"]
+        for q in self.plan()["pieces"]:
+            if q["kind"] not in state.RUGS:
+                wide = 62 if state.porch_item(q["kind"])[6] == "tables" else 46 if q["kind"] == "telescope" else 30
+                spots.append((float(q["x"]), float(q["y"]), wide))
+        spots.append((*STEPS, 30))
         return spots + [(q["x"], q["z"], 26) for q in self.out_pots() if q["id"] != but]
 
     def free_spot(self, x, z, along, but):
-        """The nearest clear place to (x, z), sliding along the direction given."""
+        """The nearest clear place to (x, z), sliding the way given, or else the other way across."""
         taken = self.taken_spots(but)
-        for step in range(0, 400, 6):
-            for way in (1, -1):
-                px = roam.clamp(x + along[0] * step * way, LEFT + 8, RIGHT - 8)
-                pz = roam.clamp(z + along[1] * step * way, RAIL, END)
-                if all(math.hypot(px - tx, pz - tz) >= room for tx, tz, room in taken):
-                    return px, pz
+        for ax, az in (along, (along[1], along[0])):
+            for step in range(0, 400, 6):
+                for way in (1, -1):
+                    px = roam.clamp(x + ax * step * way, LEFT + 8, RIGHT - 8)
+                    pz = roam.clamp(z + az * step * way, RAIL, END)
+                    if all(math.hypot(px - tx, pz - tz) >= room for tx, tz, room in taken):
+                        return px, pz
         return x, z
 
     def set_pot(self, where):

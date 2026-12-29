@@ -904,8 +904,9 @@ class PotteryScreen(View):
         if self.turn >= len(self.sold):
             center(s, 320, 120, "ALL SOLD. WELL DONE!", INK, 4)
             center(s, 320, 176, f"YOU EARNED {total} COINS.", INK, 4)
-            center(s, 320, 228, "THEY ARE IN YOUR WALLET NOW.")
-            center(s, 320, 252, f"YOU HAVE {self.app.cafe.data['wallet']} COINS.", WOOD)
+            center(s, 320, 228, "THEY ARE IN YOUR OWN WALLET, NOT THE CAFE'S.")
+            center(s, 320, 252, f"YOUR WALLET NOW HOLDS {self.app.cafe.data['wallet']} COINS.", WOOD)
+            center(s, 320, 272, "SEE IT UNDER GUESTS, THEN PROFIT.", WOOD)
             self.big(196, 310, 248, "FINISHED", GREEN, "back", h=44)
             return
         pot, price = self.sold[self.turn]
