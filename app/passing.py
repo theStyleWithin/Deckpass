@@ -245,6 +245,7 @@ class Helper(passcore.Passer):
         """The signal again, leaving the scan and anyone connected to us alone."""
         path = self.adapter
         self.advert.released = False
+        self.drops += 1
         await self.quietly(path, "org.bluez.LEAdvertisingManager1", "UnregisterAdvertisement", "o", [ADVERT])
         # still registered unless BlueZ restarted, and then this says AlreadyExists
         await self.quietly(path, "org.bluez.GattManager1", "RegisterApplication", "oa{sv}", [APP, {}])
@@ -298,6 +299,9 @@ class Helper(passcore.Passer):
 
     # ---- looking around ------------------------------------------------------
     scanned = -1e9
+    started = None
+    drops = 0                   # times the signal had to be put back
+    heard, ours_heard = (), ()  # everything picked up since starting, and which were Deckpass
 
     def summary(self, objects):
         """Once a minute, for DEBUG MODE: what the radio can see."""
@@ -306,6 +310,11 @@ class Helper(passcore.Passer):
         near = [f["org.bluez.Device1"] for f in objects.values()
                 if "org.bluez.Device1" in f and "RSSI" in f["org.bluez.Device1"]]
         ours = sum(1 for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value)
+        signals = [d["RSSI"].value for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value]
+        self.note(f"since starting {round((time.monotonic() - self.started) / 60)} min ago: "
+                  f"{len(self.heard)} devices heard, {len(self.ours_heard)} running Deckpass; "
+                  f"signal put back {self.drops} times"
+                  + (f"; strongest Deckpass signal now {max(signals)}" if signals else ""), False)
         self.note(f"scan: {len(near)} Bluetooth devices in range, {ours} running Deckpass; "
                   f"advertising {value('org.bluez.LEAdvertisingManager1', 'ActiveInstances')}, "
                   f"looking {value('org.bluez.Adapter1', 'Discovering')}, "
@@ -320,6 +329,14 @@ class Helper(passcore.Passer):
             if "InProgress" not in str(e):
                 raise
         objects = await self.objects()
+        if self.started is None:
+            self.started, self.heard, self.ours_heard = time.monotonic(), set(), set()
+        for path, faces in objects.items():        # counted here, never written down
+            device = faces.get("org.bluez.Device1")
+            if device and "RSSI" in device:
+                self.heard.add(path)
+                if "UUIDs" in device and SERVICE in device["UUIDs"].value:
+                    self.ours_heard.add(path)
         if debuglog.on() and time.monotonic() - self.scanned >= 60:
             self.scanned = time.monotonic()
             self.summary(objects)
