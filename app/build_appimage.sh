@@ -66,6 +66,9 @@ if command -v "$strip" >/dev/null; then
 else
   echo "no $strip here: the $arch build keeps its debugging notes"
 fi
+# Python's Windows and macOS helper scripts, and Tcl database leftovers: never run here, and virus scanners
+# that guess from scripts have been known to take against them
+rm -rf "$lib"/python3.12/venv "$lib"/python3.12/ctypes/macholib/fetch_macholib* "$lib"/{tdbc*,sqlite*}
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 mkdir -p AppDir/app/music
