@@ -199,7 +199,9 @@ The other porch table has your game journal on it, by one of its chairs: sit the
 
 ### Debug mode (for testers)
 
-The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see once a minute, and any crash. It opens with the Deckpass version, the kind of device (Steam Deck, PC and so on), the system and its version, the Bluetooth software version and, on Linux, Game Mode or desktop mode. It keeps logging from the background while passing runs, until you switch it off again.
+Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and it gains detail as each version needs it.
+
+The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see once a minute (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version, the kind of device (Steam Deck, PC and so on), the system and its version, the Bluetooth software version and, on Linux, Game Mode or desktop mode. It keeps logging from the background while passing runs, until you switch it off again.
 
 Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
 
