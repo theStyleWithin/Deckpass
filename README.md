@@ -1,6 +1,12 @@
 # Deckpass
 
-A cozy pixel cafe that is your gaming hub: plan your play sessions, keep a game journal, and pass other players nearby. It began as StreetPass, revived for PC gamers.
+A cozy pixel cafe to unwind in. Sit on the porch over the valley, make pottery, play chess with the waitress, pat the cat, or just leave it running. It is also your gaming hub: plan play sessions, keep a game journal, and pass other players nearby. It began as StreetPass, revived for PC gamers, and grew into a place with no end and no rush.
+
+![The cafe](docs/screens/main.png)
+
+| On the porch | At the wheel |
+| --- | --- |
+| ![The porch](docs/screens/porch.png) | ![Shaping a jug](docs/screens/pottery-wheel.png) |
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
@@ -101,15 +107,21 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
 - **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
 
+![Shaping on the wheel](docs/screens/pottery-wheel.png)
+![Painting](docs/screens/pottery-paint.png)
+![The shelf of kept pots](docs/screens/pottery-shelf.png)
+![The auction crate](docs/screens/pottery-auction.png)
+![The wheel, coffee table and pots on the porch rail](docs/screens/pottery-porch.png)
+
 ## See it before you download it
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
-**Jump to:** [the porch](#the-porch) · [chess](#chess-on-the-porch) · [controller](#controller) · [debug mode](#debug-mode-for-testers) · [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
+**Jump to:** [pottery](#the-pottery-corner) · [the porch](#the-porch) · [chess](#chess-on-the-porch) · [controller](#controller) · [debug mode](#debug-mode-for-testers) · [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
 
 ### The cafe
 
-![The cafe](docs/screens/cafe.png)
+![A full house](docs/screens/cafe.png)
 ![The waitress welcomes the boss back](docs/screens/boss.png)
 
 You are the boss here. As you open the cafe or come back to it, the cat girl, the barista and the doorman each greet you their own way, by your computer's clock. Young players get it too: everyone should know what it feels like to be the one in charge for a day, whether it is real or not.
