@@ -95,10 +95,11 @@ Play time is recorded **on your device only**, for parents to check on their chi
 
 A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the wheel, or stroll to it on the left front porch.
 
+- **A view while you work.** You throw pots out on the porch, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
 - **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
-- **Keep or sell.** Kept pots sit on your porch shelf. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits.
+- **Keep or sell.** Kept pots sit on your porch shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
-- **Smash them, if you dare.** With ROUGH PLAY on you can take a pot off the shelf and throw it. There is no warning and no undo.
+- **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
 
 ## See it before you download it
 

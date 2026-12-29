@@ -5,12 +5,37 @@ import secrets
 
 RINGS = 12                  # ring 0 is the bottom
 LOW, HIGH = .15, 1.0        # how narrow and how wide a ring may get
-BANDS = 4                   # painted stripes, bottom up, each a colour number
+BANDS = 4                   # the base coat: stripes, bottom up, each a colour number
+ROWS, COLS = 24, 16         # the painted squares on the front, row 0 at the foot
+CELLS = ROWS * COLS
+SHORT, TALLEST = .2, 1.0    # how squat and how tall
+LIPS = ("PLAIN", "ROLLED", "FLARED", "WAVY", "SPOUT")
+FEET = ("FLAT", "RING", "STAND", "PAWS")
+HANDLES = ("NONE", "ONE", "TWO")
+STYLES = (("lip", LIPS), ("foot", FEET), ("handles", HANDLES))
+FORM = ("shape", "height", "lip", "foot", "handles", "bands", "paint")      # what UNDO puts back
+# ready-made shapes to start from: widths from the foot up, height, lip, foot, handles
+PRESETS = {
+    "BOWL": ((.4, .55, .68, .77, .84, .89, .93, .96, .97, .98, .99, 1.0), .42, 1, 1, 0),
+    "VASE": ((.46, .62, .76, .82, .8, .7, .54, .4, .31, .3, .36, .46), 1.0, 2, 0, 0),
+    "JUG": ((.56, .7, .79, .81, .77, .69, .58, .5, .47, .49, .54, .59), .85, 4, 0, 1),
+    "MUG": ((.55, .59, .6, .6, .6, .6, .6, .6, .6, .6, .6, .61), .55, 0, 0, 1),
+    "PLATE": ((.55, .68, .78, .85, .9, .93, .95, .97, .98, .99, 1.0, 1.0), .2, 1, 0, 0),
+    "LUMP": ((.5,) * 12, .75, 0, 0, 0),
+}
 MOST = 60                   # pots kept, shelf and crate together
 COLOURS = [("BARE CLAY", (184, 112, 76)), ("CREAM", (240, 226, 196)), ("WHITE", (250, 248, 240)),
            ("ROSE", (214, 110, 128)), ("RED", (178, 58, 54)), ("SUNNY", (232, 184, 62)),
            ("SAGE", (138, 164, 110)), ("TEAL", (54, 142, 140)), ("SKY", (120, 170, 214)),
-           ("NAVY", (52, 68, 128)), ("PLUM", (126, 78, 134))]
+           ("NAVY", (52, 68, 128)), ("PLUM", (126, 78, 134)),
+           # added later: keep the order, saved pots hold the numbers
+           ("BLACK", (48, 40, 46)), ("SLATE", (110, 112, 124)), ("SILVER", (182, 184, 190)),
+           ("COCOA", (112, 72, 52)), ("SAND", (206, 172, 122)), ("PEACH", (244, 172, 134)),
+           ("ORANGE", (230, 124, 44)), ("BUTTER", (250, 228, 132)), ("LIME", (166, 200, 70)),
+           ("FOREST", (46, 108, 68)), ("MINT", (164, 220, 190)), ("LILAC", (184, 160, 214)),
+           ("BERRY", (158, 52, 108))]
+MARKS = "abcdefghijklmnopqrstuvwx"      # a painted square is its colour's letter, "." is the base coat
+BRUSHES = ("small", "big", "ring", "stripe", "dots", "erase")
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")    # as date.weekday()
 PLAIN = .5                  # a fresh lump's width
 SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring feels
@@ -21,13 +46,20 @@ def default():
 
 
 def new_pot():
-    return {"id": secrets.token_hex(6), "shape": [PLAIN] * RINGS, "bands": [0] * BANDS, "where": "shelf"}
+    return {"id": secrets.token_hex(6), "shape": [PLAIN] * RINGS, "height": .75, "lip": 0, "foot": 0,
+            "handles": 0, "bands": [0] * BANDS, "paint": "", "where": "shelf"}
 
 
 def _width(value):
     if type(value) not in (int, float) or value != value:      # not a number, or NaN
         return PLAIN
     return float(min(HIGH, max(LOW, value)))
+
+
+def _height(value):
+    if type(value) not in (int, float) or value != value:      # pots from before had one height
+        return TALLEST
+    return float(min(TALLEST, max(SHORT, value)))
 
 
 def _pot(saved, used):
@@ -43,7 +75,18 @@ def _pot(saved, used):
     if not isinstance(key, str) or not 0 < len(key) <= 32 or not key.isascii() or key in used:
         key = secrets.token_hex(6)
     used.add(key)
-    return {"id": key, "shape": shape, "bands": bands, "where": "crate" if saved.get("where") == "crate" else "shelf"}
+    paint = saved.get("paint")
+    if not (isinstance(paint, str) and len(paint) == CELLS and set(paint) <= set("." + MARKS)):
+        paint = ""
+    pot = {"id": key, "shape": shape, "height": _height(saved.get("height")), "bands": bands, "paint": paint,
+           "where": "crate" if saved.get("where") == "crate" else "shelf"}
+    spot = saved.get("x"), saved.get("z")
+    if saved.get("where") in OUT and all(type(n) in (int, float) and -1000 < n < 1000 for n in spot):
+        pot.update(where=saved["where"], x=float(spot[0]), z=float(spot[1]))
+    for style, names in STYLES:
+        n = saved.get(style)
+        pot[style] = n if type(n) is int and 0 <= n < len(names) else 0
+    return pot
 
 
 def cleaned(saved):
@@ -79,6 +122,76 @@ def push(pot, ring, amount):
                 pot["shape"][i] = round(min(HIGH, max(LOW, pot["shape"][i] + amount * share)), 4)
 
 
+def stretch(pot, amount):
+    """Taller (+) or shorter (-)."""
+    pot["height"] = round(_height(pot["height"] + amount), 4)
+
+
+def smooth(pot):
+    """Ease every ring toward its neighbours, keeping the foot and the mouth."""
+    s = pot["shape"]
+    pot["shape"] = [s[0]] + [round((s[i - 1] + 2 * s[i] + s[i + 1]) / 4, 4) for i in range(1, RINGS - 1)] + [s[-1]]
+
+
+def preset(pot, name):
+    shape, pot["height"], pot["lip"], pot["foot"], pot["handles"] = PRESETS[name]
+    pot["shape"] = list(shape)
+
+
+def snapshot(pot):
+    return {k: list(pot[k]) if isinstance(pot[k], list) else pot[k] for k in FORM}
+
+
+def cells(pot):
+    """The painted squares as a list, row by row from the foot."""
+    return list(pot.get("paint") or "." * CELLS)
+
+
+def footprint(brush, row, col):
+    """The (row, column) squares a brush covers there."""
+    if brush == "ring":
+        low = min(row, ROWS - 2)
+        return [(r, c) for r in (low, low + 1) for c in range(COLS)]
+    if brush == "stripe":
+        left = min(col, COLS - 2)
+        return [(r, c) for r in range(ROWS) for c in (left, left + 1)]
+    reach = {"small": 0, "big": 1, "erase": 1, "dots": 3}[brush]
+    out = [(r, c) for r in range(row - reach, row + reach + 1) for c in range(col - reach, col + reach + 1)
+           if 0 <= r < ROWS and 0 <= c < COLS]
+    if brush == "dots":                 # evenly spaced spots, every other line shifted along
+        out = [(r, c) for r, c in out if r % 4 in (1, 2) and (c - r // 4 * 2) % 4 in (1, 2)]
+    return out
+
+
+def dab(pot, brush, row, col, colour):
+    """One touch of the brush. The eraser goes back to bare clay."""
+    colour = 0 if brush == "erase" else colour
+    paint = cells(pot)
+    for r, c in footprint(brush, min(ROWS - 1, max(0, row)), min(COLS - 1, max(0, col))):
+        base = pot["bands"][r * BANDS // ROWS]
+        paint[r * COLS + c] = "." if colour == base else MARKS[colour]
+    pot["paint"] = "" if paint.count(".") == CELLS else "".join(paint)
+
+
+def fill(pot, colour):
+    """The whole pot one colour."""
+    pot["bands"], pot["paint"] = [colour] * BANDS, ""
+
+
+def used(pot):
+    """The colour numbers on a pot, most of it first."""
+    count = {}
+    for i, mark in enumerate(cells(pot)):
+        colour = pot["bands"][i // COLS * BANDS // ROWS] if mark == "." else MARKS.index(mark)
+        count[colour] = count.get(colour, 0) + 1
+    return sorted(count, key=lambda c: (-count[c], c))
+
+
+def shards(pot):
+    """The colours it breaks into."""
+    return [COLOURS[c][1] for c in used(pot)]
+
+
 def finish(data):
     """Fire the draft onto the shelf. None, and the draft stays, if there is none or no room."""
     pot = data["draft"]
@@ -92,6 +205,18 @@ def finish(data):
 
 def _find(data, pot_id):
     return next((p for p in data["pots"] if p["id"] == pot_id), None)
+
+
+OUT = ("rail", "floor")             # set out on the porch as decoration
+
+
+def place(data, pot_id, where, x, z):
+    """Set a kept pot on the porch rail or on the deck."""
+    pot = next((p for p in data["pots"] if p["id"] == pot_id), None)
+    if pot is None or where not in OUT:
+        return False
+    pot.update(where=where, x=float(x), z=float(z))
+    return True
 
 
 def set_where(data, pot_id, where):
@@ -126,8 +251,8 @@ def auction_ready(data, date):
 
 def price(pot, week):
     """15 to 60 coins: a little for each colour used, the rest the week's bidders. Always the same answer."""
-    colours = len(set(pot["bands"]) - {0})
-    seed = f"{pot['id']}|{week}|{pot['shape']}|{pot['bands']}".encode()
+    colours = len(set(used(pot)) - {0})
+    seed = f"{pot['id']}|{week}|{pot['shape']}|{pot['bands']}{pot.get('paint') or ''}{_form(pot)}".encode()
     return 15 + 5 * min(4, colours) + int.from_bytes(hashlib.sha256(seed).digest()[:4], "big") % 26
 
 
@@ -142,23 +267,68 @@ def run_auction(data, date):
     return sold
 
 
-# -- on a profile card: up to three pots, as small numbers ------------------
+# -- on a profile card: up to three pots, as small numbers and a short string -------
+_RUNS = re.compile(r"(?:[0-9]{0,3}[.a-x])+")
+_PLAIN_FORM = [100, 0, 0, 0]
+
+
+def _form(pot):
+    """Height, lip, foot and handles as small numbers, or "" for the plain old form."""
+    form = [round(pot.get("height", 1.0) * 100)] + [pot.get(style, 0) for style, _ in STYLES]
+    return "" if form == _PLAIN_FORM else form
+
+
+def _shorten(paint):
+    """Runs of one square written as a count: "aaab" is "3ab"."""
+    return re.sub(r"(.)\1*", lambda m: f"{len(m[0]) if len(m[0]) > 1 else ''}{m[1]}", paint)
+
+
+def _lengthen(short):
+    """The squares again, or None unless it is exactly one pot's worth."""
+    if not isinstance(short, str) or len(short) > CELLS or not _RUNS.fullmatch(short):
+        return None
+    runs = [(int(n or 1), mark) for n, mark in re.findall(r"([0-9]*)([.a-x])", short)]
+    return "".join(mark * n for n, mark in runs) if sum(n for n, _ in runs) == CELLS else None
+
+
+def _read(p):
+    """One pot off a card, or None. Widths and bands, then maybe the form, then maybe the paint."""
+    if not isinstance(p, list) or not RINGS + BANDS <= len(p) <= RINGS + BANDS + 2:
+        return None
+    numbers, rest = p[:RINGS + BANDS], p[RINGS + BANDS:]
+    if not (all(type(n) is int for n in numbers) and all(0 <= n <= 100 for n in numbers[:RINGS])
+            and all(0 <= n < len(COLOURS) for n in numbers[RINGS:])):
+        return None
+    form, paint = _PLAIN_FORM, ""
+    if rest and isinstance(rest[0], list):
+        form, rest = rest[0], rest[1:]
+        limits = [(round(SHORT * 100), 100)] + [(0, len(names) - 1) for _, names in STYLES]
+        if len(form) != len(limits) or not all(type(n) is int and a <= n <= b for n, (a, b) in zip(form, limits)):
+            return None
+    if rest:
+        paint = _lengthen(rest[0])
+        if paint is None or len(rest) > 1:
+            return None
+    return {"id": "", "shape": [n / 100 for n in numbers[:RINGS]], "height": form[0] / 100, "lip": form[1],
+            "foot": form[2], "handles": form[3], "bands": numbers[RINGS:], "paint": paint, "where": "shelf"}
+
+
 def packed(value):
     """The pots of a card as received, or None if it is anything else."""
-    if isinstance(value, list) and 0 < len(value) <= 3 and all(
-            isinstance(p, list) and len(p) == RINGS + BANDS and all(type(n) is int for n in p)
-            and all(0 <= n <= 100 for n in p[:RINGS]) and all(0 <= n < len(COLOURS) for n in p[RINGS:])
-            for p in value):
+    if isinstance(value, list) and 0 < len(value) <= 3 and all(_read(p) for p in value):
         return value
     return None
 
 
 def pack(data):
     """Your newest three from the shelf."""
-    shelf = [p for p in data["pots"] if p["where"] == "shelf"][-3:]
-    return [[round(w * 100) for w in p["shape"]] + list(p["bands"]) for p in shelf] or None
+    out = []
+    for p in [p for p in data["pots"] if p["where"] != "crate"][-3:]:
+        item = [round(w * 100) for w in p["shape"]] + list(p["bands"])
+        item += [_form(p)] if _form(p) else []
+        out.append(item + ([_shorten(p["paint"])] if p.get("paint") else []))
+    return out or None
 
 
 def unpack(value):
-    return [{"id": "", "shape": [n / 100 for n in p[:RINGS]], "bands": p[RINGS:], "where": "shelf"}
-            for p in packed(value) or ()]
+    return [_read(p) for p in packed(value) or ()]

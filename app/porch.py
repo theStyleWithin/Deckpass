@@ -93,6 +93,27 @@ def potter_wheel():
     return _art("potwheel", 52, 40, draw)
 
 
+def pot_sprite(pot):
+    def draw(s):
+        from pottery_screen import draw_pot
+        draw_pot(s, pot, 24, 39, 30)
+    return _art(("potout", str({k: v for k, v in pot.items() if k not in ("x", "z", "where")})), 48, 40, draw)
+
+
+def rail_spot(x, z):
+    """(distance, x, z, inward) of the nearest point on the railing."""
+    lines = (((LEFT, RAIL), (RIGHT, RAIL), (0, 1)), ((LEFT, RAIL), (LEFT, END), (1, 0)),
+             ((RIGHT, RAIL), (RIGHT, END), (-1, 0)), ((LEFT, END), (roam.X0 - 2, END), (0, -1)),
+             ((roam.X1 + 2, END), (RIGHT, END), (0, -1)))
+    best = None
+    for a, b, inward in lines:
+        px, pz = roam.clamp(x, a[0], b[0]), roam.clamp(z, a[1], b[1])
+        far = math.hypot(px - x, pz - z)
+        if best is None or far < best[0]:
+            best = far, px, pz, inward
+    return best
+
+
 def pot_shelf(pots):
     """Up to six of the pots you kept, on two boards."""
     def draw(s):
@@ -567,13 +588,70 @@ class PorchScreen(roam.RoamScreen):
         return [pot for pot in self.app.cafe.data["pottery"]["pots"]
                 if pot["where"] == "shelf" and not (isinstance(held, dict) and held["id"] == pot["id"])]
 
+    def held_pot(self):
+        return self.mayhem.held if isinstance(self.mayhem.held, dict) else None
+
+    def out_pots(self):
+        held = self.held_pot()
+        return [pot for pot in self.app.cafe.data["pottery"]["pots"]
+                if pot["where"] in pottery.OUT and not (held and held["id"] == pot["id"])]
+
+    def nearest_out(self):
+        near = [pot for pot in self.out_pots() if self.near((pot["x"], pot["z"]))]
+        return min(near, key=lambda pot: math.hypot(pot["x"] - self.x, pot["z"] - self.z), default=None)
+
+    def holding_pot_offers(self):
+        out = []
+        if rail_spot(self.x, self.z)[0] <= (60 if self.mode == "third" else 100):
+            out.append(("ON THE RAIL", GOLD, "pot_rail"))
+        out += [("SET DOWN", TEAL, "pot_floor"), ("ON SHELF", WOOD, "put_back")]
+        if self.may_smash():
+            out.append(("THROW", ROSE, "fling"))
+        return out
+
+    def taken_spots(self, but):
+        """(x, z, room needed) of what a pot must not sit in: the cat, telescopes and other pots."""
+        spots = [(*CAT, 44)] if self.plan()["styles"]["cat"] != "none" else []
+        spots += [(float(q["x"]), float(q["y"]), 46) for q in self.plan()["pieces"] if q["kind"] == "telescope"]
+        return spots + [(q["x"], q["z"], 26) for q in self.out_pots() if q["id"] != but]
+
+    def free_spot(self, x, z, along, but):
+        """The nearest clear place to (x, z), sliding along the direction given."""
+        taken = self.taken_spots(but)
+        for step in range(0, 400, 6):
+            for way in (1, -1):
+                px = roam.clamp(x + along[0] * step * way, LEFT + 8, RIGHT - 8)
+                pz = roam.clamp(z + along[1] * step * way, RAIL, END)
+                if all(math.hypot(px - tx, pz - tz) >= room for tx, tz, room in taken):
+                    return px, pz
+        return x, z
+
+    def set_pot(self, where):
+        pot = self.held_pot()
+        if not pot:
+            return
+        if where == "rail":
+            _, x, z, inward = rail_spot(self.x, self.z)
+            x, z = self.free_spot(x, z, (abs(inward[1]), abs(inward[0])), pot["id"])
+        else:                                       # on the deck, a step ahead, never past the rails
+            yaw = self.camera()[3] + (math.pi if self.mode == "third" and self.toward else 0)
+            x = roam.clamp(self.x + math.sin(yaw) * 34, LEFT + 14, RIGHT - 14)
+            z = roam.clamp(self.z - math.cos(yaw) * 34, RAIL + 14, END - 14)
+            x, z = self.hold(*self.free_spot(x, z, (1, 0), pot["id"]), (self.x, self.z))
+        pottery.place(self.app.cafe.data["pottery"], pot["id"], where, x, z)
+        self.mayhem.held = None
+        self.app.save()
+
     def pottery_offers(self):
         if not self.potting():
             return []
         out = []
         if self.near(WHEEL):
             out.append(("POTTERY WHEEL", GOLD, "pottery"))
-        if self.near(SHELF) and self.may_smash() and not (self.mayhem.held or self.mayhem.flying) and self.shelf_pots():
+        free = not (self.mayhem.held or self.mayhem.flying)
+        if free and self.nearest_out():             # moving decoration is not rough play
+            out.insert(0, ("PICK UP POT", WOOD, "grab_out"))
+        if free and self.near(SHELF) and self.shelf_pots():
             take = ("TAKE POT", WOOD, "grab_pot")
             nearer = math.dist(SHELF, (self.x, self.z)) < math.dist(WHEEL, (self.x, self.z))
             out.insert(0 if nearer else len(out), take)
@@ -831,6 +909,8 @@ class PorchScreen(roam.RoamScreen):
         out = []
         if self.playing:
             return out
+        if self.held_pot():
+            return self.holding_pot_offers()
         if self.near_chair():
             out.append(("SIT DOWN", TEAL, "sit"))
         out += self.pottery_offers()
@@ -841,9 +921,7 @@ class PorchScreen(roam.RoamScreen):
             if not self.greet:
                 out.append(("CATNIP", TEAL, "catnip"))
         if self.may_smash():
-            if isinstance(self.mayhem.held, dict):  # a pot: X is the safe one, throwing is chosen
-                out[:0] = [("PUT IT BACK", TEAL, "put_back"), ("THROW", ROSE, "fling")]
-            elif self.mayhem.held:                  # hands full: X throws, as indoors
+            if self.mayhem.held:                  # hands full: X throws, as indoors
                 out.insert(0, ("THROW", ROSE, "fling"))
             elif not self.mayhem.flying:
                 if self.cup_near() is not None:
@@ -854,6 +932,9 @@ class PorchScreen(roam.RoamScreen):
             out.append(("TO THE CAFE", WOOD, "cafe"))           # not while the cat has your attention
         if self.near(STEPS):
             out.append(("LEAVE" if self.guest else "MAIN SCREEN", ROSE, "home"))
+        pot = self.nearest_out() if self.potting() and self.near_cat() else None
+        if pot and math.dist(CAT, (self.x, self.z)) < math.hypot(pot["x"] - self.x, pot["z"] - self.z):
+            out.sort(key=lambda o: o[2] == "grab_out")      # to the end; the rest keep their order
         return out
 
     def seat_buttons(self):
@@ -930,9 +1011,15 @@ class PorchScreen(roam.RoamScreen):
             self.drag = self.pressed = None
             self.picking, self.mayhem.held = False, None
             self.app.screen = PotteryScreen(self.app, self)
-        elif name == "put_back" and isinstance(self.mayhem.held, dict):
+        elif name == "put_back" and self.held_pot():
+            pottery.set_where(self.app.cafe.data["pottery"], self.mayhem.held["id"], "shelf")
             self.mayhem.held = None
-        elif name == "grab_pot" and self.may_smash() and not self.mayhem.held and self.shelf_pots():
+            self.app.save()
+        elif name in ("pot_rail", "pot_floor"):
+            self.set_pot(name[4:])
+        elif name == "grab_out" and not self.mayhem.held and self.nearest_out():
+            self.mayhem.held = self.nearest_out()
+        elif name == "grab_pot" and not self.mayhem.held and self.shelf_pots():
             self.mayhem.held = self.shelf_pots()[-1]
         elif name == "stars" and not self.seat and self.near_telescope():
             self.drag = self.pressed = None
@@ -1298,6 +1385,12 @@ class PorchScreen(roam.RoamScreen):
         if self.potting():
             out.append((*SHELF, [part(pot_shelf(self.shelf_pots()[-6:]), 62)]))
             out.append((*WHEEL, [part(potter_wheel(), 42)]))
+            for pot in self.out_pots():
+                x, z, up = pot["x"], pot["z"], 0
+                if pot["where"] == "rail":          # nudged indoors, to sort in front of its own rail
+                    inward = rail_spot(x, z)[3]
+                    x, z, up = x + inward[0] * 4, z + inward[1] * 4, 41
+                out.append((x, z, [part(pot_sprite(pot), 28, 0, up)]))
         coat, awake = plan["styles"]["cat"], self.purring > 0
         if coat != "none" and self.greet:
             g = self.greet

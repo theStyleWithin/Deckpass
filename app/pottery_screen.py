@@ -9,68 +9,235 @@ import art
 import clock
 import hd
 import pottery
+import vista
 from art import BTN, CREAM, GOLD, GREEN, INK, ROSE, TEAL, WHITE, WOOD, WOOD_D, WOOD_L, center, rect, text
 from ui import View
 
-CX, BASE, TALL = 222, 290, 192      # the pot on the wheel: middle, foot and height
-CLAY_AREA = pygame.Rect(62, 82, 320, 222)
+CX, BASE, TALL = 250, 310, 190      # the pot on the wheel: middle, foot and size
+CLAY_AREA = pygame.Rect(100, 84, 300, 250)
+SIDE = 486                          # the slim panel of buttons on the right
+VIEW, HORIZON = .35, 180            # out on the porch, looking at the falls
+SETTLE = .8                         # seconds after the last change before the pot is saved
 NUDGE = .04                         # one press of WIDER or NARROWER
+LIFT = .07                          # one press of TALLER or SHORTER
 UNDOS = 200
 PAGE = 8                            # pots to a page of the shelf
+BRUSHES = (("small", "SMALL"), ("big", "BIG"), ("ring", "RING"), ("stripe", "STRIPE"),
+           ("dots", "DOTS"), ("erase", "ERASER"))
 CRATE = 4                           # pots to a page of the crate
 FIRING = 4.0                        # seconds in the kiln
 SKIN = (214, 164, 124)
 
+WIDE, DEEP = .44, .8                # half the width and the height of the biggest pot, per unit of size
+ROUND = .16                         # how far we look down on it: a circle's depth for its half width
+WRAP = math.asin(.9)                # paint squares narrow toward the sides, as round a real pot
+_pots = {}
+
+
+def _light(x, y, z):
+    n = math.sqrt(x * x + y * y + z * z)
+    return x / n, y / n, z / n
+
+
+LAMP = _light(-.55, .5, .67)                            # from above on the left
+GLINT = _light(LAMP[0], LAMP[1], LAMP[2] + 1)
+FACETS = [math.sin(math.pi * (i / 20 - .5)) for i in range(21)]       # shading changes here, across the pot
+COLUMNS = [math.sin(WRAP * (2 * i / pottery.COLS - 1)) / .9 for i in range(pottery.COLS + 1)]
+
+
+def column(u):
+    """The paint column at u, -1 the left side to 1 the right."""
+    turn = math.asin(max(-1.0, min(1.0, u)) * .9) / WRAP
+    return min(pottery.COLS - 1, max(0, int((turn + 1) / 2 * pottery.COLS)))
+
+
+class Form:
+    """Where a pot's surface is when drawn: cx, base_y its foot, size the biggest it could be."""
+
+    def __init__(self, pot, cx, base_y, size):
+        rings = pottery.RINGS
+        shape = pot["shape"]
+        self.cx, self.size = cx, size
+        self.tall = max(3, round(pot.get("height", 1.0) * size * DEEP))
+        half = []
+        for row in range(self.tall):                    # from the foot up, a smooth curve through the rings
+            at = min(rings - 1, max(0, (row + .5) / self.tall * rings - .5))
+            i = int(at)
+            f = at - i
+            p0, p1, p2, p3 = (shape[min(rings - 1, max(0, i + d))] for d in (-1, 0, 1, 2))
+            v = p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)))
+            half.append(max(1.0, min(1.0, max(pottery.LOW, v)) * size * WIDE))
+        if pot.get("lip") == 2:                         # flared
+            start = self.tall * .82
+            for row in range(int(start), self.tall):
+                half[row] += size * .07 * ((row - start) / max(1, self.tall - 1 - start)) ** 2
+        self.half = [round(w) or 1 for w in half]
+        self.stand = round(size * (0, .035, .11, .06)[pot.get("foot", 0)])
+        self.floor = base_y - round(self.half[0] * ROUND)               # where the front of the foot rests
+        self.base = self.floor - self.stand                             # the body's sides at the foot
+
+    def point(self, up, u):
+        """The screen place `up` pixels up the pot, at u across it."""
+        w = self.half[min(self.tall - 1, max(0, int(up)))]
+        return (self.cx + u * w, self.base - up + w * ROUND * math.sqrt(max(0, 1 - u * u)))
+
+    def find(self, x, y):
+        """(pixels up, u) for a place on the screen. Either may be off the pot."""
+        up = self.base - y
+        for _ in range(4):
+            w = self.half[min(self.tall - 1, max(0, int(up)))]
+            u = (x - self.cx) / w
+            up = self.base - y + w * ROUND * math.sqrt(max(0, 1 - u * u))
+        return up, u
+
 
 def draw_pot(surface, pot, cx, base_y, height):
-    """A pot standing on (cx, base_y). Full width is `height` across, so any size keeps its shape."""
-    shape, bands, rings = pot["shape"], pot["bands"], pottery.RINGS
-    tall = max(4, int(height))
-    half = []
-    for row in range(tall):                             # from the foot up, smoothed between rings
-        at = min(rings - 1, max(0, (row + .5) / tall * rings - .5))
-        low = int(at)
-        high = min(rings - 1, low + 1)
-        half.append(max(1, round((shape[low] + (shape[high] - shape[low]) * (at - low)) * height * .5)))
-    edge = max(1, tall // 90)
+    """A pot standing on (cx, base_y). `height` is the room a biggest pot takes, so any size keeps its shape."""
+    key = (tuple(pot["shape"]), pot.get("height", 1.0), pot.get("lip", 0), pot.get("foot", 0),
+           pot.get("handles", 0), tuple(pot["bands"]), pot.get("paint") or "", height)
+    image = _pots.get(key)
+    if image is None:                                   # drawn once, then copied
+        if len(_pots) > 150:
+            _pots.clear()
+        image = _pots[key] = pygame.Surface((int(height * 1.3) + 8, int(height * 1.3) + 8), pygame.SRCALPHA)
+        _render(image, pot, Form(pot, image.get_width() // 2, image.get_height() - 4, height))
+    surface.blit(image, (cx - image.get_width() // 2, base_y - image.get_height() + 4))
+
+
+def _tone(colour, nx, ny, nz):
+    """A colour under the lamp, in a few clear steps, with the glaze's shine."""
+    k = .56 + .66 * max(0, nx * LAMP[0] + ny * LAMP[1] + nz * LAMP[2])
+    if nx > .85:
+        k += .1                                         # light thrown back on the far edge
+    shade = art._shade(colour, round(k * 14) / 14)
+    shine = max(0, nx * GLINT[0] + ny * GLINT[1] + nz * GLINT[2]) ** 28
+    mix = .7 if shine > .75 else .32 if shine > .3 else 0
+    if colour == pottery.COLOURS[0][1]:
+        mix *= .25                                      # bare clay is not glazed
+    return tuple(int(c + (255 - c) * mix) for c in shade)
+
+
+def _render(s, pot, form):
+    cx, size, tall, half = form.cx, form.size, form.tall, form.half
+    bands, paint, cols = pot["bands"], pot.get("paint") or "", pottery.COLS
+    foot, lip = pot.get("foot", 0), pot.get("lip", 0)
+    clay = pottery.COLOURS[0][1]
+
+    def colour_at(row, u):
+        if paint:
+            mark = paint[row * pottery.ROWS // tall * cols + column(u)]
+            if mark != ".":
+                return pottery.COLOURS[pottery.MARKS.index(mark)][1]
+        return pottery.COLOURS[bands[min(pottery.BANDS - 1, row * pottery.BANDS // tall)]][1]
+
+    # a soft shadow to stand on
+    wide = max(half[0], half[tall // 2] * 2 // 3)
+    pygame.draw.ellipse(s, (60, 36, 30, 70), (cx - wide - 2, form.floor - wide // 6, wide * 2 + size // 8, wide // 3 + 3))
+    thick = max(2, size // 17)
+    for side in ((), (1,), (1, -1))[pot.get("handles", 0)]:            # behind the body, so the roots hide
+        high, low = int(tall * .78), int(tall * .3)
+        out = max(half[low:high + 1]) + size * .13
+        a, d = form.point(high, side * .93), form.point(low, side * .93)
+        b, c = (cx + side * out, a[1] - size * .05), (cx + side * out, d[1])
+        curve = [tuple((1 - t) ** 3 * a[i] + 3 * t * (1 - t) ** 2 * b[i] + 3 * t * t * (1 - t) * c[i] + t ** 3 * d[i]
+                       for i in (0, 1)) for t in (n / 14 for n in range(15))]
+        coat = colour_at(min(tall - 1, int(tall * .6)), side * .9)
+        for colour, r in ((INK, thick / 2 + 1), (art._shade(coat, .72 if side > 0 else .95), thick / 2),
+                          (art._shade(coat, 1.15), thick / 5)):
+            for p, q in zip(curve, curve[1:]):
+                pygame.draw.line(s, colour, p, q, max(1, round(r * 2)))
+                pygame.draw.circle(s, colour, q, r)
+    w0, floor = half[0], form.floor
+    if foot == 1:                                       # a ring to sit on
+        box = pygame.Rect(cx - w0 * 4 // 5, floor - form.stand - 1, w0 * 8 // 5, form.stand + 1)
+        s.fill(art._shade(clay, .7), box)
+        pygame.draw.ellipse(s, art._shade(clay, .7), (box.x, floor - box.w // 12, box.w, box.w // 6 + 1))
+        pygame.draw.arc(s, INK, (box.x, floor - box.w // 12, box.w, box.w // 6 + 1), math.pi, math.tau, 1)
+    elif foot == 2:                                     # a stem and a round base
+        stem, disc = max(1, w0 // 3), max(3, w0 * 4 // 5)
+        s.fill(art._shade(clay, .85), (cx - stem, floor - form.stand, stem * 2, form.stand + w0 // 8))
+        s.fill(art._shade(clay, 1.1), (cx - stem, floor - form.stand, max(1, stem // 2), form.stand))
+        for dy, k in ((0, .7), (-max(1, size // 40), 1.0)):
+            box = (cx - disc, floor - disc // 6 + dy, disc * 2, disc // 3 + 2)
+            pygame.draw.ellipse(s, art._shade(clay, k), box)
+            pygame.draw.ellipse(s, INK, box, 1)
+        s.fill(art._shade(clay, .85), (cx - stem, floor - form.stand, stem * 2, form.stand - disc // 10))
+    elif foot == 3:                                     # little paws
+        r = max(2, size // 22)
+        for n in (-1, 1, 0):
+            at = (cx + n * w0 * 2 // 3, floor - r + (r // 2 if not n else -r // 3))
+            pygame.draw.circle(s, art._shade(clay, .8), at, r)
+            pygame.draw.circle(s, INK, at, r, 1)
+    edge = max(1, size // 100)
     for row, w in enumerate(half):
-        band = min(pottery.BANDS - 1, row * pottery.BANDS // tall)
-        base = pottery.COLOURS[bands[band]][1]
-        y = base_y - 1 - row
-        for a, b, k in ((-1, -.72, .72), (-.72, -.42, 1.0), (-.42, -.2, 1.18), (-.2, .35, 1.0),
-                        (.35, .7, .84), (.7, 1, .66)):      # light from the left
-            x0, x1 = cx + round(a * w), cx + round(b * w)
-            surface.fill(art._shade(base, k), (x0, y, max(1, x1 - x0), 1))
-        # the outline, joined to the row below so a sudden step stays closed
+        below, above = max(0, row - 5), min(tall - 1, row + 5)
+        slope = (half[above] - half[below]) / max(1, above - below)
+        norm = math.sqrt(1 + slope * slope)
+        cuts = FACETS
+        if paint and paint[row * pottery.ROWS // tall * cols:][:cols].strip("."):
+            cuts = sorted(set(FACETS + COLUMNS[1:-1]))
+        sag, y = w * ROUND, form.base - 1 - row
+        for a, b in zip(cuts, cuts[1:]):
+            u = (a + b) / 2
+            x0, x1 = round(a * w), round(b * w)
+            if x1 <= x0:
+                continue
+            front = math.sqrt(1 - u * u)
+            tone = _tone(colour_at(row, u), u / norm, -slope / norm, front / norm)
+            s.fill(tone, (cx + x0, y + round(sag * front), x1 - x0, 2 if row else 1))
         under = half[row - 1] if row else 0
         over = half[row + 1] if row + 1 < tall else w
-        if not row:
-            surface.fill(INK, (cx - w, y, 2 * w, 1))
-            continue
-        step = min(w, max(edge, w - min(under, over)))
-        surface.fill(INK, (cx - w, y, step, 1))
-        surface.fill(INK, (cx + w - step, y, step, 1))
-    top, lip = base_y - tall, half[-1]                  # the open mouth
-    deep = max(3, min(lip * 2 // 3, tall // 7))
-    rim = pottery.COLOURS[bands[-1]][1]
-    box = pygame.Rect(cx - lip, top - deep // 2, lip * 2 + 1, deep + 1)
-    pygame.draw.ellipse(surface, art._shade(rim, 1.12), box)
-    pygame.draw.ellipse(surface, INK, box, 1)
-    if lip > 3 and deep > 3:
-        hole = box.inflate(-max(3, lip // 4), -max(2, deep // 3))
-        pygame.draw.ellipse(surface, art._shade(rim, .45), hole)
+        step = min(w, max(edge, w - min(under, over))) if row else edge
+        s.fill(INK, (cx - w - 1, y, step + 1, 2))
+        s.fill(INK, (cx + w - step, y, step + 1, 2))
+    for x in range(-w0, w0 + 1):                        # the curve of the foot
+        s.fill(INK, (cx + x, form.base - 1 + round(w0 * ROUND * math.sqrt(1 - (x / w0) ** 2)), 1, edge + 1))
+    _mouth(s, form, lip, colour_at(tall - 1, 0))
+
+
+def _mouth(s, form, lip, coat):
+    cx, size, rim = form.cx, form.size, form.half[-1]
+    y, sag = form.base - form.tall, max(2, rim * ROUND)
+    thick = max(1, size // 60) * (3 if lip == 1 else 1)
+    wave = max(1, size // 45) if lip == 3 else 0
+
+    def ring(r, deep, dy=0):
+        return [(cx + r * math.cos(a), y + dy + deep * math.sin(a) + wave * math.sin(a * 8))
+                for a in (math.tau * n / 48 for n in range(48))]
+
+    outer = rim + (thick // 2 + 1 if lip == 1 else 0)
+    if lip == 4:                                        # a spout to pour from, on the left
+        beak = [(cx - outer + 2, y - sag * .6), (cx - outer - size * .1, y - sag * .5 - size * .035),
+                (cx - outer + 3, y + sag * .8 + size * .03)]
+        pygame.draw.polygon(s, art._shade(coat, 1.1), beak)
+        pygame.draw.lines(s, INK, False, beak, 1)
+    pygame.draw.polygon(s, _tone(coat, -.2, .8, .56), ring(outer, sag + thick / 2))
+    pygame.draw.polygon(s, INK, ring(outer, sag + thick / 2), 1)
+    inner, deep = rim - thick - 1, sag - thick / 2
+    if inner > 1 and deep >= 1:                         # inside: lit on the far wall, dark at the front
+        pygame.draw.polygon(s, art._shade(coat, .72), ring(inner, deep))
+        pygame.draw.polygon(s, art._shade(coat, .42), ring(inner * .9, deep * .72, deep * .28))
+        pygame.draw.polygon(s, INK, ring(inner, deep), 1)
+    if size >= 40 and rim > 4:
+        pygame.draw.arc(s, (255, 250, 236), (cx - outer + 2, y - sag, outer * 2 - 4, sag * 2 + thick // 2),
+                        math.pi * 1.1, math.pi * 1.35, 1)
 
 
 class PotteryScreen(View):
     def __init__(self, app, back):
         super().__init__()
         self.app, self.back = app, back
-        self.ring, self.stripe, self.colour = pottery.RINGS // 2, pottery.BANDS - 1, 1
+        self.ring, self.colour, self.brush = pottery.RINGS // 2, 4, "big"
+        self.row, self.col = pottery.ROWS // 2, pottery.COLS // 2      # the brush, on the pot
+        self.on_buttons = False                         # painting: are the arrows on the buttons?
+        self.more = False                               # shaping: the panel of ready shapes and trimmings
         self.undos, self.drag, self.page, self.shown = [], None, 0, None
         self.sold, self.turn, self.since = [], 0, 0.0
         self.want = None                                # the button to outline next draw
+        self.yaw, self.z = VIEW, 200.0                  # where you sit, for the sound of the falls
         self.view = "shape"
         self.draft()
+        self.seen, self.changed = repr(self.data["draft"]), 0.0
 
     # ---- the saved pots -----------------------------------------------------
     @property
@@ -99,8 +266,7 @@ class PotteryScreen(View):
 
     # ---- shaping and painting -------------------------------------------------
     def snapshot(self):
-        pot = self.draft()
-        return list(pot["shape"]), list(pot["bands"])
+        return pottery.snapshot(self.draft())
 
     def remember(self, before):
         if before != self.snapshot():
@@ -110,25 +276,27 @@ class PotteryScreen(View):
         if not self.undos:
             self.note = "NOTHING TO UNDO"
             return
-        pot = self.draft()
-        pot["shape"], pot["bands"] = self.undos.pop()
+        self.draft().update(self.undos.pop())
+
+    def change(self, how, *args):
+        """Do something to the pot, so that UNDO can take it back."""
+        before = self.snapshot()
+        how(self.draft(), *args)
+        self.remember(before)
 
     def widen(self, amount):
-        before = self.snapshot()
-        pottery.push(self.draft(), self.ring, amount)
-        self.remember(before)
+        self.change(pottery.push, self.ring, amount)
 
     def hands(self, up):
         self.ring = min(pottery.RINGS - 1, max(0, self.ring + up))
 
-    def paint(self, stripe=None, colour=None):
-        if stripe is not None:
-            self.stripe = stripe % pottery.BANDS
-        if colour is not None:
-            self.colour = colour % len(pottery.COLOURS)
-        before = self.snapshot()
-        self.draft()["bands"][self.stripe] = self.colour
-        self.remember(before)
+    def pick(self, colour):
+        self.colour = colour % len(pottery.COLOURS)
+        if self.brush == "erase":                       # a colour was asked for: put the eraser down
+            self.brush = "big"
+
+    def dab(self):
+        pottery.dab(self.draft(), self.brush, self.row, self.col, self.colour)
 
     def fire(self):
         if len(self.data["pots"]) >= pottery.MOST:
@@ -142,20 +310,36 @@ class PotteryScreen(View):
             self.app.save()
 
     # ---- the pointer --------------------------------------------------------
+    def form(self):
+        return Form(self.draft(), CX, BASE, TALL)
+
     def ring_at(self, y):
-        return min(pottery.RINGS - 1, max(0, int((BASE - y) * pottery.RINGS / TALL)))
+        form = self.form()
+        return min(pottery.RINGS - 1, max(0, int((form.base - y) * pottery.RINGS / form.tall)))
+
+    def cell_at(self, pos):
+        """The painted square under the pointer, or None off the pot."""
+        form = self.form()
+        up, u = form.find(*pos)
+        slack = 1 + 7 / form.half[min(form.tall - 1, max(0, int(up)))]
+        if not -7 <= up < form.tall + 9 or abs(u) > slack:
+            return None
+        return min(pottery.ROWS - 1, max(0, int(up * pottery.ROWS / form.tall))), column(u)
+
+    def brush_to(self, pos):
+        cell = self.cell_at(pos)
+        if cell:
+            self.row, self.col = cell
+            self.on_buttons = False
+        return cell
 
     def touch_clay(self, pos):
-        if not CLAY_AREA.collidepoint(pos):
-            return False
-        if self.view == "shape":
+        if self.view == "shape" and CLAY_AREA.collidepoint(pos):
             self.ring = self.ring_at(pos[1])
             self.drag = (abs(pos[0] - CX), self.snapshot())
-            return True
-        if self.view == "paint":
-            self.paint(stripe=self.ring_at(pos[1]) * pottery.BANDS // pottery.RINGS)
-            return True
-        return False
+        elif self.view == "paint" and self.brush_to(pos):
+            self.drag = (tuple(pos), self.snapshot())
+            self.dab()
 
     def tap(self, pos):
         if self.at(pos) is not None:
@@ -170,19 +354,33 @@ class PotteryScreen(View):
 
     def hover(self, pos):
         if self.drag is None:
+            if self.view == "paint":
+                if self.at(pos) is not None:
+                    self.on_buttons = True
+                else:
+                    self.brush_to(pos)
             View.hover(self, pos)
             return
-        out, before = self.drag
-        self.ring = self.ring_at(pos[1])
-        now = abs(pos[0] - CX)
-        if now != out:                                  # pull outwards to widen, push in to narrow
-            pottery.push(self.draft(), self.ring, (now - out) * 2 / TALL)
+        last, before = self.drag
+        if self.view == "shape":
+            self.ring = self.ring_at(pos[1])
+            now = abs(pos[0] - CX)
+            if now != last:                             # pull outwards to widen, push in to narrow
+                pottery.push(self.draft(), self.ring, (now - last) / (TALL * WIDE))
+        else:                                           # a quick drag still leaves an unbroken line
+            steps = max(1, int(max(abs(pos[0] - last[0]), abs(pos[1] - last[1])) // 4))
+            for n in range(1, steps + 1):
+                if self.brush_to((last[0] + (pos[0] - last[0]) * n / steps,
+                                  last[1] + (pos[1] - last[1]) * n / steps)):
+                    self.dab()
+            now = tuple(pos)
         self.drag = (now, before)
 
     def release(self):
         if self.drag is not None:
             self.remember(self.drag[1])
             self.drag = None
+            self.app.save()
 
     def wheel(self, dy):
         if not dy:
@@ -191,24 +389,41 @@ class PotteryScreen(View):
         if self.view == "shape":
             self.widen(NUDGE * step)
         elif self.view == "paint":
-            self.paint(colour=self.colour + step)
+            self.pick(self.colour + step)
         elif self.view in ("shelf", "auction"):
             self.page -= step
 
     # ---- buttons --------------------------------------------------------------
     def move(self, dx, dy):
-        if self.view == "shape":
+        if self.view == "shape" and not self.more:
             if dy:
                 self.hands(-dy)
             else:
                 self.widen(NUDGE * dx)
         elif self.view == "paint":
-            if dy:
-                self.stripe = min(pottery.BANDS - 1, max(0, self.stripe - dy))
-            else:
-                self.paint(colour=self.colour + dx)
+            self.move_brush(dx, dy)
         else:
             View.move(self, dx, dy)
+
+    def move_brush(self, dx, dy):
+        """Arrows move the brush over the pot. Off its right side or foot they reach the buttons."""
+        if not self.on_buttons:
+            if dx > 0 and self.col == pottery.COLS - 1:
+                self.on_buttons, self.want = True, ("brush", self.brush)
+            elif dy > 0 and self.row == 0:
+                self.on_buttons, self.want = True, "next"
+            else:
+                self.col = min(pottery.COLS - 1, max(0, self.col + dx))
+                self.row = min(pottery.ROWS - 1, max(0, self.row - dy))
+            return
+        if not self.buttons:
+            return
+        was, here = self.focus, self.focused()
+        View.move(self, dx, dy)
+        now = self.focused()[0]
+        if (dx < 0 and now.centerx >= here[0].centerx) or (dy < 0 and here[1] in ("back", "next")
+                                                          and now.centery >= here[0].centery):
+            self.focus, self.on_buttons = was, False
 
     def press(self, button):
         view = self.view
@@ -217,19 +432,31 @@ class PotteryScreen(View):
         elif button == "b":
             self.act("back")
         elif view == "shape":
+            if button == "x":
+                self.act("undo")
+            elif button == "y":
+                self.act("more")
+            elif button in ("l", "r"):
+                self.act("taller", 1 if button == "r" else -1)
+            elif button == "a":
+                if self.more:
+                    View.press(self, button)
+                else:
+                    self.act("next")
+        elif view == "paint":
             if button == "a":
-                self.act("next")
+                if self.on_buttons:
+                    View.press(self, button)
+                else:
+                    self.release()
+                    self.change(pottery.dab, self.brush, self.row, self.col, self.colour)
             elif button == "x":
                 self.act("undo")
             elif button == "y":
-                self.act("shelf")
-        elif view == "paint":
-            if button == "a":
-                self.act("next")
-            elif button == "x":
-                self.act("undo")
+                names = [key for key, _ in BRUSHES]
+                self.brush = names[(names.index(self.brush) + 1) % len(names)]
             elif button in ("l", "r"):
-                self.paint(colour=self.colour + (1 if button == "r" else -1))
+                self.pick(self.colour + (1 if button == "r" else -1))
         elif button in ("l", "r"):
             self.act("page", 1 if button == "r" else -1)
         else:
@@ -240,7 +467,9 @@ class PotteryScreen(View):
         self.release()                                  # a drag cut short can still be undone
         self.note = ""
         if name == "back":
-            if view == "paint":
+            if view == "shape" and self.more:
+                self.more = False
+            elif view == "paint":
                 self.go("shape")
             elif view == "fire":
                 self.go("paint")
@@ -255,7 +484,10 @@ class PotteryScreen(View):
                 self.go("auction")
             else:
                 self.leave()
+        elif name == "leave":
+            self.leave()
         elif name == "next":
+            self.more = self.on_buttons = False
             self.go({"shape": "paint", "paint": "fire"}[view], "fire" if view == "paint" else None)
         elif name == "undo":
             self.undo()
@@ -264,11 +496,23 @@ class PotteryScreen(View):
         elif name == "hands":
             self.hands(arg)
         elif name == "colour":
-            self.paint(colour=arg)
+            self.pick(arg)
+        elif name == "brush":
+            self.brush = arg
         elif name == "all":
-            before = self.snapshot()
-            self.draft()["bands"] = [self.colour] * pottery.BANDS
-            self.remember(before)
+            self.change(pottery.fill, 0 if self.brush == "erase" else self.colour)
+        elif name == "more":
+            self.more = not self.more
+            self.want = ("preset", "BOWL") if self.more else None
+        elif name == "taller":
+            self.change(pottery.stretch, LIFT * arg)
+        elif name == "smooth":
+            self.change(pottery.smooth)
+        elif name == "preset":
+            self.change(pottery.preset, arg)
+        elif name == "style":
+            key, names = next(s for s in pottery.STYLES if s[0] == arg)
+            self.change(lambda pot: pot.update({key: (pot[key] + 1) % len(names)}))
         elif name == "fire":
             self.fire()
         elif name == "shelf":
@@ -280,7 +524,7 @@ class PotteryScreen(View):
             self.go("auction", "start" if pottery.auction_ready(self.data, self.today()) else None)
         elif name == "new":
             self.draft()
-            self.undos = []
+            self.undos, self.more, self.on_buttons = [], False, False
             self.go("shape")
         elif name == "keep":
             self.go("shelf")
@@ -326,18 +570,67 @@ class PotteryScreen(View):
         self.sold, self.turn = sold, 0
         self.go("reveal", "sold")
 
+    def keep_draft(self):
+        """Save soon after a change, so a flat battery costs nothing."""
+        now = repr(self.data["draft"])
+        if now != self.seen:
+            self.seen, self.changed = now, time.monotonic()
+        elif self.changed and time.monotonic() - self.changed >= SETTLE:
+            self.changed = 0.0
+            self.app.save()
+
     def step(self):
+        self.keep_draft()
         if self.view == "firing" and time.monotonic() - self.since >= FIRING:
             self.go("done", "keep")
 
     # ---- drawing --------------------------------------------------------------
-    def sheet(self, s, title):
+    def outside(self, s):
+        """The valley, live, at this hour and season, seen over your own porch rail."""
+        import porch                                    # it opens this screen, so not at the top
         self.s, self.buttons = s, []
-        if art.HD:
-            s.fill((0, 0, 0, 0))
-            art.behind = hd.dim(self.app.cafe.data["styles"])
+        styles = self.app.cafe.data["porch"]["styles"]
+        tint = {"night": (112, 118, 170), "sunset": (255, 212, 190), "sunrise": (255, 226, 214)}.get(clock.phase())
+
+        def lit(colour):
+            return colour if not tint else tuple(c * k // 255 for c, k in zip(colour, tint))
+
+        if hd.available():
+            scene = self.app.scene_surface()
+            vista.draw(scene, VIEW, HORIZON * scene.get_height() / 400, self.app.tick)
+            if art.HD:                                  # sharp, with the porch laid over it
+                s.fill((0, 0, 0, 0))
+                art.behind = scene
+            else:
+                pygame.transform.smoothscale(scene, (640, 400), s)
         else:
-            self.app.home.draw(s)
+            s.fill(lit((150, 200, 236)))
+            pygame.draw.ellipse(s, lit((110, 150, 110)), (-80, 170, 520, 220))
+            pygame.draw.ellipse(s, lit((84, 128, 92)), (260, 190, 520, 220))
+        tones = porch.DECKS[styles["deck"]]
+        for n in range(-9, 10):                         # boards running away from you
+            points = [(320 + n * 46, 272), (320 + (n + 1) * 46, 272), (320 + (n + 1) * 86, 400), (320 + n * 86, 400)]
+            pygame.draw.polygon(s, lit(tones[n % 3]), points)
+            pygame.draw.line(s, lit(tuple(int(c * .62) for c in tones[1])), points[0], points[3], 2)
+        s.fill(lit(tuple(int(c * .55) for c in tones[1])), (0, 270, 640, 4))
+        baluster, post, top = porch.RAILS[styles["rail"]]
+        for x in range(8, 640, 26):
+            wide, colour, up = (10, post, 232) if x % 156 == 8 else (5, baluster, 238)
+            s.fill(INK, (x - 1, up, wide + 2, 272 - up))
+            s.fill(lit(colour), (x, up, wide, 271 - up))
+        s.fill(INK, (0, 232, 640, 11))
+        s.fill(lit(top), (0, 233, 640, 8))
+        s.fill(lit(tuple(min(255, c + 24) for c in top)), (0, 233, 640, 2))
+
+    def plate(self, cx, y, words, color=CREAM):
+        """Words on a small dark board, easy to read against any sky."""
+        w = art.width(words) + 16
+        x = max(2, min(638 - w, cx - w // 2))
+        rect(self.s, x, y, w, 17, INK, GOLD)
+        text(self.s, x + 8, y + 4, words, color)
+
+    def sheet(self, s, title):
+        self.outside(s)
         rect(s, 44, 8, 552, 384, CREAM, INK)
         text(s, 62, 20, title, INK, 4 if len(title) < 15 else 3)
         rect(s, 62, 44, 516, 2, GOLD)
@@ -355,25 +648,28 @@ class PotteryScreen(View):
         self.step()
         getattr(self, "draw_" + self.view)(s)
         if self.note:
-            w = art.width(self.note) + 16
-            rect(s, 320 - w // 2, 300, w, 20, WHITE, ROSE)
-            center(s, 320, 305, self.note, INK)
+            self.plate(CX if self.view in ("shape", "paint", "fire") else 320, 62, self.note, GOLD)
         if self.want is not None:                       # start on the sensible button
             for i, (_, name, arg) in enumerate(self.buttons):
                 if self.want in (name, (name, arg)):
                     self.focus = i
                     break
             self.want = None
-        if self.view not in ("shape", "paint", "firing"):    # there the arrows move the clay
-            self.outline()
+        arrows_on_clay = self.view == "shape" and not self.more or self.view == "paint" and not self.on_buttons
+        if not arrows_on_clay and self.view != "firing":
+            self.outline(INK if self.view == "paint" else GOLD if self.view == "shape" else TEAL)
 
-    def steps(self, s, now):
-        x = 326
+    def stage(self, s, now, words):
+        """Out on the porch, with the step you are on along the top."""
+        self.outside(s)
+        self.plate(52, 6, "POTTERY", GOLD)
+        x = 318
         for n, word in enumerate(("1 SHAPE", "2 PAINT", "3 FIRE")):
             wide = art.width(word) + 14
-            rect(s, x, 20, wide, 18, TEAL if n == now else CREAM, INK)
-            center(s, x + wide // 2, 25, word, WHITE if n == now else WOOD)
+            rect(s, x, 6, wide, 17, TEAL if n == now else INK, GOLD)
+            center(s, x + wide // 2, 10, word, WHITE if n == now else CREAM)
             x += wide + 6
+        self.plate(CX, 30, words)
 
     def wheel_and_pot(self, s, turning):
         rect(s, CX - 62, BASE + 10, 124, 22, WOOD_D, INK)
@@ -386,112 +682,138 @@ class PotteryScreen(View):
             s.fill(CREAM, (x - 3, y - 1, 7, 3))
         draw_pot(s, self.draft(), CX, BASE, TALL)
 
-    def width_at(self, ring):
-        return int(self.draft()["shape"][ring] * TALL * .5)
-
     def hint(self, s, words):
-        center(s, 320, 376, words, WOOD)
+        self.plate(320, 382, words)
 
     def draw_shape(self, s):
         key = self.app.button_name
-        self.sheet(s, "POTTERY")
-        self.steps(s, 0)
-        center(s, 320, 54, "HOLD THE MOUSE BUTTON ON THE CLAY AND MOVE,")
-        center(s, 320, 70, "OR USE THE BIG BUTTONS. YOU CANNOT SPOIL IT.")
+        self.stage(s, 0, "HOLD THE MOUSE BUTTON ON THE CLAY AND MOVE")
         self.wheel_and_pot(s, True)
-        y = BASE - int((self.ring + .5) * TALL / pottery.RINGS)
-        w = self.width_at(self.ring)
+        form = self.form()
+        up = (self.ring + .5) * form.tall / pottery.RINGS
+        y = int(form.base - up)
+        w = form.half[min(form.tall - 1, int(up))]
         for side in (-1, 1):                            # two hands on the clay
             x = CX + side * (w + 2)
             left = x if side > 0 else x - 20
             rect(s, left, y - 7, 20, 14, SKIN, INK)
             rect(s, left + (2 if side > 0 else 8), y - 11, 10, 5, SKIN, INK)
             s.fill(TEAL, (left + (15 if side > 0 else 0), y - 6, 5, 12))
-        self.big(412, 92, 166, "HANDS UP", WOOD, "hands", 1)
-        self.big(412, 134, 166, "WIDER  < >", TEAL, "wider", 1)
-        self.big(412, 176, 166, "NARROWER > <", TEAL, "wider", -1)
-        self.big(412, 218, 166, "HANDS DOWN", WOOD, "hands", -1)
-        self.big(412, 270, 166, "UNDO", BTN, "undo")
-        self.big(62, 342, 90, "LEAVE", BTN, "back", h=30)
-        self.big(164, 342, 128, "MY SHELF", WOOD, "shelf", h=30)
-        self.big(304, 342, 128, "AUCTION", WOOD, "auction", h=30)
-        self.big(444, 342, 134, "NEXT >", GREEN, "next", h=30)
-        self.hint(s, f"ARROWS: SHAPE  {key('a')}: NEXT  {key('x')}: UNDO  {key('y')}: SHELF")
+        if self.more:
+            self.draw_more(s)
+        else:
+            for n, (label, color, name, arg) in enumerate((("HANDS UP", WOOD, "hands", 1),
+                    ("WIDER  < >", TEAL, "wider", 1), ("NARROWER > <", TEAL, "wider", -1),
+                    ("HANDS DOWN", WOOD, "hands", -1))):
+                self.big(SIDE, 84 + n * 36, 148, label, color, name, arg, h=31)
+            self.big(SIDE, 232, 72, "TALLER", TEAL, "taller", 1, h=31)
+            self.big(SIDE + 76, 232, 72, "SHORTER", TEAL, "taller", -1, h=31)
+            self.big(SIDE, 268, 72, "SMOOTH", WOOD, "smooth", h=31)
+            self.big(SIDE + 76, 268, 72, "UNDO", BTN, "undo", h=31)
+            self.big(SIDE, 306, 148, "SHAPES + MORE", ROSE, "more", h=36)
+        self.big(8, 350, 80, "LEAVE", BTN, "back" if not self.more else "leave", h=28)
+        self.big(96, 350, 112, "MY SHELF", WOOD, "shelf", h=28)
+        self.big(216, 350, 112, "AUCTION", WOOD, "auction", h=28)
+        self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
+        if self.more:
+            self.hint(s, f"ARROWS: CHOOSE  {key('a')}: PRESS  {key('x')}: UNDO  {key('b')}: MOULD")
+        else:
+            self.hint(s, f"ARROWS: MOULD  {key('l')}/{key('r')}: HEIGHT  {key('y')}: MORE  "
+                         f"{key('x')}: UNDO  {key('a')}: NEXT")
+
+    def draw_more(self, s):
+        pot = self.draft()
+        self.plate(SIDE + 74, 40, "START FROM")
+        for i, name in enumerate(pottery.PRESETS):
+            self.big(SIDE + (i % 2) * 76, 61 + (i // 2) * 33, 72, name, TEAL, "preset", name, h=29)
+        for i, (style, names) in enumerate(pottery.STYLES):
+            label = {"lip": "RIM", "foot": "FOOT", "handles": "HANDLES"}[style]
+            self.big(SIDE, 164 + i * 33, 148, f"{label}: {names[pot[style]]}", WOOD, "style", style, h=29)
+        self.big(SIDE, 267, 72, "UNDO", BTN, "undo", h=29)
+        self.big(SIDE + 76, 267, 72, "SMOOTH", WOOD, "smooth", h=29)
+        self.big(SIDE, 306, 148, "< MOULDING", ROSE, "more", h=36)
+
+    def draw_brush(self, s):
+        """Where the brush will paint, outlined on the pot."""
+        form = self.form()
+        marked = set(pottery.footprint("big" if self.brush == "dots" else self.brush, self.row, self.col))
+        each = form.tall / pottery.ROWS
+        for r, c in marked:
+            u0, u1 = COLUMNS[c], COLUMNS[c + 1]
+            u0, u1 = max(-1, u0), min(1, u1)
+            corners = [form.point(r * each, u0), form.point(r * each, u1),
+                       form.point((r + 1) * each, u1), form.point((r + 1) * each, u0)]
+            for n, near in enumerate(((r - 1, c), (r, c + 1), (r + 1, c), (r, c - 1))):
+                if near not in marked:                  # only round the outside
+                    pygame.draw.line(s, INK, corners[n], corners[(n + 1) % 4], 3)
+                    pygame.draw.line(s, WHITE, corners[n], corners[(n + 1) % 4], 1)
 
     def draw_paint(self, s):
         key = self.app.button_name
-        self.sheet(s, "POTTERY")
-        self.steps(s, 1)
-        center(s, 320, 54, "PICK A COLOUR. THEN TAP A STRIPE ON THE POT.")
+        self.stage(s, 1, "HOLD THE MOUSE BUTTON AND PAINT")
         self.wheel_and_pot(s, False)
-        band = TALL / pottery.BANDS
-        y = int(BASE - (self.stripe + .5) * band)
-        ring = int((self.stripe + .5) * pottery.RINGS / pottery.BANDS)
-        for side in (-1, 1):                            # arrows point at the stripe
-            x = CX + side * (self.width_at(ring) + 8)
-            points = [(x, y), (x + side * 16, y - 9), (x + side * 16, y + 9)]
-            pygame.draw.polygon(s, ROSE, points)
-            pygame.draw.polygon(s, INK, points, 1)
-        name = pottery.COLOURS[self.colour][0]
-        center(s, 494, 76, name)
+        if not self.on_buttons:
+            self.draw_brush(s)
+        self.plate(SIDE + 74, 30, "BARE CLAY" if self.brush == "erase" else pottery.COLOURS[self.colour][0])
         for i, (_, rgb) in enumerate(pottery.COLOURS):
-            x, y = 412 + (i % 3) * 57, 94 + (i // 3) * 40
-            rect(s, x, y, 52, 34, INK)
-            s.fill(rgb, (x + 2, y + 2, 48, 30))
-            if i == self.colour:
-                pygame.draw.rect(s, TEAL, (x - 3, y - 3, 58, 40), 3)
-            self.spot((x, y, 52, 34), "colour", i)
-        self.big(412, 258, 166, "PAINT IT ALL", WOOD, "all", h=30)
-        self.big(412, 294, 166, "UNDO", BTN, "undo", h=30)
-        self.big(62, 342, 128, "< BACK", BTN, "back", h=30)
-        self.big(444, 342, 134, "NEXT >", GREEN, "next", h=30)
-        self.hint(s, f"ARROWS: STRIPE AND COLOUR   {key('a')}: NEXT   {key('x')}: UNDO")
+            x, y = SIDE + 1 + (i % 4) * 37, 51 + (i // 4) * 26
+            rect(s, x, y, 35, 24, INK)
+            s.fill(rgb, (x + 2, y + 2, 31, 20))
+            if i == self.colour and self.brush != "erase":
+                pygame.draw.rect(s, INK, (x - 2, y - 2, 39, 28), 4)
+                pygame.draw.rect(s, WHITE, (x - 1, y - 1, 37, 26), 2)
+            self.spot((x, y, 35, 24), "colour", i)
+        for i, (name, label) in enumerate(BRUSHES):
+            self.big(SIDE + (i % 2) * 76, 211 + (i // 2) * 33, 72, label,
+                     TEAL if name == self.brush else WOOD, "brush", name, h=29)
+        self.big(SIDE, 312, 72, "FILL ALL", ROSE, "all", h=29)
+        self.big(SIDE + 76, 312, 72, "UNDO", BTN, "undo", h=29)
+        self.big(8, 350, 112, "< BACK", BTN, "back", h=28)
+        self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
+        self.hint(s, f"ARROWS: MOVE  {key('a')}: PAINT  {key('l')}/{key('r')}: COLOUR  "
+                     f"{key('y')}: BRUSH  {key('x')}: UNDO")
 
     def kiln(self, s, glow):
-        rect(s, 372, 120, 178, 170, (166, 94, 68), INK)
-        rect(s, 392, 92, 30, 28, (146, 80, 58), INK)
-        for row in range(132, 288, 16):
+        rect(s, 372, 150, 178, 170, (166, 94, 68), INK)
+        rect(s, 392, 122, 30, 28, (146, 80, 58), INK)
+        for row in range(162, 318, 16):
             s.fill((140, 76, 56), (374, row, 174, 1))
-        rect(s, 390, 152, 142, 124, INK)
-        s.fill(glow, (394, 156, 134, 116))
+        rect(s, 390, 182, 142, 124, INK)
+        s.fill(glow, (394, 186, 134, 116))
 
     def draw_fire(self, s):
-        self.sheet(s, "POTTERY")
-        self.steps(s, 2)
-        center(s, 320, 58, "HAPPY WITH IT? PUT IT IN THE OVEN TO FINISH.")
-        draw_pot(s, self.draft(), 196, 290, 180)
+        self.stage(s, 2, "HAPPY WITH IT? POP IT IN THE OVEN")
+        draw_pot(s, self.draft(), 200, 320, 190)
         self.kiln(s, (70, 44, 48))
-        self.big(62, 334, 150, "< BACK", BTN, "back", h=44)
-        self.big(330, 334, 248, "FIRE IT", ROSE, "fire", h=44)
+        self.big(40, 340, 150, "< BACK", BTN, "back", h=44)
+        self.big(352, 340, 248, "FIRE IT", ROSE, "fire", h=44)
 
     def draw_firing(self, s):
-        self.sheet(s, "POTTERY")
-        self.steps(s, 2)
-        center(s, 320, 58, "THE OVEN IS WARM. YOUR POT IS BAKING...")
+        self.stage(s, 2, "YOUR POT IS BAKING. ENJOY THE VIEW.")
         done = min(1.0, (time.monotonic() - self.since) / FIRING)
         t = time.monotonic()
         self.kiln(s, (214, 110, 60))
         pot = self.find(self.shown)
         if pot:
-            draw_pot(s, pot, 461, 268, 92)
+            draw_pot(s, pot, 461, 298, 108)
         for n in range(6):                              # small gentle flames
             x = 406 + n * 22
             h = 12 + int(5 * math.sin(t * 5 + n * 1.7))
-            pygame.draw.polygon(s, GOLD, [(x - 8, 272), (x, 272 - h), (x + 8, 272)])
-        rect(s, 100, 196, 220, 20, WHITE, INK)
-        s.fill(GOLD, (102, 198, int(216 * done), 16))
-        center(s, 210, 172, "PLEASE WAIT")
+            pygame.draw.polygon(s, GOLD, [(x - 8, 302), (x, 302 - h), (x + 8, 302)])
+        rect(s, 90, 318, 220, 20, WHITE, INK)
+        s.fill(GOLD, (92, 320, int(216 * done), 16))
+        self.plate(200, 296, "PLEASE WAIT")
 
     def draw_done(self, s):
-        self.sheet(s, "ALL FINISHED!")
-        center(s, 320, 58, "WHAT A LOVELY POT. WHERE SHALL IT GO?")
+        self.outside(s)
+        self.plate(320, 6, "ALL FINISHED!", GOLD)
+        self.plate(320, 28, "WHAT A LOVELY POT. WHERE SHALL IT GO?")
         pot = self.find(self.shown)
         if pot:
-            pygame.draw.ellipse(s, (222, 196, 150), (230, 250, 180, 26))
-            draw_pot(s, pot, 320, 264, 166)
-        self.big(62, 290, 250, "KEEP IT", GREEN, "keep", h=40)
-        self.big(328, 290, 250, "SELL AT AUCTION", WOOD, "sell", h=40)
-        self.big(186, 344, 268, "MAKE ANOTHER POT", TEAL, "new", h=34)
+            draw_pot(s, pot, 320, 300, 200)
+        self.big(40, 310, 250, "KEEP IT", GREEN, "keep", h=38)
+        self.big(350, 310, 250, "SELL AT AUCTION", WOOD, "sell", h=38)
+        self.big(186, 356, 268, "MAKE ANOTHER POT", TEAL, "new", h=34)
 
     def draw_shelf(self, s):
         pots = self.data["pots"]
@@ -581,7 +903,6 @@ class PotteryScreen(View):
             return
         pot, price = self.sold[self.turn]
         center(s, 320, 58, f"POT {self.turn + 1} OF {len(self.sold)}")
-        pygame.draw.ellipse(s, (222, 196, 150), (220, 232, 200, 28))
         draw_pot(s, pot, 320, 246, 160)
         center(s, 320, 272, f"SOLD FOR {price} COINS!", INK, 4)
         self.big(196, 320, 248, "NEXT POT" if self.turn + 1 < len(self.sold) else "SEE THE TOTAL", GREEN,

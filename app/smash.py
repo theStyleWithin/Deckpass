@@ -172,7 +172,7 @@ class Mayhem:
         self.flying = None
         self.flash = 6 if broke in ("window", "case") else 0
         glass = what == "glass"
-        clay = [pottery.COLOURS[c][1] for c in what["bands"]] if isinstance(what, dict) else None
+        clay = pottery.shards(what) if isinstance(what, dict) else None
         for n in range(8 if glass else 24 if clay else 16):
             colour = (196, 232, 244) if glass else (240, 232, 220)
             if clay:
