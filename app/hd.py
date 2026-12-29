@@ -248,6 +248,19 @@ def candle():
     return ("candle",), make
 
 
+def bell():
+    """The little bell on every table, to call her with."""
+    def make():
+        s = surf(9, 9)
+        s.fill((112, 70, 42), (3, 0, 3, 3))                             # its handle
+        pygame.draw.ellipse(s, (240, 190, 70), (1, 2, 7, 8))
+        s.fill((240, 190, 70), (0, 6, 9, 2)); s.fill((255, 232, 150), (2, 3, 2, 3)); s.fill((190, 130, 50), (0, 7, 9, 1))
+        s.fill((0, 0, 0, 0), (0, 8, 9, 1)); s.fill((190, 130, 50), (4, 8, 1, 1))
+        return avatar.outlined(s)
+
+    return ("bell",), make
+
+
 def cup():
     def make():
         s = surf(9, 7)

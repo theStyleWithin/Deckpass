@@ -61,6 +61,7 @@ from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from wardrobe import WardrobeScreen  # noqa: E402
 from roam import RoamScreen  # noqa: E402
 from porch import PorchScreen
+from porch_sky import StarScreen
 from setup_screens import Screens  # noqa: E402
 import boss  # noqa: E402
 import state  # noqa: E402
@@ -1031,7 +1032,7 @@ class App:
 
     def waterfall(self):
         """Out on the porch you can hear the falls. Step indoors, or away, and it fades out."""
-        here = (isinstance(self.screen, PorchScreen) and not self.screens and not self.quiet
+        here = (isinstance(self.screen, (PorchScreen, StarScreen)) and not self.screens and not self.quiet
                 and not (self.hidden or self.in_tray))
         if not self.sound_ok:
             return

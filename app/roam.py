@@ -90,6 +90,9 @@ class Room:
         self.floor = self._floor(styles, pieces)
         self.turned = {}
 
+    middle = (320.0, FLOOR_DEEP / 2)        # the place the floor's picture is centred on
+    kept = 60                               # turned copies of it held at once
+
     def _glazed(self, wall):
         """The other three walls: plain panelling with a couple of windows, to match the back one."""
         high = wall.get_height()
@@ -145,13 +148,16 @@ class Room:
     def turn(self, yaw):
         step = round(yaw / TURN) % round(math.tau / TURN)
         if step not in self.turned:
-            if len(self.turned) > 60:
+            if len(self.turned) > self.kept:
                 self.turned.clear()
             self.turned[step] = pygame.transform.rotate(self.floor, math.degrees(step * TURN))
         return self.turned[step], step * TURN
 
 
 class RoamScreen(View):
+    walk = (X0 + 14, X1 - 14, Z0 + 14, Z1 + 20)         # where you can be: x from and to, z from and to
+    lens_room = (X0 + 6, X1 - 6, Z0 + 6, Z1 + 190)      # and where the third person camera can
+
     def __init__(self, app, back, guest=None, customer=False):
         """guest: whose cafe you are visiting, or None for your own. customer: come in as a guest does."""
         super().__init__()
@@ -176,6 +182,7 @@ class RoamScreen(View):
         self.held_for = 0                       # ticks the punch button has been down
         self.armed = False                      # only a press made in here starts the fists going
         self.mmm = 0                            # ticks left of enjoying your order
+        self.ringing = 0                        # frames your bell is still swinging
         self.faced = False
         self.brawl = app.brawl
         self.brawl.clear()
@@ -267,7 +274,8 @@ class RoamScreen(View):
         dx, dz = fx * forward - fz * side, fz * forward + fx * side
         self.moving = bool(dx or dz)
         self.walked += self.moving
-        if self.seat and self.app.floor.waiting_on_you():
+        self.ringing = max(0, self.ringing - 1)
+        if self.seat and (self.app.floor.waiting_on_you() or self.app.floor.asking()):
             if not self.faced:
                 self.focus = 2
             if not self.faced and self.mode != "third":         # turn to her as she arrives
@@ -287,7 +295,7 @@ class RoamScreen(View):
         else:
             x, z = self.jump_about(dx, dz)
         if not self.seat:
-            self.x, self.z = clamp(x, X0 + 14, X1 - 14), clamp(z, Z0 + 14, Z1 + 20)
+            self.x, self.z = clamp(x, *self.walk[:2]), clamp(z, *self.walk[2:])
         self.armed = self.armed and bool(self.holding())
         self.held_for = self.held_for + 1 if self.armed else 0
         if self.held_for > punch.REPEAT:
@@ -330,10 +338,10 @@ class RoamScreen(View):
             return all(body.up >= high - hop.STEP or any(h >= high for h in here)
                        for high, over in ledges if over(x, z))
 
-        x = clamp(self.x + body.vx, X0 + 14, X1 - 14)
+        x = clamp(self.x + body.vx, *self.walk[:2])
         if not open_to(x, self.z):
             x, body.vx = self.x, 0.0
-        z = clamp(self.z + body.vz, Z0 + 14, Z1 + 20)
+        z = clamp(self.z + body.vz, *self.walk[2:])
         if not open_to(x, z):
             z, body.vz = self.z, 0.0
         ground = max([high for high, over in ledges if over(x, z) and body.up >= high - hop.STEP], default=0)
@@ -460,6 +468,21 @@ class RoamScreen(View):
             self.thud.play()
 
     # ---- head pats ----------------------------------------------------------
+    def ring(self):
+        """Lift the bell off your table and give it a shake."""
+        app, self.ringing = self.app, 40
+        if app.sound_ok and awards.sound_on(app.root):
+            if "bell" not in self.boings:
+                freq, _, channels = pygame.mixer.get_init()
+                self.boings["bell"] = pygame.mixer.Sound(buffer=hop.ring(freq, channels).tobytes())
+            self.boings["bell"].play()
+
+    def swung(self, mine, dx):
+        """(across, up) for a table's bell: lifted and shaking if it is the one being rung."""
+        if not (mine and self.ringing):
+            return dx, 31
+        return dx + (3 if self.ringing // 4 % 2 else -3), 46
+
     def near_waitress(self):
         """Are you by the waitress: on your own two feet, or with the camera up close?"""
         if self.seat or self.hopper.up or not self.floor() or "waitress" in self.brawl.hurt:
@@ -795,16 +818,20 @@ class RoamScreen(View):
         self.app.floor.visiting = False
         self.app.screen = self.back
 
+    def called(self):
+        return self.app.floor.called()
+
     def holding_card(self):
         """Is the menu card up? Only a customer, sat down, with nothing on the way."""
         return bool(self.customer and self.card and self.seat and not self.mmm and not self.ordered()
-                    and not self.app.floor.waiting_on_you() and floor.YOU not in self.app.floor.served)
+                    and self.app.floor.asking() and floor.YOU not in self.app.floor.served)
 
     def ordered(self):
         """What you are waiting for, or None."""
         service = self.app.floor
         if floor.YOU in service.busy():
-            return service.wants.get(floor.YOU) or service.job["item"]
+            job = service.job
+            return service.wants.get(floor.YOU) or (job["item"] if job and job["person"] == floor.YOU else None)
         return None
 
     def tally(self, what):
@@ -878,6 +905,9 @@ class RoamScreen(View):
             if self.customer:
                 label = "TAKE A SIP" if eat.drink(service.served[floor.YOU]) else "TAKE A BITE"
             out.append((label, GOLD, "enjoy", None, 245, H - 52, 150))
+        elif not self.mmm and not service.asking():
+            if not service.called():
+                out.append(("RING BELL", GOLD, "bell", None, 245, H - 52, 150))
         elif not self.mmm and self.customer:
             if not self.card:
                 out.append(("MENU", GOLD, "card", None, 245, H - 52, 150))
@@ -948,6 +978,10 @@ class RoamScreen(View):
             self.sit()
         elif name == "stand" and self.seat:
             self.stand()
+        elif name == "bell" and self.seat and self.app.hd_on():
+            self.ring()
+            self.app.floor.call(self.app.floor_clock)
+            self.focus = 2
         elif name == "order" and self.seat:
             self.left, self.chew = eat.MOUTHFULS, 0
             self.paid = not self.customer
@@ -1036,8 +1070,8 @@ class RoamScreen(View):
         fx, fz = math.sin(yaw), -math.cos(yaw)
         if self.mode == "third":                   # sat down, the camera stands further off
             back, up = (SEATED_BEHIND, SEATED_UP) if self.seat else (BEHIND, UP)
-            return (clamp(self.x - fx * back - fz * SHOULDER, X0 + 6, X1 - 6),
-                    clamp(self.z - fz * back + fx * SHOULDER, Z0 + 6, Z1 + 190), up + self.hopper.up * .6, yaw)
+            return (clamp(self.x - fx * back - fz * SHOULDER, *self.lens_room[:2]),
+                    clamp(self.z - fz * back + fx * SHOULDER, *self.lens_room[2:]), up + self.hopper.up * .6, yaw)
         if self.seat:
             return self.x, self.z, float(SEATED_EYES), yaw
         return self.x, self.z, EYES + self.hopper.up if self.mode == "first" else self.height, yaw
@@ -1090,7 +1124,7 @@ class RoamScreen(View):
     def ground(self, s):
         cx, cz, h, yaw = self.view
         plan, turned = self.room.turn(yaw)
-        ox, oz = cx - 320, cz - FLOOR_DEEP / 2
+        ox, oz = cx - self.room.middle[0], cz - self.room.middle[1]
         px = plan.get_width() / 2 + ox * math.cos(turned) + oz * math.sin(turned)
         pz = plan.get_height() / 2 - ox * math.sin(turned) + oz * math.cos(turned)
         for y in range(max(0, int(self.horizon) + 2), H, 2):
@@ -1216,6 +1250,8 @@ class RoamScreen(View):
                 out.append((p["x"], p["y"], [part(hd.decor(kind, p["paint"], styles["lights"]), size)]))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
+            mine = bool(self.seat) and abs(self.seat[0] - p["x"]) < 60 and abs(self.seat[1] - p["y"]) < 30
+            parts.append(part(hd.bell(), 29, *self.swung(mine, 6)))
             table += 1
             if table not in self.mayhem.taken:
                 parts.append(part(hd.cup(), 28, -13, 32))
@@ -1404,6 +1440,12 @@ class RoamScreen(View):
             pygame.draw.ellipse(s, INK, (W // 2 - 190, H - 92, 380, 150))
             pygame.draw.ellipse(s, (122, 72, 46), (W // 2 - 186, H - 89, 372, 144))
             pygame.draw.ellipse(s, (150, 92, 56), (W // 2 - 164, H - 82, 328, 120))
+            sprite = hd.made(*hd.bell())    # your bell, at your right hand; up in the air as you ring it
+            big = pygame.transform.scale(sprite, (sprite.get_width() * 36 // sprite.get_height(), 36))
+            shake = (7 if self.ringing // 4 % 2 else -7) if self.ringing else 0
+            if self.ringing:
+                big = pygame.transform.rotate(big, -shake * 3)
+            s.blit(big, big.get_rect(midbottom=(W // 2 + 128 + shake, H - (130 if self.ringing else 66))))
         dish = eating and self.app.floor.served.get(floor.YOU)
         if self.customer and eating and (dish or self.mmm):      # your own, going down as you go
             close = eat.dish(dish or self.meal, self.left if dish else 0)
@@ -1661,6 +1703,8 @@ class RoamScreen(View):
                 hint = "HOW DO YOU THANK HER?   B OR ESC: STAND UP"
             elif waiting:
                 hint = f"{waiting} IS ON ITS WAY   B OR ESC: STAND UP"
+            elif self.called():
+                hint = "SHE HEARD YOUR BELL   B OR ESC: STAND UP"
             else:
                 hint = "PICK AND PRESS A, OR CLICK   B OR ESC: STAND UP"
         for label, colour, name, arg, x, y, w in self.seat_buttons():

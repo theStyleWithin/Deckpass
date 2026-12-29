@@ -49,10 +49,14 @@ def way_in(chair):
     return [DOOR, (UP, y + OUT), (x, y + OUT), (x, y)]
 
 
-def beside(chair):
-    """Where she stands to talk to someone: just in front of their chair, toward the aisle."""
+def beside(chair, person=None):
+    """Where she stands to talk to someone: just in front of their chair, toward the aisle.
+
+    From you she stands a good step further off, or from your own chair she would fill the screen.
+    """
     x, y = chair
-    return (x + (20 if x < 320 else -20), y + OUT)
+    aside = 92 if person == YOU else 20
+    return (x + (aside if x < 320 else -aside), y + OUT)
 
 
 def between(a, b):
@@ -105,6 +109,7 @@ class Floor:
 
     def clear(self):
         self.pace = 1           # the turbo cheat makes it 3
+        self.rang = False       # your bell, not yet answered
         self.entering = {}      # person -> tick they may set off from the door
         self.walkers = {}       # "waitress" or person -> Walker, in order of right of way
         self.queue = []         # (person, visit) still to be served, in order of arrival
@@ -157,13 +162,36 @@ class Floor:
         self.queue.append((person, visit))
         self.served.pop(person, None)
 
+    def call(self, tick):
+        """You rang your bell: she comes over to ask."""
+        self.cancel(YOU)
+        self.rang = True
+        self.queue.insert(0, (YOU, tick))
+
+    def called(self):
+        """She has heard you and is not yet at your table."""
+        job = self.job
+        return self.rang and any(p == YOU for p, _ in self.queue) or \
+            bool(job and job["person"] == YOU and job["item"] is None and job["phase"] == "go")
+
+    def asking(self):
+        """She is at your table, waiting to hear what you would like."""
+        job = self.job
+        return bool(job and job["person"] == YOU and job["item"] is None and job["phase"] == "ask")
+
     def order(self, person, item, tick):
         """Someone who chose from the menu goes to the front of the line."""
+        job = self.job
+        if job and job["person"] == person and job["item"] is None:     # she is there, or on her way
+            job["item"] = item
+            return
         self.cancel(person)
         self.wants[person] = item
         self.queue.insert(0, (person, tick))
 
     def cancel(self, person):
+        if person == YOU:
+            self.rang = False
         self.queue = [(p, v) for p, v in self.queue if p != person]
         self.wants.pop(person, None)
         self.served.pop(person, None)
@@ -224,7 +252,7 @@ class Floor:
         job["phase"], job["since"] = phase, tick
         if phase in ("go", "bring"):
             job["chair"] = chair
-            self.walkers["waitress"] = Walker(between(self.waitress, beside(chair)), WAITRESS_SPEED * self.pace)
+            self.walkers["waitress"] = Walker(between(self.waitress, beside(chair, job["person"])), WAITRESS_SPEED * self.pace)
         elif phase == "back":
             self.walkers["waitress"] = Walker(between(self.waitress, PASS), WAITRESS_SPEED * self.pace)
 
@@ -287,7 +315,9 @@ class Floor:
             self.walkers.pop("waitress", None)
         if not self.job and self.queue and self.queue[0][0] not in self.entering and self.queue[0][0] not in self.held:
             person, visit = self.queue.pop(0)
-            self.job = {"person": person, "item": self.wants.pop(person, None) or choice(person, visit),
+            asked = person == YOU and self.rang and person not in self.wants
+            self.rang = self.rang and person != YOU
+            self.job = {"person": person, "item": None if asked else self.wants.pop(person, None) or choice(person, visit),
                         "chair": chairs[person]}
             self._begin("go", tick, chairs[person])
         spot = PASS if self.trip else HOME          # out of the way of whoever is coming up to order
@@ -340,6 +370,10 @@ class Floor:
         done = arrived if phase in WALKING else tick - job["since"] >= STILL[phase] * FPS / self.pace
         if phase == "serve" and job["person"] == YOU:
             done = tick - job["since"] >= PATIENT
+        if phase == "ask" and job["item"] is None:
+            if tick - job["since"] >= PATIENT * 3:      # nothing after all: ring again when you like
+                self.job = None
+            return
         if not done:
             return
         if phase in ("serve", "thanked"):

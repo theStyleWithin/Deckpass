@@ -1450,10 +1450,10 @@ class BookScreen(View):
 
         if ladders:             # one row for each thing you do, four steps along it
             for n, (key, name, _, _) in enumerate(awards.LADDERS):
-                y = 86 + n * 19
+                y = 84 + n * 18
                 text(s, 116, y + 4, name, INK)
                 for i, step in enumerate(awards.STEPS):
-                    box(236 + i * 73, y, 69, 17, f"{step}X", f"{key}{step}")
+                    box(236 + i * 73, y, 69, 16, f"{step}X", f"{key}{step}")
         else:
             for n, (key, title, _) in enumerate(awards.AWARDS[:20]):
                 box(112 + (n // 10) * 210, 86 + (n % 10) * 23, 206, 21, title, key)
@@ -1523,7 +1523,8 @@ def moments_table(s, deeds):
     """The porch, the chess board, the mischief and the quiet things."""
     n = deeds.get
     groups = (((116, 88), "ON THE PORCH", (("VISITS", n("porch_visits", 0)), ("MINUTES OUT", n("porch_seconds", 0) // 60),
-                                           ("VIEWS ENJOYED", n("views", 0)))),
+                                           ("VIEWS ENJOYED", n("views", 0)),
+                                           ("STARGAZING", n("stargazes", 0)), ("STARS MAPPED", n("constellations", 0)))),
               ((324, 88), "CHESS", (("GAMES", n("chess_games", 0)), ("YOU WON", n("chess_won", 0)),
                                     ("SHE WON", n("chess_lost", 0)), ("DRAWS", n("chess_drawn", 0)))),
               ((116, 204), "BROKEN GLASS", (("WINDOWS, BY FIST", n("windows_punched", 0)),
@@ -2084,6 +2085,10 @@ class VisitScreen(View):
         if name == "roam":
             from roam import RoamScreen     # here, as it draws with this file's speech bubbles
             self.app.screen = RoamScreen(self.app, self, self.guest)
+        elif name == "porch":
+            from porch import PorchScreen
+            from roam import RoamScreen
+            self.app.screen = PorchScreen(self.app, RoamScreen(self.app, self, self.guest))
         else:
             self.app.screen = self.back
 
@@ -2106,6 +2111,7 @@ class VisitScreen(View):
         self.button(278, 370, 84, "BACK", WOOD, "back")
         if art.HD:
             self.button(372, 370, 104, "WALK IN", TEAL, "roam")
+            self.button(486, 370, 104, "PORCH", TEAL, "porch")
         self.outline()
 
 

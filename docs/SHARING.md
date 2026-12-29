@@ -20,7 +20,7 @@ encrypted.
 - Games: only the ones you tick (last played, up to 3 favorites, up to 3 most played). Games are private until you do
 - Your device type, such as Steam Deck (can be switched off)
 - Your operating system name (can be switched off)
-- Your cafe layout: furniture, styles and coffee counter only. Off until you turn it on, and **never** sent from a child's profile
+- Your cafe layout: furniture, styles and coffee counter, and your porch's furniture and looks, only. Off until you turn it on, and **never** sent from a child's profile
 - Your cafe record: five totals (achievements unlocked, glass broken, chess games, chess wins, porch visits),
   with no dates, times or names. Off until you turn it on, and **never** sent from a child's profile
 - Passing itself: always, only during hours you pick, or off

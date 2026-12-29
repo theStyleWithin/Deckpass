@@ -77,12 +77,197 @@ SLOTS = 3
 SHARED_PIECES = 60
 
 
+# ---- the porch --------------------------------------------------------------------------
+LEFT, RIGHT = -200.0, 840.0     # the deck's two sides
+RAIL, END = 70, 720.0           # its far edge, and where the side walks stop, short of the kitchen's back
+WALL_L, WALL_R, FRONT = 12, 628, 446.0      # the cafe itself, which nothing stands in
+PORCH_EXTRA = {"lantern": ("LANTERN", 30, 8, 40, 0, 0, "decor"), "planter": ("PLANTER", 35, 22, 24, 0, 0, "plants")}
+PORCH_STYLES = {
+    "chairs": STYLES["chairs"],         # bought once, yours indoors and out
+    "deck": [("honey", "HONEY", 0), ("walnut", "WALNUT", 150), ("cherry", "CHERRY", 150), ("ebony", "EBONY", 180),
+             ("birch", "BIRCH", 150), ("slate", "SLATE", 200)],
+    "boards": [("wood", "WOOD", 0), ("navy", "NAVY", 150), ("sage", "SAGE", 150), ("cream", "CREAM", 180),
+               ("blush", "BLUSH", 180), ("forest", "FOREST", 180)],
+    "awning": [("red", "RED", 0), ("teal", "TEAL", 80), ("plum", "PLUM", 80), ("navy", "NAVY", 80),
+               ("gold", "GOLD", 120), ("sage", "SAGE", 80)],
+    "rail": [("oak", "OAK", 0), ("white", "WHITE", 100), ("walnut", "WALNUT", 100), ("coal", "COAL", 120)],
+    "mats": [("teal", "TEAL", 0), ("rose", "ROSE", 60), ("plum", "PLUM", 60), ("navy", "NAVY", 60), ("none", "NONE", 0)],
+    "bulbs": [("party", "PARTY", 0), ("amber", "AMBER", 80), ("blue", "BLUE", 80), ("pink", "PINK", 80),
+              ("violet", "VIOLET", 80), ("aqua", "AQUA", 80)],
+}
+PORCH_MOST = 48
+PORCH_FEWEST_TABLES = 2         # one for your journal and one for chess
+
+
+def porch_item(kind):
+    return ITEMS.get(kind) or PORCH_EXTRA.get(kind)
+
+
+def porch_default():
+    def put(kind, spots):
+        return [{"kind": kind, "x": x, "y": y, "paint": 0} for x, y in spots]
+
+    # the first table has your journal and the second the chess board
+    pieces = put("oak", ((200, 262), (440, 262), (-90, 230), (730, 230), (-92, 575), (732, 575)))
+    pieces += put("lantern", ((-186, 78), (826, 78), (40, 78), (600, 78), (-186, 400), (826, 400), (-186, 708), (826, 708)))
+    pieces += put("palm", ((-160, 106), (800, 106), (-170, 660), (810, 660)))
+    pieces += put("planter", ((150, 84), (490, 84), (-24, 500), (664, 500), (-174, 320), (814, 320)))
+    pieces += put("telescope", ((664, 82),))            # at the front rail, for the stars
+    return {"pieces": pieces, "stored": {}, "styles": {g: o[0][0] for g, o in PORCH_STYLES.items()}}
+
+
+def porch_clamp(kind, x, y):
+    """Keep a piece on the deck: inside the rails and out of the cafe."""
+    table = porch_item(kind)[6] == "tables"
+    side, far, near, around = (90, 80, 40, 80) if table else (12, 6, 8, 10)
+    x = int(min(RIGHT - side, max(LEFT + side, x)))
+    y = int(min(END - near, max(RAIL + far, y)))
+    if WALL_L - around < x < WALL_R + around and y > FRONT - (48 if table else 8):
+        front, edge = FRONT - (48 if table else 8), WALL_L - around if x < 320 else WALL_R + around
+        if y - front < abs(x - edge):
+            y = int(front)
+        else:
+            x = int(edge)
+    return x, y
+
+
+def porch_pieces(pieces):
+    out = []
+    for p in pieces[:PORCH_MOST]:
+        if isinstance(p, dict) and porch_item(p.get("kind")) and all(type(p.get(k)) is int for k in "xy"):
+            x, y = porch_clamp(p["kind"], p["x"], p["y"])
+            paint = p.get("paint", 0)
+            out.append({"kind": p["kind"], "x": x, "y": y, "paint": paint % PAINTS if type(paint) is int else 0})
+    return out
+
+
+def porch_cleaned(saved):
+    data = porch_default()
+    if not isinstance(saved, dict):
+        return data
+    if isinstance(saved.get("pieces"), list):
+        pieces = porch_pieces(saved["pieces"])
+        if sum(porch_item(p["kind"])[6] == "tables" for p in pieces) >= PORCH_FEWEST_TABLES:
+            data["pieces"] = pieces
+    if isinstance(saved.get("stored"), dict):
+        data["stored"] = {k: n for k, n in saved["stored"].items() if porch_item(k) and type(n) is int and n > 0}
+    styles = saved.get("styles") if isinstance(saved.get("styles"), dict) else {}
+    for group, options in PORCH_STYLES.items():
+        if styles.get(group) in [o[0] for o in options]:
+            data["styles"][group] = styles[group]
+    return data
+
+
+class Porch:
+    """The porch's shop: the cafe's money and purchases, its own furniture and looks."""
+
+    def __init__(self, cafe):
+        self.cafe, self.history = cafe, []
+
+    @property
+    def data(self):
+        return self.cafe.data["porch"]
+
+    @property
+    def pieces(self):
+        return self.data["pieces"]
+
+    def tables(self):
+        return sum(porch_item(p["kind"])[6] == "tables" for p in self.pieces)
+
+    def remember(self):
+        self.history.append((copy.deepcopy(self.pieces), dict(self.data["stored"]), 0))
+        del self.history[:-UNDO_LIMIT]
+
+    def undo(self):
+        if not self.history:
+            return False
+        self.data["pieces"], self.data["stored"], spent = self.history.pop()
+        self.cafe.data["coins"] += spent
+        return True
+
+    def move(self, i, x, y):
+        p = self.pieces[i]
+        p["x"], p["y"] = porch_clamp(p["kind"], x, y)
+
+    def add(self, kind):
+        """From storage, or bought. Returns its index, or None."""
+        have = self.data["stored"].get(kind, 0)
+        cost = 0 if have else porch_item(kind)[1]
+        if not self.cafe.affords(cost) or len(self.pieces) >= PORCH_MOST:
+            return None
+        spots = [(x, y) for y in (370, 180, 300, 520, 640) for x in (320, 120, 520, -100, 740, 30, 610, 220, 420)]
+        clear = lambda at: all(abs(p["x"] - at[0]) > 60 or abs(p["y"] - at[1]) > 40 for p in self.pieces)
+        x, y = porch_clamp(kind, *next((at for at in spots if porch_clamp(kind, *at) == at and clear(at)), spots[0]))
+        self.remember()
+        paid = self.cafe.pay(cost)
+        self.history[-1] = (*self.history[-1][:2], paid)
+        if have > 1:
+            self.data["stored"][kind] = have - 1
+        else:
+            self.data["stored"].pop(kind, None)
+        self.pieces.append({"kind": kind, "x": x, "y": y, "paint": 0})
+        return len(self.pieces) - 1
+
+    def put_away(self, i):
+        """False for one of the last tables: the porch keeps its journal and its chess."""
+        kind = self.pieces[i]["kind"]
+        if porch_item(kind)[6] == "tables" and self.tables() <= PORCH_FEWEST_TABLES:
+            return False
+        self.remember()
+        del self.pieces[i]
+        self.data["stored"][kind] = self.data["stored"].get(kind, 0) + 1
+        return True
+
+    def paint(self, i):
+        self.remember()
+        self.pieces[i]["paint"] = (self.pieces[i]["paint"] + 1) % PAINTS
+
+    def style(self, group, key):
+        price = next(p for k, _, p in PORCH_STYLES[group] if k == key)
+        tag = f"{group}:{key}" if group == "chairs" else f"porch_{group}:{key}"
+        if price and tag not in self.cafe.data["owned"]:
+            if not self.cafe.affords(price):
+                return False
+            self.cafe.pay(price)
+            self.cafe.data["owned"].append(tag)
+            self.history.clear()
+        self.data["styles"][group] = key
+        return True
+
+
+def pack_porch(porch):
+    kinds = list(ITEMS) + list(PORCH_EXTRA)
+    return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in porch["pieces"][:PORCH_MOST]],
+            "s": [[o[0] for o in options].index(porch["styles"][g]) for g, options in PORCH_STYLES.items()]}
+
+
+def unpack_porch(value):
+    """A porch from a card, or the plain one. Only known things get through."""
+    kinds = list(ITEMS) + list(PORCH_EXTRA)
+    try:
+        if len(value["p"]) > PORCH_MOST or len(value["s"]) != len(PORCH_STYLES):
+            return porch_default()
+        numbers = [n for row in value["p"] for n in row]
+        if any(type(n) is not int or not -1000 <= n <= 1000 for n in numbers) \
+                or any(type(n) is not int or n < 0 for n in value["s"]) or any(row[0] < 0 for row in value["p"]):
+            return porch_default()
+        return porch_cleaned({"pieces": [{"kind": kinds[k], "x": x, "y": y, "paint": paint} for k, x, y, paint in value["p"]],
+                              "styles": {g: o[n][0] for (g, o), n in zip(PORCH_STYLES.items(), value["s"])}})
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        return porch_default()
+
+
 def pack(data):
     """A layout as a few small numbers, for your card."""
     kinds = list(ITEMS)
-    return {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in data["pieces"][:SHARED_PIECES]],
-            "s": [[o[0] for o in options].index(data["styles"][group]) for group, options in STYLES.items()],
-            "c": data["counter"], "g": [n for n, g in enumerate(GEAR) if g[0] in data["gear"]]}
+    out = {"p": [[kinds.index(p["kind"]), p["x"], p["y"], p["paint"]] for p in data["pieces"][:SHARED_PIECES]],
+           "s": [[o[0] for o in options].index(data["styles"][group]) for group, options in STYLES.items()],
+           "c": data["counter"], "g": [n for n, g in enumerate(GEAR) if g[0] in data["gear"]]}
+    porch = data.get("porch")
+    if porch and (porch["pieces"], porch["styles"]) != (porch_default()["pieces"], porch_default()["styles"]):
+        out["o"] = pack_porch(porch)        # only once you have made it your own
+    return out
 
 
 def unpack(value):
@@ -99,7 +284,7 @@ def unpack(value):
         pieces = [clamp_piece({"kind": kinds[k], "x": x, "y": y, "paint": paint}) for k, x, y, paint in value["p"]]
         styles = {group: options[n][0] for (group, options), n in zip(STYLES.items(), value["s"])}
         return {"pieces": pieces, "styles": styles, "counter": min(len(COUNTER), value["c"]),
-                "gear": [GEAR[n][0] for n in sorted(set(gear))]}
+                "gear": [GEAR[n][0] for n in sorted(set(gear))], "porch": unpack_porch(value.get("o"))}
     except (KeyError, TypeError, ValueError, IndexError, AttributeError):
         return None
 
@@ -131,7 +316,8 @@ DEEDS = ("picked", "dropped", "punched", "left", "right", "ordered", "thanked")
 WHO = ("doorman", "waitress", "barista", "staff", "guest")
 # moments the activity page and the achievements count; all kept on this device
 MOMENTS = ("porch_visits", "porch_seconds", "views", "chess_games", "chess_won", "chess_lost", "chess_drawn",
-           "cups_thrown", "windows_punched", "windows_cup", "case_punched", "case_cup", "pats", "bounces", "cooked")
+           "cups_thrown", "windows_punched", "windows_cup", "case_punched", "case_cup", "pats", "bounces", "cooked",
+           "stargazes", "constellations")
 
 
 def default_state():
@@ -142,7 +328,7 @@ def default_state():
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
-            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}}
+            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "porch": porch_default()}
 
 
 def bounds(kind):
@@ -167,7 +353,7 @@ def cleaned(saved):
     data = default_state()
     for key, fallback in data.items():
         value = saved.get(key)
-        if key not in ("version", "pieces", "styles", "layouts") and type(value) is type(fallback):
+        if key not in ("version", "pieces", "styles", "layouts", "porch") and type(value) is type(fallback):
             data[key] = value
     if isinstance(saved.get("pieces"), list):
         data["pieces"] = [clamp_piece(p) for p in saved["pieces"][:200] if valid_piece(p)]
@@ -179,6 +365,7 @@ def cleaned(saved):
         for n, layout in enumerate(saved["layouts"][:SLOTS]):
             if isinstance(layout, list):
                 data["layouts"][n] = [clamp_piece(p) for p in layout[:200] if valid_piece(p)]
+    data["porch"] = porch_cleaned(saved.get("porch"))
     old = saved.get("version")
     if (type(old) is not int or old < 3) and data["pieces"] == OLD_START:
         # never rearranged: take the roomier start, and keep the other four tables in storage
@@ -444,6 +631,7 @@ class Cafe:
 
     def unlock_everything(self):
         tags = [f"{g}:{o[0]}" for g, options in STYLES.items() for o in options if o[2]]
+        tags += [f"porch_{g}:{o[0]}" for g, options in PORCH_STYLES.items() if g != "chairs" for o in options if o[2]]
         tags += [f"gear:{g[0]}" for g in GEAR]
         tags += [looks.tag(key, v) for key, _, count in looks.CHOICES for v in range(count) if looks.price(key, v)]
         self.data["owned"] += [t for t in tags if t not in self.data["owned"]]

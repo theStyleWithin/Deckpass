@@ -139,7 +139,7 @@ Open a visitor's card, and look round their cafe if they chose to share it.
 
 ### Walk around, sit and order
 
-Walk around in third or first person, or fly the free camera. Walk up to a free chair and sit down (X, or click **SIT DOWN**), pick from the menu, and the cat girl brings it to you. Then **THANK HER**, or punch her. You get your order either way.
+Walk around in third or first person, or fly the free camera. Walk up to a free chair and sit down (X, or click **SIT DOWN**) and **RING BELL**, the little one on your table. The cat girl comes over to ask, you pick from the menu, and she brings it to you. (Visitors are served as before, without ringing.) Then **THANK HER**, or punch her. You get your order either way.
 
 ![Third person](docs/screens/camera.png)
 ![Free camera](docs/screens/free-camera.png)
@@ -165,7 +165,7 @@ Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 
 
 ### Chess on the porch
 
-Sit at the porch table with the board. The cat girl spots you through the window, comes out and asks for a game: **PLAY CHESS** or **NOT NOW**. The board is seen from above, with your coffee beside it. Full rules (castling, en passant, crowning, checkmate and the draws), a **GENTLE** or **SHARP** opponent, **TAKE BACK**, and your game is kept while Deckpass stays open. Pick with the d-pad and A, the mouse or the trackpad.
+Sit at the porch table with the board. Ring the bell there and the cat girl comes out with the offer: **PLAY CHESS**, something from the menu, or **NO THANKS**. The board is seen from above, with your coffee beside it. Full rules (castling, en passant, crowning, checkmate and the draws), a **GENTLE** or **SHARP** opponent, **TAKE BACK**, and your game is kept while Deckpass stays open. Pick with the d-pad and A, the mouse or the trackpad.
 
 ![Chess on the porch](docs/screens/chess.png)
 
@@ -194,15 +194,16 @@ The right trackpad moves a pointer: press or tap it to click, hold it pressed to
 
 ### The porch
 
-The door by the doorman, marked **PORCH**, opens onto an outdoor lounge over a painted fantasy valley: banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
+The door by the doorman, marked **PORCH**, opens onto an outdoor lounge that wraps round the cafe in a U: a wide deck across the front and a walk down each side (never behind the kitchen), with the painted fantasy valley all the way round. It is made for winding down after a game. The valley has banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
 
 - **Spring:** blossom and petals, and rain at night.
 - **Summer:** deep green, with fireflies after dark.
 - **Autumn:** gold and red, falling leaves and rain.
 - **Winter:** snow, and the lake freezes over.
 
-You can hear the falls in the distance, and nature by the hour and season: a dawn chorus, cicadas, evening frogs and crickets, an owl at night, rain, winter wind and the ice creaking. All of it is made in code and heard only while you are out there (**SETTINGS**, **SETTINGS** again, turns nature, the waterfall or all game sounds off). You cannot walk out into the valley; it is there to look at. **SIT DOWN** at a table, order, and the cat girl brings it out. The **CAFE** door takes you back in, and the windows either side of it look into the cafe as it is right now. The mischief works out here too: take a cup off the porch table and throw it, or punch the glass, and they hear it inside. Indoors a punch breaks the windows and the display case as well (the same switch as punching, so a child needs a parent's say-so). The side and front walls inside now have windows of their own.
+You can hear the falls in the distance, and nature by the hour and season: a dawn chorus, cicadas, evening frogs and crickets, an owl at night, rain, winter wind and the ice creaking. All of it is made in code and heard only while you are out there (**SETTINGS**, **SETTINGS** again, turns nature, the waterfall or all game sounds off). You cannot walk out into the valley; it is there to look at. **SIT DOWN** at any table and **RING BELL**: the cat girl comes out to ask what you would like, takes it back with her and brings it out, stopping a step back so your view stays yours. She leaves you be until you ring. The **CAFE** door takes you back in, the windows either side of it look into the cafe as it is right now, and each side wall has one too. The mischief works out here too: take a cup off the porch table and throw it, or punch the glass, and they hear it inside. Indoors a punch breaks the windows and the display case as well (the same switch as punching, so a child needs a parent's say-so). The side and front walls inside now have windows of their own.
 
+![The porch wrapping round the cafe](docs/screens/porch-around.png)
 ![The porch in spring](docs/screens/porch.png)
 ![Summer](docs/screens/porch-summer.png)
 ![A summer night](docs/screens/porch-night.png)
@@ -211,6 +212,20 @@ You can hear the falls in the distance, and nature by the hour and season: a daw
 ![Every season at every hour](docs/screens/porch-seasons.png)
 
 There is no back button while walking about, so a stray press of B cannot throw you out. The way home is at the **WAY HOME** signpost on the porch: **MAIN SCREEN**, then choose **STAY** or **MAIN SCREEN**. A customer gets waved off on the way. (Visiting a friend's cafe, their front door leads straight back.)
+
+#### The telescope
+
+A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and six constellations to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
+
+![Finding a constellation](docs/screens/telescope.png)
+
+#### Make the porch yours
+
+**CUSTOM**, top right out on the porch, shows the deck from above. Drag a piece, or pick it and use the D-pad. Buy and place tables, plants, decorations and seasonal things; move, **PAINT**, **STORE** and **UNDO** them; and choose the chairs, deck boards, cafe walls, awning, rails, mats and string lights. It spends the cafe's coins and has its own storage, and a porch holds up to 48 pieces. The first table keeps your journal and the second the chess board, so the porch always has at least two.
+
+![Arranging the porch from above](docs/screens/porch-custom.png)
+
+If you share your cafe on your profile card, your porch goes with it: a visitor's card gets a **PORCH** button, where their porch can be walked and sat in. Nothing can be ordered, rearranged or broken there.
 
 ### Settings
 
@@ -225,7 +240,7 @@ While walking about, the sticks (or the arrow keys, with A and D to turn) move y
 
 ### Customer mode
 
-**CUSTOMER**, above QUIT on the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the porch gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, above QUIT on the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, ring your table's bell, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the porch gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
 
 ### Payday
 
@@ -243,7 +258,7 @@ On your feet, in first or third person, you can jump: **A** or Space. Hold it fo
 
 ### Letting off steam
 
-Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: porch visits, minutes outside and views enjoyed, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, head bounces and kitchen bakes. All of it stays on your device.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: porch visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, head bounces and kitchen bakes. All of it stays on your device.
 
 **For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
 
@@ -346,7 +361,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
-- **Achievements:** 68 to unlock. Twenty for passing people and building your cafe, and twelve ladders (broken glass, thrown cups, chess, porch visits and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Achievements:** 72 to unlock. Twenty for passing people and building your cafe, and thirteen ladders (broken glass, thrown cups, chess, porch visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.

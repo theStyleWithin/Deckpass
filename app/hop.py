@@ -104,3 +104,17 @@ def boing(count=0, rate=44100, channels=2):
         wave = math.sin(math.tau * phase) + .25 * math.sin(math.tau * 2 * phase)
         out.extend([int(wave * min(1, n / (rate * .006)) * (1 - t) ** 1.6 * 4200)] * channels)
     return out
+
+
+def ring(rate=44100, channels=2):
+    """A little brass table bell: two bright strikes that hang in the air."""
+    out, long = array.array("h"), int(rate * 1.1)
+    for n in range(long):
+        wave = 0.0
+        for start, loud in ((0.0, 1.0), (.17, .8)):
+            t = n / rate - start
+            if t >= 0:
+                for pitch, part, fade in ((2093, 1.0, .34), (4190, .35, .18), (5610, .18, .09)):
+                    wave += loud * part * math.sin(math.tau * pitch * t) * math.exp(-t / fade) * min(1.0, t * 800)
+        out.extend([int(max(-1.0, min(1.0, wave / 2.6)) * 7000)] * channels)
+    return out

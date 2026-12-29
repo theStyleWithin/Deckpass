@@ -25,6 +25,7 @@ DRIFT = {"spring": (255, 190, 216), "summer": (255, 250, 220), "autumn": (240, 1
 _cache = {}
 _made = {}
 _wet = {}
+_under = {}
 
 
 def picture(phase=None, season=None):
@@ -48,10 +49,13 @@ def draw(s, yaw, horizon, tick):
     left = int(yaw / math.tau * round_) + int(930 * SMALL) - wide // 2
     top = int(horizon) - int(HORIZON * SMALL)
     s.fill(view.get_at((0, 0)))
-    if top + tall < high:
+    under = top + tall < high               # looking down past a rail: the meadow carries on
+    if under:
         s.fill(view.get_at((5, tall - 1)), (0, top + tall, wide, high - top - tall))
     for x in range(-(left % round_), wide, round_):
         s.blit(view, (x, top))
+        if under:
+            s.blit(meadow(view), (x, top + tall))
     night = clock.phase() == "night"
     if clock.season() != "winter":          # the lake is frozen then, and lies still
         glints(s, view, left, top, tick, night)
@@ -75,6 +79,20 @@ def draw(s, yaw, horizon, tick):
             s.fill(DRIFT.get(clock.season(), DRIFT["plain"]), (x, top + (y - top + tick * 1.2) % 640, 5, 4))
     if raining(clock.season(), clock.phase()):
         rain(s, tick, 90 if clock.season() == "spring" else 170, night)
+
+
+def meadow(view):
+    """The foot of the painting turned over, to run on below it, deepening as it goes."""
+    if view not in _under:
+        _under.clear()
+        round_, tall = view.get_size()
+        strip = pygame.transform.flip(view.subsurface((0, tall - 240, round_, 240)), False, True)
+        shade = pygame.Surface((1, 240))
+        for y in range(240):
+            shade.set_at((0, y), (int(255 - y / 3),) * 3)
+        strip.blit(pygame.transform.scale(shade, (round_, 240)), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        _under[view] = strip
+    return _under[view]
 
 
 def water(view):

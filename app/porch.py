@@ -1,7 +1,9 @@
 """The porch, out of the front door: an outdoor lounge over a painted valley.
 
-Sit down and the cat girl brings your order out. There is nowhere further to walk; the view is
-for looking at. The steps at one end are the way home to the main screen.
+The deck is a U round the cafe: wide across the front and down both sides, never behind the
+kitchen. Sit down anywhere and ring the little bell on the table: the cat girl comes out to ask what you
+would like, and brings it. Past the rails there is nowhere
+to walk; the view is for looking at. The signpost is the way home to the main screen.
 """
 import math
 import time
@@ -15,6 +17,7 @@ import floor
 import hd
 import hop
 import journal_screen
+import porch_sky
 import looks
 import smash
 import roam
@@ -24,21 +27,40 @@ from art import CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
 
 W, H = roam.W, roam.H
-RAIL = 190                                  # the porch's far edge
-TABLES = ((200.0, 262.0), (440.0, 262.0))
+RAIL, END = state.RAIL, state.END           # the porch's far edge, and where the side walks stop
+LEFT, RIGHT = state.LEFT, state.RIGHT       # its two sides
+TABLES = tuple((float(p["x"]), float(p["y"])) for p in state.porch_default()["pieces"]
+               if p["kind"] == "oak")        # where they start
 CHAIR = 41
-FACADE = 446.0                              # the cafe's front, at your back as you look out
+FACADE = state.FRONT                              # the cafe's front, at your back as you look out
 CAFE_DOOR = (320.0, 420.0)
 STEPS = (552.0, 300.0)
 START = (320.0, 372.0)
-CHESS = 1                                   # which table has the board
-JOURNAL = 0                                 # and which has your journal, by the right hand chair
+CHESS = 1                                   # the second table has the board
+JOURNAL = 0                                 # and the first your journal, by the right hand chair
 PANES = ((52, 44, 190, 118), (398, 44, 190, 118))       # the two windows, on the front's 640x200
+WALLS = ("front", "left", "right")
+SIDE_WIDE, SIDE_PANE = 288, (64, 48, 160, 100)          # a side wall's picture, and its window
 PEER_FROM = (200.0, 440.0)                  # where each window looks in from, across the cafe
-COMING, NOTICING = 120, 90                  # frames: her walk out, and her spotting you first
+COMING, NOTICING = 120, 45                  # frames: her shortest walk out, and hearing you first
+MAKING = 60                                 # and inside, getting it ready
 REACH, FAR_REACH = 66, 130
 STEEP = {"third": 165.0, "first": 235.0, "free": 222.0}       # a level look, out over the valley
 SEATED = {"third": 150.0, "first": 225.0, "free": 225.0}
+# what each look paints
+DECKS = {"honey": ((190, 134, 84), (176, 122, 76), (198, 144, 92)), "walnut": ((128, 86, 62), (116, 76, 54), (138, 94, 68)),
+         "cherry": ((172, 90, 74), (158, 80, 66), (184, 100, 82)), "ebony": ((84, 66, 68), (74, 58, 60), (94, 74, 74)),
+         "birch": ((216, 184, 138), (204, 172, 128), (226, 196, 150)), "slate": ((124, 132, 148), (112, 120, 136), (136, 144, 158))}
+BOARDS = {"wood": (150, 96, 66), "navy": (70, 84, 128), "sage": (112, 140, 108), "cream": (206, 184, 146),
+          "blush": (190, 122, 126), "forest": (66, 104, 80)}
+AWNINGS = {"red": (168, 72, 74), "teal": (56, 132, 128), "plum": (124, 78, 140), "navy": (66, 82, 140),
+           "gold": (206, 152, 62), "sage": (116, 148, 104)}
+RAILS = {"oak": ((214, 170, 112), (188, 138, 86), (232, 190, 128)), "white": ((226, 222, 214), (204, 200, 196), (248, 244, 236)),
+         "walnut": ((140, 96, 68), (116, 78, 56), (160, 112, 80)), "coal": ((86, 82, 96), (68, 64, 78), (110, 104, 120))}
+MATS = {"teal": (84, 126, 128), "rose": (176, 72, 78), "plum": (112, 76, 132), "navy": (70, 88, 140), "none": None}
+BULBS = {"party": ((255, 214, 120), (255, 160, 170), (170, 230, 220)), "amber": ((255, 196, 100),) * 3,
+         "blue": ((140, 190, 255),) * 3, "pink": ((255, 150, 200),) * 3, "violet": ((200, 160, 255),) * 3,
+         "aqua": ((140, 240, 224),) * 3}
 _made = {}
 
 
@@ -48,15 +70,6 @@ def _art(key, wide, high, draw):
         draw(s)
         _made[key] = s
     return _made[key]
-
-
-def rail():
-    def draw(s):
-        for x in (6, 18, 30, 42):
-            s.fill(INK, (x - 1, 6, 6, 24)); s.fill((214, 170, 112), (x, 7, 4, 22))
-        s.fill(INK, (0, 1, 58, 8)); s.fill((232, 190, 128), (0, 2, 58, 4)); s.fill((160, 108, 66), (0, 6, 58, 2))
-        s.fill(INK, (48, 0, 10, 34)); s.fill((188, 138, 86), (49, 1, 8, 32))
-    return _art("rail", 58, 34, draw)
 
 
 def signpost():
@@ -91,36 +104,88 @@ def diary():
     return _art("diary", 48, 30, draw)
 
 
-def front(phase):
+def cladding(s, wide, boards, awning):
+    """Weatherboards, the doorposts' trim and a scalloped awning."""
+    for n, y in enumerate(range(0, 200, 14)):
+        k = (1.0, .92, 1.07)[n % 3]
+        s.fill(tuple(min(255, int(c * k)) for c in BOARDS[boards]), (0, y, wide, 14))
+        s.fill(tuple(int(c * .64) for c in BOARDS[boards]), (0, y, wide, 2))
+
+
+def scallops(s, wide, awning):
+    s.fill(INK, (0, 0, wide, 20)); s.fill(AWNINGS[awning], (0, 2, wide, 14))
+    for x in range(0, wide, 22):
+        pygame.draw.circle(s, AWNINGS[awning], (x + 11, 18), 11)
+
+
+def front(phase, boards="wood", awning="red"):
     """The cafe seen from the porch: boards, trim, the door, and two holes to look in through."""
     def draw(s):
         night = phase in ("night", "sunset")
-        for n, y in enumerate(range(0, 200, 14)):
-            s.fill(((150, 96, 66), (138, 88, 60), (160, 104, 72))[n % 3], (0, y, 640, 14))
-            s.fill((96, 60, 44), (0, y, 640, 2))
+        cladding(s, 640, boards, awning)
         for x in (0, 262, 366, 628):                        # corner and door posts
             s.fill(INK, (x, 0, 12, 200)); s.fill((188, 134, 86), (x + 2, 0, 8, 200))
-        s.fill(INK, (0, 0, 640, 20)); s.fill((168, 72, 74), (0, 2, 640, 14))
-        for x in range(0, 640, 22):
-            pygame.draw.circle(s, (168, 72, 74), (x + 11, 18), 11)
+        scallops(s, 640, awning)
         s.fill(INK, (282, 46, 76, 154)); s.fill((112, 66, 46), (286, 50, 68, 150))
         s.fill(INK, (296, 62, 48, 56)); s.fill((255, 204, 120) if night else (176, 214, 236), (299, 65, 42, 50))
         s.fill(INK, (318, 65, 4, 50)); s.fill(INK, (299, 88, 42, 4))
         pygame.draw.circle(s, GOLD, (343, 136), 4)
         s.fill(INK, (290, 22, 60, 22)); s.fill((60, 140, 104), (292, 24, 56, 18))
         art.center(s, 320, 28, "CAFE", CREAM, 2)
-        for x, y, w, h in PANES:
-            s.fill(INK, (x - 8, y - 8, w + 16, h + 16)); s.fill((214, 168, 112), (x - 5, y - 5, w + 10, h + 10))
-            s.fill((36, 22, 30), (x, y, w, h))
-            s.fill(INK, (x - 14, y + h + 8, w + 28, 16)); s.fill((140, 90, 62), (x - 12, y + h + 10, w + 24, 12))
-            for i in range(x - 4, x + w, 11):               # a window box of flowers
-                pygame.draw.circle(s, (86, 140, 84), (i + 4, y + h + 9), 6)
-                pygame.draw.circle(s, ((255, 150, 170), (255, 220, 110), (250, 250, 250))[i % 3], (i + 4, y + h + 6), 3)
-    key = "front", phase
+        for pane in PANES:
+            frame(s, pane)
+    key = "front", phase, boards, awning
     if key not in _made:
         _made[key] = pygame.Surface((640, 200))
         draw(_made[key])
     return _made[key]
+
+
+def side(boards="wood", awning="red"):
+    """One side of the cafe: the same boards and awning, and a window."""
+    key = "side", boards, awning
+    if key not in _made:
+        s = _made[key] = pygame.Surface((SIDE_WIDE, 200))
+        cladding(s, SIDE_WIDE, boards, awning)
+        for x in (0, SIDE_WIDE - 12):
+            s.fill(INK, (x, 0, 12, 200)); s.fill((188, 134, 86), (x + 2, 0, 8, 200))
+        scallops(s, SIDE_WIDE, awning)
+        frame(s, SIDE_PANE)
+    return _made[key]
+
+
+def frame(s, pane):
+    """A window's surround and its box of flowers."""
+    x, y, w, h = pane
+    s.fill(INK, (x - 8, y - 8, w + 16, h + 16)); s.fill((214, 168, 112), (x - 5, y - 5, w + 10, h + 10))
+    s.fill((36, 22, 30), (x, y, w, h))
+    s.fill(INK, (x - 14, y + h + 8, w + 28, 16)); s.fill((140, 90, 62), (x - 12, y + h + 10, w + 24, 12))
+    for i in range(x - 4, x + w, 11):
+        pygame.draw.circle(s, (86, 140, 84), (i + 4, y + h + 9), 6)
+        pygame.draw.circle(s, ((255, 150, 170), (255, 220, 110), (250, 250, 250))[i % 3], (i + 4, y + h + 6), 3)
+
+
+def planter():
+    def draw(s):
+        for i in range(9):
+            x = 5 + i * 5
+            pygame.draw.circle(s, (86, 140, 84), (x, 12 - i % 2 * 3), 6)
+            pygame.draw.circle(s, ((255, 150, 170), (255, 220, 110), (250, 250, 250))[i % 3], (x, 8 - i % 3 * 2), 3)
+        s.fill(INK, (0, 14, 50, 16)); s.fill((160, 100, 66), (2, 16, 46, 12)); s.fill((196, 136, 88), (2, 16, 46, 3))
+    return _art("planter", 50, 30, draw)
+
+
+def picture_of(kind, paint, lights):
+    """A piece's sprite and how tall it stands, for the porch and for its plan."""
+    if kind == "lantern":
+        return lantern(), 82
+    if kind == "planter":
+        return planter(), 26
+    image = hd.made(*(hd.table(kind, paint) if state.ITEMS[kind][6] == "tables" else hd.decor(kind, paint, lights)))
+    size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15, "telescope": 16,
+            "pine": 15, "parasol": 16, "scarecrow": 15, "surfboard": 17, "gelato": 16}.get(kind, 17)
+    size = 31 if state.ITEMS[kind][6] == "tables" else size
+    return image, image.get_height() / size * roam.UNIT
 
 
 def lantern():
@@ -137,62 +202,143 @@ VIEW_AFTER = 20                 # seconds sat still that count as taking in the 
 class PorchRoom(roam.Room):
     """A deck of warm boards. Everything past its edge is left clear, for the view."""
 
-    def __init__(self):
+    kept = 16                       # a big floor, so fewer turned copies of it
+
+    def __init__(self, plan, lights):
         self.windows, self.turned, self.walls = [], {}, {}
-        s = pygame.Surface((640, roam.FLOOR_DEEP), pygame.SRCALPHA)
-        for n, x in enumerate(range(roam.X0, roam.X1, 29)):
-            tone = ((190, 134, 84), (176, 122, 76), (198, 144, 92))[n % 3]
-            s.fill(tone, (x, RAIL, min(29, roam.X1 - x), roam.FLOOR_DEEP - RAIL))
-            s.fill((120, 80, 52), (x, RAIL, 2, roam.FLOOR_DEEP - RAIL))
-            for z in range(RAIL + 30 + n % 4 * 23, roam.FLOOR_DEEP, 96):
-                s.fill((120, 80, 52), (x, z, 29, 2))
-        s.fill((100, 64, 44), (roam.X0, RAIL, roam.X1 - roam.X0, 7))
-        pygame.draw.ellipse(s, (176, 72, 78), (232, 300, 176, 92))             # a rug to lounge on
-        pygame.draw.ellipse(s, (236, 190, 120), (246, 308, 148, 76), 4)
+        wide, deep = int(RIGHT - LEFT), int(END)
+        self.middle = (LEFT + wide / 2, deep / 2)
+        s = pygame.Surface((wide, deep), pygame.SRCALPHA)
+        tones = DECKS[plan["styles"]["deck"]]
+        gap = tuple(int(c * .65) for c in tones[1])
+        for n, x in enumerate(range(0, wide, 29)):
+            s.fill(tones[n % 3], (x, RAIL, 29, deep - RAIL))
+            s.fill(gap, (x, RAIL, 2, deep - RAIL))
+            for z in range(RAIL + 30 + n % 4 * 23, deep, 96):
+                s.fill(gap, (x, z, 29, 2))
+
+        def at(x, z, w, h):
+            return pygame.Rect(int(x - LEFT), int(z), int(w), int(h))
+        s.fill((0, 0, 0, 0), at(roam.X0, FACADE, roam.X1 - roam.X0, deep - FACADE))     # the cafe stands there
+        for edge in (at(LEFT, RAIL, RIGHT - LEFT, 7), at(LEFT, RAIL, 7, END - RAIL), at(RIGHT - 7, RAIL, 7, END - RAIL),
+                     at(LEFT, END - 7, roam.X0 - LEFT, 7), at(roam.X1, END - 7, RIGHT - roam.X1, 7)):
+            s.fill(tuple(int(c * .55) for c in tones[1]), edge)
+        mat = MATS[plan["styles"]["mats"]]
+        if mat:
+            pygame.draw.ellipse(s, (176, 72, 78) if plan["styles"]["mats"] == "teal" else mat, at(232, 300, 176, 92))
+            pygame.draw.ellipse(s, (236, 190, 120), at(246, 308, 148, 76), 4)       # a rug to lounge on
+            tables = [p for p in plan["pieces"] if state.porch_item(p["kind"])[6] == "tables"]
+            for p in tables[2:]:                                                    # and a small one under the rest
+                pygame.draw.ellipse(s, mat, at(p["x"] - 80, p["y"] - 40, 160, 86))
+                pygame.draw.ellipse(s, (236, 190, 120), at(p["x"] - 68, p["y"] - 33, 136, 72), 3)
+        for p in plan["pieces"]:
+            if p["kind"] in state.RUGS:
+                image = hd.made(*hd.decor(p["kind"], p["paint"], lights))
+                s.blit(pygame.transform.scale(image, (100, 62)), at(p["x"] - 50, p["y"] - 31, 0, 0))
         self.floor = s
 
 
 class PorchScreen(roam.RoamScreen):
     way = "HOME: THE SIGNPOST"
+    walk = (LEFT + 14, RIGHT - 14, RAIL + 14, END - 14)
+    lens_room = (LEFT - 150, RIGHT + 150, RAIL - 150, END + 190)
 
     def __init__(self, app, back):
         super().__init__(app, back, customer=back.customer)
         self.mode = back.mode
         self.x, self.z = START
         self.horizon = STEEP[self.mode]
-        self.room = PorchRoom()
+        self.guest = back.guest
+        self.room, self.room_of = None, None
+        self.lay()
         self.clocked, self.out, self.still = None, 0.0, 0.0
-        app.cafe.count("porch_visits")
+        if not self.guest:
+            app.cafe.count("porch_visits")
         self.picture = pygame.Surface((W, H), pygame.SRCALPHA)     # see-through wherever the view is
         self.coming = None              # [item, frames] while she is bringing it out
         self.serving = 0                # frames she stays after setting it down
-        self.visit, self.declined = None, False     # her coming out to offer chess: [what, frames]
+        self.visit = None               # her coming out to your bell: [what, frames]
+        self.trip = COMING              # how long this walk out is
         self.playing = False
         self.peer = [pygame.Surface((w, h)) for _, _, w, h in PANES]
-        self.peeked, self.glass = [None, None], None
+        self.peeked, self.glass = [None, None], {}
+
+    # -- what is out here: your plan, or the one on a visitor's card --
+    def plan(self):
+        if self.guest:
+            return (self.back.shown or {}).get("porch") or state.porch_default()
+        return self.app.cafe.data["porch"]
+
+    def lay(self):
+        """The floor again if the plan has changed, with you kept clear of what was moved."""
+        plan = self.plan()
+        key = repr((plan["styles"], [p for p in plan["pieces"]
+                                     if p["kind"] in state.RUGS or state.porch_item(p["kind"])[6] == "tables"]))
+        if key != self.room_of:
+            self.room, self.room_of = PorchRoom(plan, self.app.cafe.data["styles"]["lights"]), key
+            self.mayhem.taken.clear()
+
+    def arrange(self):
+        import porch_arrange
+        self.drag = self.pressed = None
+        self.picking = False
+        self.app.screen = porch_arrange.PorchArrange(self.app, self)
 
     def floor(self):
         return None                     # table service out here is her own walk
 
     def may_smash(self):
-        return not self.seat and not self.playing and self.app.punching_allowed()
+        return not self.guest and not self.seat and not self.playing and self.app.punching_allowed()
 
-    # -- glass: the two front windows, numbered ("front", 0) and ("front", 1) --
-    def panes(self):
-        """(left, right, top, bottom) of each window, out here in the world."""
-        wide = roam.X1 - roam.X0
-        return [(roam.X0 + (640 - x - w) / 640 * wide, roam.X0 + (640 - x) / 640 * wide,
-                 roam.TALL * (1 - y / 200), roam.TALL * (1 - (y + h) / 200)) for x, y, w, h in PANES]
+    # -- the cafe's three outside walls, and their glass --
+    def outside(self, x, z, wall):
+        """Is (x, z) on the open side of this wall, the side it is seen from?"""
+        return z < FACADE if wall == "front" else x < roam.X0 if wall == "left" else x > roam.X1
+
+    def cross(self, x, z, dx, dz, wall):
+        """How many of (dx, dz) from (x, z) until that wall, and how far along it; or None."""
+        if not self.outside(x, z, wall):
+            return None
+        if wall == "front":
+            if dz <= 0:
+                return None
+            k = (FACADE - z) / dz
+            at = x + dx * k
+            return (k, at - roam.X0) if roam.X0 <= at <= roam.X1 else None
+        line = roam.X0 if wall == "left" else roam.X1
+        if (dx <= 0) == (wall == "left") or not dx:
+            return None
+        k = (line - x) / dx
+        at = z + dz * k
+        return (k, at - FACADE) if FACADE <= at <= END else None
+
+    def panes(self, wall="front"):
+        """[(from, to, top, bottom)] for that wall's windows, measured along it."""
+        if wall == "front":
+            wide = roam.X1 - roam.X0
+            spots = [((640 - x - w) / 640 * wide, (640 - x) / 640 * wide, y, h) for x, y, w, h in PANES]
+        else:
+            long, (x, y, w, h) = END - FACADE, SIDE_PANE
+            a, b = x / SIDE_WIDE * long, (x + w) / SIDE_WIDE * long
+            spots = [(a, b, y, h) if wall == "left" else (long - b, long - a, y, h)]
+        return [(a, b, roam.TALL * (1 - y / 200), roam.TALL * (1 - (y + h) / 200)) for a, b, y, h in spots]
+
+    def world(self, wall, along, off=0.0):
+        """The place that far along a wall, and that far out from it."""
+        if wall == "front":
+            return roam.X0 + along, FACADE - off
+        return (roam.X0 - off if wall == "left" else roam.X1 + off), FACADE + along
 
     def glass_ahead(self, fx, fz):
-        if fz < .3 or not 0 <= (FACADE - self.z) / fz <= 110:
-            return None
-        far = (FACADE - self.z) / fz
-        x = self.x + fx * far
-        for n, (left, right, top, bottom) in enumerate(self.panes()):
-            if ("front", n) not in self.mayhem.windows and left - 8 <= x <= right + 8:
-                up = (top + bottom) / 2
-                return "window", (x, FACADE - 6, up), (0, -1), right - left, ("front", n), (x - roam.X0, up)
+        for wall, away in (("front", (0, -1)), ("left", (-1, 0)), ("right", (1, 0))):
+            hit = self.cross(self.x, self.z, fx, fz, wall)
+            if not hit or not 0 <= hit[0] <= 110 or hit[0] * abs(fx * away[0] + fz * away[1]) > 110:
+                continue
+            along = hit[1]
+            for n, (a, b, top, bottom) in enumerate(self.panes(wall)):
+                if (wall, n) not in self.mayhem.windows and a - 8 <= along <= b + 8:
+                    up = (top + bottom) / 2
+                    return "window", (*self.world(wall, along, 6), up), away, b - a, (wall, n), (along, up)
         return None
 
     def fling(self):
@@ -203,19 +349,44 @@ class PorchScreen(roam.RoamScreen):
             yaw += math.pi
         up = self.hopper.up + 40 if self.mode == "third" else self.camera()[2] - 8
         start = self.x + math.sin(yaw) * 10, self.z - math.cos(yaw) * 10, up
-        targets = [((left + right) / 2, FACADE, (top + bottom) / 2)
-                   for n, (left, right, top, bottom) in enumerate(self.panes()) if ("front", n) not in self.mayhem.windows]
+        targets = [(*self.world(wall, (a + b) / 2), (top + bottom) / 2)
+                   for wall in WALLS if self.outside(self.x, self.z, wall)
+                   for n, (a, b, top, bottom) in enumerate(self.panes(wall)) if (wall, n) not in self.mayhem.windows]
         self.mayhem.throw(start, yaw, targets)
         self.app.cafe.count("cups_thrown")
 
+    def into_a_wall(self):
+        """What the cup in the air breaks on the cafe this frame, if it gets that far."""
+        fly = self.mayhem.flying
+        if not fly:
+            return None
+        x, z, up, vx, vz, vy, what, _ = fly
+        for wall in WALLS:
+            hit = self.cross(x, z, vx, vz, wall)
+            if not hit or not 0 <= hit[0] <= 1 or up + vy * hit[0] > roam.TALL:
+                continue
+            along, high = hit[1], max(0.0, up + vy * hit[0])
+            at, away = self.world(wall, along, 6), {"front": (0, -1), "left": (-1, 0), "right": (1, 0)}[wall]
+            for n, (a, b, top, bottom) in enumerate(self.panes(wall)):
+                if a - 4 <= along <= b + 4 and bottom - 6 <= high <= top + 6 and (wall, n) not in self.mayhem.windows:
+                    self.mayhem.windows[wall, n] = along, high
+                    self.mayhem.shatter(*at, high, away, 46, b - a)
+                    return self.mayhem.landed(what, *at, high, away, "glass", "window")
+            return self.mayhem.landed(what, *at, high, away, "cup", "cup")
+        return None
+
     def breakages(self):
         fly = self.mayhem.flying
-        if fly:                             # over the rail or off the sides: gone into the valley
+        if fly:                             # over the rail: gone into the valley
             x, z = fly[0] + fly[3], fly[1] + fly[4]
-            if not roam.X0 < x < roam.X1 or z < RAIL - 140:
+            if not LEFT < x < RIGHT or not RAIL - 140 < z < END + 140:
                 self.mayhem.flying = None
-        room = (roam.X0, roam.X1, -2000.0, FACADE, roam.TALL, self.panes(), -3000.0, (0, 0), 0, 0, hop.TABLE_TOP)
-        broke = self.mayhem.step(room, self.folk, self.tables())
+        struck = self.into_a_wall()
+        room = (-3000.0, 3000.0, -3000.0, 3000.0, roam.TALL, [], -9000.0, (0, 0), 0, 0, hop.TABLE_TOP)
+        broke = self.mayhem.step(room, self.folk, self.tables()) or struck
+        for bit in self.mayhem.bits:        # shards stay out of the cafe
+            if roam.X0 < bit[0] < roam.X1 and bit[1] > FACADE - 3:
+                bit[1] = FACADE - 3
         self.count_broken(broke, "cup")
         if self.glass_due:
             self.glass_due[0] -= 1
@@ -227,7 +398,7 @@ class PorchScreen(roam.RoamScreen):
             return
         sound, what, _ = broke
         if what == "window":
-            self.glass = None               # paint the front again, broken
+            self.glass = {}                # paint the walls again, broken
         self.mayhem.react(smash.CRY[what], ["waitress", "barista"])     # they heard that inside
         self.crash(sound)
 
@@ -235,26 +406,40 @@ class PorchScreen(roam.RoamScreen):
         return False
 
     def tables(self):
-        return list(TABLES)
+        return [(float(p["x"]), float(p["y"])) for p in self.plan()["pieces"]
+                if state.porch_item(p["kind"])[6] == "tables"]
 
     def ledges(self):
-        return [(hop.TABLE_TOP, lambda x, z, at=at: math.hypot((x - at[0]) / 44, (z - at[1]) / 22) < 1) for at in TABLES]
+        return [(hop.TABLE_TOP, lambda x, z, at=at: math.hypot((x - at[0]) / 44, (z - at[1]) / 22) < 1) for at in self.tables()]
 
     def around(self, x, z):
-        for tx, tz in TABLES:
+        for tx, tz in self.tables():
             nx, nz = (x - tx) / 44, (z - tz) / 22
             far = math.hypot(nx, nz)
             if far < 1:
                 nx, nz = (nx / far, nz / far) if far else (0, 1)
                 x, z = tx + nx * 44, tz + nz * 22
-        return x, max(RAIL + 16, z)
+        return self.hold(x, z, (self.x, self.z))
+
+    def hold(self, x, z, was):
+        """Keep on the deck: inside the rails and out of the cafe itself."""
+        x, z = roam.clamp(x, *self.walk[:2]), roam.clamp(z, *self.walk[2:])
+        if roam.X0 - 12 < x < roam.X1 + 12 and z > FACADE - 6:
+            if was[1] <= FACADE - 6:                    # walked into its front
+                z = FACADE - 6
+            else:                                       # or into a side of it
+                x = roam.X0 - 12 if was[0] < 320 else roam.X1 + 12
+        return x, z
 
     # ---- sitting out ------------------------------------------------------
     def chairs_here(self):
-        return [(x + side * CHAIR, z - 4, side) for x, z in TABLES for side in (-1, 1)]
+        return [(x + side * CHAIR, z - 4, side) for x, z in self.tables() for side in (-1, 1)]
+
+    def near_telescope(self):
+        return any(self.near((p["x"], p["y"])) for p in self.plan()["pieces"] if p["kind"] == "telescope")
 
     def near_chair(self):
-        if self.seat or self.hopper.up:
+        if self.seat or self.hopper.up or not self.tables():
             return None
         best = min(self.chairs_here(), key=lambda c: math.dist(c[:2], (self.x, self.z)))
         reach = roam.SIT_REACH * (1.5 if self.mode == "free" else 1)
@@ -273,7 +458,7 @@ class PorchScreen(roam.RoamScreen):
     def stand(self):
         x, z, side = self.seat
         self.seat, self.mmm, self.coming = None, 0, None
-        self.visit, self.declined, self.playing = None, False, False
+        self.visit, self.playing = None, False
         self.app.floor.served.pop(floor.YOU, None)
         self.horizon = STEEP[self.mode]
         self.x, self.z = self.around(x + side * 16, z + 34)
@@ -281,40 +466,89 @@ class PorchScreen(roam.RoamScreen):
     def ordered(self):
         return self.coming[0] if self.coming else None
 
+    def called(self):
+        return bool(self.visit and self.visit[0] in ("notice", "coming"))
+
+    def asking_you(self):
+        """She is at your table, waiting to hear what you would like."""
+        return bool(self.visit and self.visit[0] == "offer")
+
+    def walk_frames(self):
+        path = self.way_out()
+        return max(COMING, int(sum(math.dist(a, b) for a, b in zip(path, path[1:])) / 3))
+
+    def sat_at(self, n):
+        """Are you at your own table number n?"""
+        tables = self.tables()
+        return bool(self.seat) and not self.guest and n < len(tables) \
+            and abs(self.seat[0] - tables[n][0]) < 60 and abs(self.seat[1] - tables[n][1]) < 30
+
     def at_chess(self):
-        return bool(self.seat) and abs(self.seat[0] - TABLES[CHESS][0]) < 60
+        return self.sat_at(CHESS)
 
     def at_journal(self):
-        return bool(self.seat) and abs(self.seat[0] - TABLES[JOURNAL][0]) < 60
+        return self.sat_at(JOURNAL)
 
     def holding_card(self):
-        return bool(self.customer and self.card and self.seat and not self.mmm and not self.coming and not self.visit
-                    and floor.YOU not in self.app.floor.served)
+        return bool(not self.guest and self.customer and self.card and self.seat and not self.mmm and not self.coming
+                    and self.asking_you() and floor.YOU not in self.app.floor.served)
 
     def waitress_at(self):
-        """Where she is between the door and your table, with an order or a game in mind."""
-        to = (self.seat[0] - self.seat[2] * 8, self.seat[1] + 34) if self.seat else START
+        """Where she is between the door and your table, or None while she is inside getting it ready."""
+        path, k = self.way_out(), 1.0
         if self.coming:
-            k = 1 - self.coming[1] / 120
+            item, left, total = self.coming
+            walk, gone = self.walk_frames(), total - left
+            if total <= walk:                           # ordered without her at the table
+                k = gone / total
+            elif gone < walk:                           # off with your order
+                k = 1 - gone / walk
+            elif gone < walk + MAKING:
+                return None
+            else:
+                k = (gone - walk - MAKING) / walk
         elif self.visit:
             what, n = self.visit
-            k = 1 - n / COMING if what == "coming" else n / COMING if what == "going" else 1.0
+            k = 1 - n / self.trip if what == "coming" else n / self.trip if what == "going" else 1.0
         else:
             k = self.serving / 60
-        k = min(1.0, max(0.0, k))
-        return CAFE_DOOR[0] + (to[0] - CAFE_DOOR[0]) * k, CAFE_DOOR[1] + 10 + (to[1] - CAFE_DOOR[1] - 10) * k
+        left = min(1.0, max(0.0, k)) * sum(math.dist(a, b) for a, b in zip(path, path[1:]))
+        for a, b in zip(path, path[1:]):
+            long = math.dist(a, b)
+            if left <= long:
+                k = left / long if long else 0.0
+                return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k
+            left -= long
+        return path[-1]
+
+    def bringing(self):
+        """Is she on her way out with it in her hands?"""
+        if not self.coming:
+            return False
+        walk, total, left = self.walk_frames(), self.coming[2], self.coming[1]
+        return total <= walk or total - left >= walk + MAKING
+
+    def way_out(self):
+        """From the door to where she stops: across your table from you, not at your elbow."""
+        door_ = CAFE_DOOR[0], CAFE_DOOR[1] + 10
+        if not self.seat:
+            return [door_, START]
+        x, z, side = self.seat
+        to = x - side * 57, z - 90
+        if to[1] < RAIL + 14:                       # no room beyond the table: off to its far side
+            to = x - side * 118, z - 14
+        if to[1] > FACADE - 30:                     # down a side: round the corner of the cafe first
+            return [door_, (-60.0 if x < 320 else 700.0, FACADE - 34), to]
+        return [door_, to]
 
     def visiting(self):
-        """She sees you take the chess table through the window, and comes out to ask."""
-        if self.visit is None:
-            if self.at_chess() and not self.declined and not self.coming and not self.serving:
-                self.visit = ["notice", NOTICING]
+        """She hears the bell, then walks out to you; or walks back in."""
+        if self.visit is None or self.visit[0] == "offer":
             return
         what, n = self.visit
-        if what != "offer":
-            self.visit[1] = n - 1
-            if n <= 1:
-                self.visit = {"notice": ["coming", COMING], "coming": ["offer", 0], "going": None}[what]
+        self.visit[1] = n - 1
+        if n <= 1:
+            self.visit = {"notice": ["coming", self.trip], "coming": ["offer", 0], "going": None}[what]
 
     def linger(self):
         """Time out here, and whether you have sat back long enough to take in the view."""
@@ -322,13 +556,13 @@ class PorchScreen(roam.RoamScreen):
         passed = min(1.0, now - self.clocked) if self.clocked else 0.0      # a menu or sleep is not time outside
         self.clocked = now
         self.out += passed
-        if self.out >= 10:
+        if self.out >= 10 and not self.guest:
             self.app.cafe.count("porch_seconds", 10)
             self.out -= 10
         sat = self.seat and not self.playing
         if not sat:
             self.still = 0.0
-        elif self.still < VIEW_AFTER <= self.still + passed:
+        elif self.still < VIEW_AFTER <= self.still + passed and not self.guest:
             self.app.cafe.count("views")
         if sat:
             self.still += passed
@@ -345,13 +579,16 @@ class PorchScreen(roam.RoamScreen):
 
     def step(self):
         self.linger()
+        self.lay()
         if self.playing:
             self.app.chess_table.step()
             self.score(self.app.chess_table)
             return
         self.visiting()
+        was = self.x, self.z
         super().step()
-        self.z = max(self.z, RAIL + 14)         # the railing: nothing beyond it to walk on
+        if not self.seat:
+            self.x, self.z = self.hold(self.x, self.z, was)
         if self.seat:
             self.z = self.seat[1] + 3
         if self.coming:
@@ -377,6 +614,8 @@ class PorchScreen(roam.RoamScreen):
             return out
         if self.near_chair():
             out.append(("SIT DOWN", TEAL, "sit"))
+        if self.near_telescope():
+            out.append(("TELESCOPE", GOLD, "stars"))
         if self.may_smash():
             if self.mayhem.held:
                 out.append(("THROW", ROSE, "fling"))
@@ -388,26 +627,32 @@ class PorchScreen(roam.RoamScreen):
         if self.near(CAFE_DOOR):
             out.append(("TO THE CAFE", WOOD, "cafe"))
         if self.near(STEPS):
-            out.append(("MAIN SCREEN", ROSE, "home"))
+            out.append(("LEAVE" if self.guest else "MAIN SCREEN", ROSE, "home"))
         return out
 
     def seat_buttons(self):
         if self.asking or not self.seat:
-            return super().seat_buttons()
-        out = [("STAND UP", roam.BTN, "stand", None, 8, 38, 108)]
-        if self.visit and self.visit[0] == "offer":
-            out += [("PLAY CHESS", GOLD, "play", None, 166, 38, 150), ("NOT NOW", WOOD, "notnow", None, 324, 38, 150)]
+            out = super().seat_buttons()
+            if not (self.asking or self.playing or self.guest or self.customer):
+                out.append(("CUSTOM", GOLD, "arrange", None, W - 80, 8, 72))
             return out
+        out = [("STAND UP", roam.BTN, "stand", None, 8, 38, 108)]
+        if self.asking_you():
+            if self.at_chess():
+                out.append(("PLAY CHESS", GOLD, "play", None, 166, 38, 150))
         if self.at_journal():
             out.append(("OPEN JOURNAL", GOLD, "journal", None, 245, 38, 150))
-        if self.at_chess() and self.declined and not self.visit:
-            out.append(("CHESS", TEAL, "rematch", None, 8, 66, 108))
         served = self.app.floor.served.get(floor.YOU)
-        if served:
+        if self.guest:
+            pass                                # a visit is for the view
+        elif served:
             label = "ENJOY IT"
             if self.customer:
                 label = "TAKE A SIP" if roam.eat.drink(served) else "TAKE A BITE"
             out.append((label, GOLD, "enjoy", None, 245, H - 52, 150))
+        elif not self.coming and not self.mmm and not self.asking_you():
+            if not self.called():
+                out.append(("RING BELL", GOLD, "bell", None, 245, H - 52, 150))
         elif not self.coming and not self.mmm:
             if self.customer:
                 if not self.card:
@@ -415,6 +660,8 @@ class PorchScreen(roam.RoamScreen):
             else:
                 for n, item in enumerate(roam.MENU):
                     out.append((item, WOOD, "order", item, 12 + n % 5 * 124, H - 78 + n // 5 * 27, 120))
+        if self.asking_you() and not self.holding_card():
+            out.append(("NO THANKS", WOOD, "notnow", None, 408, 38, 100))
         return out
 
     def act(self, name, arg=None):
@@ -422,10 +669,12 @@ class PorchScreen(roam.RoamScreen):
             if not getattr(self.app, "chess_table", None):
                 self.app.chess_table = chesstable.Table()
             self.playing, self.picking, self.drag, self.focus = True, False, None, 0
-        elif name == "notnow" and self.visit:
-            self.declined, self.visit, self.focus = True, ["going", COMING], 2
-        elif name == "rematch" and self.at_chess():
-            self.declined = False
+        elif name == "bell" and self.seat and not (self.guest or self.coming or self.visit):
+            self.ring()
+            self.trip = self.walk_frames()
+            self.visit, self.focus = ["notice", NOTICING], 2
+        elif name == "notnow" and self.asking_you():
+            self.visit, self.focus = ["going", self.trip], 2
         elif name == "journal" and self.at_journal():
             self.drag = self.pressed = None
             self.app.screen = journal_screen.JournalScreen(self.app, self)
@@ -443,7 +692,19 @@ class PorchScreen(roam.RoamScreen):
             self.app.chess_table.crown(arg)
         elif name == "order" and self.seat and not self.coming:
             self.left, self.chew, self.focus = roam.eat.MOUTHFULS, 0, 2
-            self.coming = [arg, 120]
+            frames = self.walk_frames()             # further out takes her longer
+            if self.visit:                          # back in with it first, then out again
+                frames = frames * 2 + MAKING
+                self.visit = None
+            self.coming = [arg, frames, frames]
+        elif name == "arrange" and not (self.seat or self.guest or self.customer):
+            self.arrange()
+        elif name == "stars" and not self.seat and self.near_telescope():
+            self.drag = self.pressed = None
+            self.picking = False
+            if not self.guest:
+                self.app.cafe.count("stargazes")
+            self.app.screen = porch_sky.StarScreen(self.app, self)
         elif name == "cafe" and self.near(CAFE_DOOR):
             self.brawl.clear()
             self.app.screen = self.back
@@ -574,7 +835,8 @@ class PorchScreen(roam.RoamScreen):
         kept = {k: getattr(back, k) for k in ("mode", "x", "z", "yaw", "horizon", "height", "seat", "mine", "folk", "view", "peered")}
         stood = floor_.waitress
         mark = None
-        if self.coming or self.serving or (self.visit and self.visit[0] != "notice"):
+        out_here = self.visit and self.visit[0] != "notice" or self.serving or self.coming and self.waitress_at()
+        if out_here:
             floor_.waitress = (-900.0, -900.0)          # she is out here with you
         elif self.visit:                                # on her way to the door
             k = 1 - self.visit[1] / NOTICING
@@ -597,45 +859,63 @@ class PorchScreen(roam.RoamScreen):
             for k, v in kept.items():
                 setattr(back, k, v)
 
-    def facade(self, s):
-        cx, cz, h, yaw = self.view
-        fx, fz = math.sin(yaw), -math.cos(yaw)
-        if fz + abs(fx) * W / 2 / roam.LENS <= 0:       # no part of the view looks that way
-            return
-        tick = self.app.tick
-        for side in (0, 1):
-            if self.peeked[side] is None or tick - self.peeked[side] >= 8 and (tick // 4) % 2 == side:
-                self.peek(side)
-                self.peeked[side], self.glass = tick, None
-        phase = clock.phase()
-        if self.glass is None or self.glass[0] != phase:
-            wall = front(phase).copy()
-            for n, (picture, (x, y, w, h_)) in enumerate(zip(self.peer, PANES)):
-                wall.blit(picture, (x, y))
-                hit = self.mayhem.windows.get(("front", n))
+    def painted(self, wall, phase):
+        """A wall's picture, windows filled in or broken."""
+        look = self.plan()["styles"]["boards"], self.plan()["styles"]["awning"]
+        key = wall, phase, look
+        if key not in self.glass:
+            picture = (front(phase, *look) if wall == "front" else side(*look)).copy()
+            spots = [(n, self.peer[n], PANES[n]) for n in (0, 1)] if wall == "front" else \
+                [(0, pygame.transform.smoothscale(self.peer[wall == "right"], SIDE_PANE[2:]), SIDE_PANE)]
+            for n, seen, (x, y, w, h_) in spots:
+                picture.blit(seen, (x, y))
+                hit = self.mayhem.windows.get((wall, n))
                 if hit:                             # no glass left to shine, and no bars
-                    at = 640 - hit[0] / (roam.X1 - roam.X0) * 640, (1 - hit[1] / roam.TALL) * 200
-                    smash.break_window(wall, (x, y, w, h_), at, n, dark=None)
+                    long = roam.X1 - roam.X0 if wall == "front" else END - FACADE
+                    u = hit[0] / long
+                    u = 1 - u if wall in ("front", "right") else u
+                    smash.break_window(picture, (x, y, w, h_), (u * picture.get_width(), (1 - hit[1] / roam.TALL) * 200),
+                                       n, dark=None)
                     continue
                 shine = pygame.Surface((w, h_), pygame.SRCALPHA)
                 pygame.draw.polygon(shine, (255, 255, 255, 26), [(w * .12, 0), (w * .34, 0), (w * .1, h_), (0, h_), (0, h_ * .5)])
-                wall.blit(shine, (x, y))
+                picture.blit(shine, (x, y))
                 for bar in ((x + w // 2 - 2, y, 4, h_), (x, y + h_ // 2 - 2, w, 4)):
-                    wall.fill((112, 74, 52), bar)
-            self.glass = phase, wall
-        wall = self.glass[1]
+                    picture.fill((112, 74, 52), bar)
+            self.glass[key] = picture
+        return self.glass[key]
+
+    def facade(self, s):
+        """The cafe from outside, a column of the view at a time: the nearest wall facing you, and its roof."""
+        cx, cz, h, yaw = self.view
+        fx, fz = math.sin(yaw), -math.cos(yaw)
+        walls = [wall for wall in WALLS if self.outside(cx, cz, wall)]
+        if not walls:
+            return
+        columns = []
         for u in range(0, W, 2):
             off = (u + 1 - W / 2) / roam.LENS
             dx, dz = fx - fz * off, fz + fx * off
-            if dz <= 0:
-                continue
-            t = (FACADE - cz) / dz
-            if t <= 8:
-                continue
-            x = cx + t * dx
-            if not roam.X0 <= x < roam.X1:
-                continue
+            hits = [(*hit, wall) for wall in walls for hit in [self.cross(cx, cz, dx, dz, wall)] if hit and hit[0] > 8]
+            if hits:
+                columns.append((u, *min(hits)))
+        if not columns:
+            return
+        tick = self.app.tick
+        for n in (0, 1):
+            if self.peeked[n] is None or tick - self.peeked[n] >= 8 and (tick // 4) % 2 == n:
+                self.peek(n)
+                self.peeked[n], self.glass = tick, {}
+        phase = clock.phase()
+        dim = {"night": .5, "sunset": .8, "sunrise": .8}.get(phase, 1.0)
+        for u, t, along, wall in columns:
+            picture = self.painted(wall, phase)
             top, foot = self.horizon - roam.LENS * (roam.TALL - h) / t, self.horizon + roam.LENS * h / t
+            eave = self.horizon - roam.LENS * (roam.TALL + 34 - h) / t
+            tile = (150, 62, 66) if int(along // 26) % 2 else (132, 52, 60)     # the roof above it
+            if top > 0 and eave < H:
+                s.fill(tuple(int(c * dim) for c in tile), (u, int(eave), 2, int(top - eave) + 1))
+                s.fill(INK, (u, int(eave), 2, max(1, int(3 * roam.LENS / t / 2))))
             tall = foot - top
             y0, y1 = max(0.0, top), min(float(H), foot)
             if y1 - y0 < 1:
@@ -643,9 +923,81 @@ class PorchScreen(roam.RoamScreen):
             v0 = int((y0 - top) / tall * 200)
             v1 = min(200, max(v0 + 1, int(math.ceil((y1 - top) / tall * 200))))
             v0 = min(v0, v1 - 1)
-            # mirrored, since we look at this wall from the far side of the room
-            tu = 639 - int((x - roam.X0) / (roam.X1 - roam.X0) * 640)
-            s.blit(pygame.transform.scale(wall.subsurface((tu, v0, 1, v1 - v0)), (2, int(y1 - y0) + 1)), (u, int(y0)))
+            long = roam.X1 - roam.X0 if wall == "front" else END - FACADE
+            k = along / long
+            k = k if wall == "left" else 1 - k          # each is painted as seen from outside
+            tu = min(picture.get_width() - 1, max(0, int(k * picture.get_width())))
+            column = pygame.transform.scale(picture.subsurface((tu, v0, 1, v1 - v0)), (2, int(y1 - y0) + 1))
+            if wall != "front":                         # the sides catch less light
+                column.fill((200, 196, 206), special_flags=pygame.BLEND_RGB_MULT)
+            s.blit(column, (u, int(y0)))
+
+    def hidden(self, x, z):
+        """Is the cafe itself between the camera and that place?"""
+        cx, cz = self.view[:2]
+        for wall in WALLS:
+            hit = self.cross(cx, cz, x - cx, z - cz, wall)
+            if hit and 0 < hit[0] < .98:
+                return True
+        return False
+
+    def put(self, s, x, z, parts):
+        mine = self.mode == "third" and (x, z) == (self.x, self.z)
+        if not mine and self.hidden(x, z):
+            return
+        if callable(parts):
+            parts(s)
+        else:
+            super().put(s, x, z, parts)
+
+    def rails(self):
+        """The railing all the way round, in short lengths so each sorts among the things by distance."""
+        corners = [(roam.X0 - 2, END), (LEFT, END), (LEFT, RAIL), (RIGHT, RAIL), (RIGHT, END), (roam.X1 + 2, END)]
+        out = []
+        for n, (a, b) in enumerate(zip(corners, corners[1:])):
+            if n == 2:
+                pieces = 18
+            else:
+                pieces = max(1, round(math.dist(a, b) / 60))
+            for i in range(pieces):
+                p, q = [(a[0] + (b[0] - a[0]) * k / pieces, a[1] + (b[1] - a[1]) * k / pieces) for k in (i, i + 1)]
+                out.append(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, lambda s, p=p, q=q: self.rail_length(s, p, q)))
+        return out
+
+    def rail_length(self, s, p, q):
+        """Two balusters, a post and the top beam, in true perspective."""
+        cx, cz, h, yaw = self.view
+        fx, fz = math.sin(yaw), -math.cos(yaw)
+        near = 46.0 if self.mode != "third" else self.clear_to()
+        far = [(x - cx) * fx + (z - cz) * fz for x, z in (p, q)]
+        if max(far) < near:
+            return
+        ends = [p, q]
+        for i in (0, 1):                        # cut off what is right against the lens
+            if far[i] < near:
+                k = (near - far[i]) / (far[1 - i] - far[i])
+                ends[i] = tuple(ends[i][j] + (ends[1 - i][j] - ends[i][j]) * k for j in (0, 1))
+        (a, b) = ends
+
+        def at(k, up):
+            return self.project(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, up)
+
+        def bar(k, wide, up, colour):
+            foot, head = at(k, 0), at(k, up)
+            if foot and head and -60 < foot[0] < W + 60:
+                half = max(1.0, wide * roam.LENS / foot[2] / 2)
+                s.fill(INK, (foot[0] - half - 1, head[1], half * 2 + 2, foot[1] - head[1]))
+                s.fill(colour, (foot[0] - half, head[1], half * 2, foot[1] - head[1]))
+
+        baluster, post, top = RAILS[self.plan()["styles"]["rail"]]
+        for k in (.33, .66):
+            bar(k, 4, 32, baluster)
+        bar(0, 8, 42, post)
+        beam = [at(0, 38), at(1, 38), at(1, 31), at(0, 31)]
+        if all(beam):
+            points = [(x, y) for x, y, _ in beam]
+            pygame.draw.polygon(s, top, points)
+            pygame.draw.polygon(s, INK, points, 1)
 
     # ---- drawing ----------------------------------------------------------
     def things(self):
@@ -659,51 +1011,59 @@ class PorchScreen(roam.RoamScreen):
             image = hd.made(*made)
             return part(image, image.get_height() / per * roam.UNIT, dx, up)
 
-        styles = self.app.cafe.data["styles"]
-        for x in range(roam.X0 + 29, roam.X1 - 10, 58):
-            out.append((float(x), float(RAIL), [part(rail(), 40)]))
-        for x in (roam.X0 + 8, roam.X1 - 8):       # nothing in the middle of the view
-            out.append((float(x), RAIL + 6.0, [part(lantern(), 82)]))
-        for x, z in ((60, RAIL + 30), (580, RAIL + 30)):
-            out.append((float(x), float(z), [sprite(hd.decor("palm", 0, styles["lights"]), 18)]))
+        lights = self.app.cafe.data["styles"]["lights"]
+        plan = self.plan()
+        out += self.rails()
         cup = self.app.floor.served.get(floor.YOU)
-        for n, (x, z) in enumerate(TABLES):
-            parts = [sprite(hd.table("oak", 0), 31)]
-            if n == CHESS:
+        chair = hd.chair(art.CHAIRS[plan["styles"]["chairs"]])
+        n = -1
+        for p in plan["pieces"]:
+            x, z, kind = float(p["x"]), float(p["y"]), p["kind"]
+            if kind in state.RUGS:
+                continue
+            image, tall = picture_of(kind, p["paint"], lights)
+            if state.porch_item(kind)[6] != "tables":
+                out.append((x, z, [part(image, tall)]))
+                continue
+            n += 1
+            parts = [part(image, tall)]
+            if n == CHESS and not self.guest:
                 parts += [part(chessboard(), 21, 0, 27), sprite(hd.served("COFFEE"), 28, 24, 33)]
             else:
                 parts.append(sprite(hd.candle(), 30, 0, 33))
-                if n == JOURNAL:
+                if n == JOURNAL and not self.guest:
                     parts.append(part(diary(), 26, 22, 24))     # by the edge, at the right hand chair
                 if n not in self.mayhem.taken:
                     parts.append(sprite(hd.cup(), 28, -22, 33))
-            if cup and self.seat and abs(self.seat[0] - x) < 60:
+            if cup and self.seat and abs(self.seat[0] - x) < 60 and abs(self.seat[1] - z) < 60:
                 parts.append(sprite(hd.served(cup), 28, self.seat[2] * 14, 33))
+            mine = bool(self.seat) and abs(self.seat[0] - x) < 60 and abs(self.seat[1] - z) < 60
+            parts.append(sprite(hd.bell(), 29, *self.swung(mine, -24 if n == CHESS else 10)))
             for side in (-1, 1):
-                out.append((x + side * CHAIR, z - 4, [sprite(hd.chair(art.CHAIRS[styles["chairs"]]), 21)]))
+                out.append((x + side * CHAIR, z - 4, [sprite(chair, 21)]))
             out.append((x, z, parts))
         out.append((STEPS[0], STEPS[1], [part(signpost(), 56)]))
 
         if self.mayhem.alarm:                           # voices from inside
             for n, words in enumerate(self.mayhem.cries.values()):
                 left, right, top, _ = self.panes()[n % 2]
-                says.append(((left + right) / 2, FACADE - 4, top - 10, None, words))
+                says.append((*self.world("front", (left + right) / 2, 4), top - 10, None, words))
         visit = self.visit[0] if self.visit and self.visit[0] != "notice" else None
-        if self.coming or self.serving or visit:
-            x, z = self.waitress_at()
+        at = self.waitress_at() if self.coming or self.serving or visit else None
+        if at:
+            x, z = at
             walking = bool(self.coming) or visit in ("coming", "going")
             body = hd.made(*hd.figure(hd.WAITRESS, apron=hd.WAITRESS_APRON, cat=hd.CAT, arm=1,
                                       step=1 + self.app.tick // 4 % 2 if walking else 0, mood="sweet"))
             tall = body.get_height() / 27 * roam.UNIT
             out.append((x, z, [part(body, tall)]))
             if visit == "offer":
-                says.append((x, z, tall + 6, None, "A GAME OF CHESS WITH ME?"))
-            elif visit:
-                pass
-            elif walking:
+                says.append((x, z, tall + 6, None,
+                             "A GAME OF CHESS, OR A DRINK?" if self.at_chess() else "WHAT CAN I GET YOU?"))
+            elif self.bringing():
                 image = hd.made(*hd.served(self.coming[0]))
                 out.append((x + 15, z + 1, [part(image, image.get_height() / 26 * roam.UNIT, 0, 26)]))
-            else:
+            elif not (visit or walking):
                 says.append((x, z, tall + 6, None, "HERE YOU GO. ENJOY THE VIEW!"))
         if self.seat:
             x, z, side = self.seat
@@ -736,21 +1096,25 @@ class PorchScreen(roam.RoamScreen):
             self.raise_up(things, self.mine)
         for thing in things:
             self.put(s, *thing)
-        if not self.seat:                       # a little tag, so it is not mistaken for a menu
-            at = self.project(TABLES[JOURNAL][0] + 22, TABLES[JOURNAL][1], 62 + 3 * math.sin(tick / 12))
+        tables = self.tables()
+        if not (self.seat or self.guest) and tables:       # a little tag, so it is not mistaken for a menu
+            jx, jz = tables[JOURNAL]
+            at = self.project(jx + 22, jz, 62 + 3 * math.sin(tick / 12))
             if at and 40 < at[2] < 420:
-                says = says + [(TABLES[JOURNAL][0] + 22, TABLES[JOURNAL][1], 60 + 3 * math.sin(tick / 12), None, "JOURNAL")]
+                says = says + [(jx + 22, jz, 60 + 3 * math.sin(tick / 12), None, "JOURNAL")]
         dark = {"night": 1.0, "sunset": .55, "sunrise": .4}.get(clock.phase(), .12)
-        for x, z in TABLES:
-            self.glow(s, x, z, 40, 34, tuple(int(c * (.3 + .7 * dark)) for c in (130, 76, 30)))
-        for x in (roam.X0 + 8, roam.X1 - 8):
-            self.glow(s, x, RAIL + 6, 72, 34, tuple(int(c * dark) for c in (150, 108, 52)))
+        for x, z in tables:
+            if not self.hidden(x, z):
+                self.glow(s, x, z, 40, 34, tuple(int(c * (.3 + .7 * dark)) for c in (130, 76, 30)))
+        for x, z in [(p["x"], p["y"]) for p in self.plan()["pieces"] if p["kind"] == "lantern"]:
+            if not self.hidden(x, z):
+                self.glow(s, x, z, 72, 34, tuple(int(c * dark) for c in (150, 108, 52)))
         # the eaves overhead, strung with little lights
         s.fill((74, 46, 40), (0, 0, W, 9)); s.fill((150, 104, 66), (0, 9, W, 4)); s.fill(INK, (0, 13, W, 2))
         points = [(x, 17 + 9 * math.sin((x % 160) / 160 * math.pi)) for x in range(0, W + 1, 20)]
         pygame.draw.lines(s, (60, 44, 44), False, points)
         for n, (x, y) in enumerate(points[1::2]):
-            colour = ((255, 214, 120), (255, 160, 170), (170, 230, 220))[n % 3]
+            colour = BULBS[self.plan()["styles"]["bulbs"]][n % 3]
             pygame.draw.circle(s, colour, (int(x), int(y) + 3), 3 if (tick // 30 + n) % 5 else 2)
         self.shards(s, False)
         self.fist(s)
