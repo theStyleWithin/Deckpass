@@ -306,13 +306,16 @@ class KitchenScreen(roam.RoamScreen):
             self.arranging = {"pick": 0, "held": False, "item": 0}
             self.mode, self.x, self.z, self.yaw, self.horizon, self.height = "free", 320.0, 500.0, 0.0, 48.0, 150.0
             self.hopper.reset()
-            self.focus = 0
+            self.focus = 1              # on MOVE IT, so L or R then A picks a piece up
         else:
             self.arranging = None
             self.mode, self.x, self.z, self.yaw, self.horizon, self.height = self.before
             self.x, self.z = self.around(self.x, self.z)
             self.app.save()
         self.picking, self.drag = False, None
+
+    def custom(self):
+        self.arrange(True)
 
     def arrange_act(self, name):
         cafe, data, plan, a = self.app.cafe, self.app.cafe.data, self.plan(), self.arranging
@@ -323,6 +326,8 @@ class KitchenScreen(roam.RoamScreen):
             a["held"] = False
         elif name == "hold":
             a["held"] = not a["held"]
+            if a["held"]:
+                a["from"] = self.where(self.picked())[:2]
         elif name == "paint" and not isinstance(self.picked(), str):
             piece = plan["pieces"][self.picked()]
             piece["paint"] = (piece["paint"] + 1) % state.PAINTS
@@ -375,7 +380,7 @@ class KitchenScreen(roam.RoamScreen):
             return f"{group.upper()}: {price}" if price else f"NEXT {group.upper()}"
 
         rect(s, 0, H - 92, W, 92, INK)
-        art.center(s, W // 2, H - 88, f"{name}" + ("   D-PAD MOVES IT, A PUTS IT DOWN" if a["held"] else ""), GOLD)
+        art.center(s, W // 2, H - 88, f"{name}" + (f"   D-PAD MOVES IT, {self.app.button_name('a')} PUTS IT DOWN" if a["held"] else ""), GOLD)
         rows = ((("NEXT PIECE", BTN, "next"), ("PUT DOWN" if a["held"] else "MOVE IT", TEAL, "hold"),
                  ("COLOUR", BTN if not own else INK, "paint"), ("STORE", ROSE if not own else INK, "store")),
                 (("NEXT ITEM", BTN, "item"), (f"ADD {state.ITEMS[kind][0].upper()[:9]} {cost}", GOLD, "add")),
@@ -402,6 +407,8 @@ class KitchenScreen(roam.RoamScreen):
         if not self.arranging:
             return super().press(button)
         if self.arranging["held"] and button in ("a", "b"):
+            if button == "b" and self.arranging.get("from"):        # B cancels, as in every CUSTOM
+                self.put_at(self.picked(), *self.arranging["from"])
             self.arranging["held"] = False
             self.app.save()
         elif button == "a":
@@ -410,8 +417,8 @@ class KitchenScreen(roam.RoamScreen):
             self.arrange(False)
         elif button in ("l", "r"):
             self.arranging["pick"] = (self.arranging["pick"] + (1 if button == "r" else -1)) % len(self.movables())
-        elif button == "y":
-            self.arrange_act("hold")
+        elif button in ("x", "y"):          # as in every CUSTOM screen: store, paint
+            self.arrange_act("store" if button == "x" else "paint")
 
     def floor_point(self, pos):
         """Where on the floor the pointer is, or None."""
@@ -455,7 +462,7 @@ class KitchenScreen(roam.RoamScreen):
     def draw(self, s):
         super().draw(s)
         if not self.arranging:
-            self.button(W - 126, 8, 118, "ARRANGE", BTN, "edit")
+            self.button(W - 126, 8, 118, "CUSTOM", BTN, "edit")
             return
         self.buttons = []               # only the arranging ones can be pressed now
         self.arrange_buttons(s)

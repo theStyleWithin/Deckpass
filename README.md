@@ -155,7 +155,7 @@ The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, br
 
 ### The kitchen
 
-Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. **ARRANGE** (top right) lets you move the fridge, oven, stove, sink and prep island (the chef follows them), add decorations bought with the cafe's coins, recolour or store them, and buy new wall tiles and floors. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
+Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. **CUSTOM** (top right) lets you move the fridge, oven, stove, sink and prep island (the chef follows them), add decorations bought with the cafe's coins, recolour or store them, and buy new wall tiles and floors. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
 
 ![The kitchen](docs/screens/kitchen.png)
 
@@ -183,7 +183,7 @@ Each device logs only itself, into one small compressed file named after it (`de
 
 ### Controller
 
-The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, arranging, kitchen, activity pages, journal and dates, music and closet.
+The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
 
 ![The controller screen](docs/screens/controller.png)
 ![The button map](docs/screens/button-map.png)
@@ -218,6 +218,14 @@ There is no back button while walking about, so a stray press of B cannot throw 
 A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and six constellations to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
 
 ![Finding a constellation](docs/screens/telescope.png)
+
+#### The porch cat
+
+A cat sleeps on the front rail, straight out from the door. Walk up and choose **PET CAT**: it wakes, looks up at you and purrs. Or choose **CATNIP**: it flops on its back and bats at nothing for a while, then dozes off again.
+
+Be nice and it takes to you: the **ACTIVITY** page's **MOMENTS** view shows how much the cat likes you, up to five hearts. The more hearts, the better the chance that, while you are out there, it hops down, trots over, says **MEOW**, and goes back to sleep on its rail. Pet it while it is with you if you like; after a few pets, or as soon as you walk away, it heads home. Pick its coat (ginger, tabby, black, white or calico) or send it off under **CUSTOM**, `CAT`.
+
+![The porch cat](docs/screens/porch-cat.png)
 
 #### Make the porch yours
 
@@ -258,7 +266,7 @@ On your feet, in first or third person, you can jump: **A** or Space. Hold it fo
 
 ### Letting off steam
 
-Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: porch visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, head bounces and kitchen bakes. All of it stays on your device.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: porch visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
 
 **For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
 
@@ -361,7 +369,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
-- **Achievements:** 72 to unlock. Twenty for passing people and building your cafe, and thirteen ladders (broken glass, thrown cups, chess, porch visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Achievements:** 76 to unlock. Twenty for passing people and building your cafe, and fourteen ladders (broken glass, thrown cups, chess, porch visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.

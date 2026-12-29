@@ -58,6 +58,7 @@ LADDERS = (
     ("view", "THE VIEW", "SIT BACK ON THE PORCH A WHILE.", "TAKE IN THE VIEW {} TIMES."),
     ("cook", "KITCHEN", "BAKE OR COOK SOMETHING.", "BAKE OR COOK {} TIMES."),
     ("stars", "STARGAZER", "LOOK THROUGH THE TELESCOPE.", "STARGAZE {} TIMES."),
+    ("cat", "PORCH CAT", "PET THE PORCH CAT.", "PET THE CAT {} TIMES."),
     ("order", "ORDERS", "ORDER AT YOUR OWN TABLE.", "ORDER {} TIMES."),
 )
 AWARDS += tuple((f"{key}{n}", f"{name} {n}X", once if n == 1 else many.format(n))
@@ -90,7 +91,7 @@ def tallies(data):
     return {"glass": sum(did(k, 0) for k in ("windows_punched", "windows_cup", "case_punched", "case_cup")),
             "cups": did("cups_thrown", 0), "punch": done.get("punched", 0), "lift": done.get("picked", 0),
             "bounce": did("bounces", 0), "pat": did("pats", 0), "chess": did("chess_games", 0),
-            "win": did("chess_won", 0), "porch": did("porch_visits", 0), "view": did("views", 0), "stars": did("stargazes", 0),
+            "win": did("chess_won", 0), "porch": did("porch_visits", 0), "view": did("views", 0), "stars": did("stargazes", 0), "cat": did("cat_pets", 0),
             "cook": did("cooked", 0), "order": done.get("ordered", 0)}
 
 

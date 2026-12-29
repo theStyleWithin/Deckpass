@@ -94,6 +94,8 @@ PORCH_STYLES = {
     "mats": [("teal", "TEAL", 0), ("rose", "ROSE", 60), ("plum", "PLUM", 60), ("navy", "NAVY", 60), ("none", "NONE", 0)],
     "bulbs": [("party", "PARTY", 0), ("amber", "AMBER", 80), ("blue", "BLUE", 80), ("pink", "PINK", 80),
               ("violet", "VIOLET", 80), ("aqua", "AQUA", 80)],
+    "cat": [("ginger", "GINGER", 0), ("tabby", "TABBY", 0), ("black", "BLACK", 0), ("white", "WHITE", 0),
+            ("calico", "CALICO", 120), ("none", "NO CAT", 0)],
 }
 PORCH_MOST = 48
 PORCH_FEWEST_TABLES = 2         # one for your journal and one for chess
@@ -317,7 +319,7 @@ WHO = ("doorman", "waitress", "barista", "staff", "guest")
 # moments the activity page and the achievements count; all kept on this device
 MOMENTS = ("porch_visits", "porch_seconds", "views", "chess_games", "chess_won", "chess_lost", "chess_drawn",
            "cups_thrown", "windows_punched", "windows_cup", "case_punched", "case_cup", "pats", "bounces", "cooked",
-           "stargazes", "constellations")
+           "stargazes", "constellations", "cat_pets", "catnip")
 
 
 def default_state():

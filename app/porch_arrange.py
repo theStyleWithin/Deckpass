@@ -14,9 +14,9 @@ from cafe_screens import coins
 from ui import View
 
 W, H = 640, 400
-CATEGORIES = ("tables", "plants", "decor", "season", "chairs", "deck", "walls", "awning", "rails", "mats", "lights")
+CATEGORIES = ("tables", "plants", "decor", "season", "chairs", "deck", "walls", "awning", "rails", "mats", "lights", "cat")
 GROUPS = {"chairs": "chairs", "deck": "deck", "walls": "boards", "awning": "awning", "rails": "rail",
-          "mats": "mats", "lights": "bulbs"}
+          "mats": "mats", "lights": "bulbs", "cat": "cat"}
 SCALE = (560 - 80) / (state.RIGHT - state.LEFT)     # plan pixels to a point of the porch
 LEFT, TOP = 80, 36
 GUIDE = (140, 240, 190)
@@ -34,6 +34,8 @@ def world(px, py):
 def swatch(group, key):
     if group == "chairs":
         return art.CHAIRS[key]
+    if group == "cat":
+        return porch.CATS[key] and porch.CATS[key][0]
     table = {"deck": porch.DECKS, "boards": porch.BOARDS, "awning": porch.AWNINGS, "rail": porch.RAILS,
              "mats": porch.MATS, "bulbs": porch.BULBS}[group]
     value = table[key]
@@ -146,7 +148,7 @@ class PorchArrange(View):
         elif button in ("l", "r"):
             self.category = (self.category + (1 if button == "r" else -1)) % len(CATEGORIES)
             self.page = 0
-        elif button in ("ls", "back"):
+        elif button == "ls":
             self.act("undo")
 
     def move(self, dx, dy):
@@ -224,6 +226,11 @@ class PorchArrange(View):
             for p in tables[2:]:
                 x, y = spot(p["x"], p["y"])
                 pygame.draw.ellipse(s, mat, (x - 36, y - 18, 72, 40))
+        coat = self.porch.data["styles"]["cat"]
+        if coat != "none":
+            x, y = spot(*porch.CAT)
+            image = porch.cat(coat, False, 0)
+            s.blit(pygame.transform.scale(image, (23, 20)), (x - 11, y - 14))
         at = spot(*porch.STEPS)
         rect(s, int(at[0]) - 18, int(at[1]) - 7, 36, 14, CREAM, INK)
         center(s, at[0], at[1] - 3, "HOME", INK)
@@ -265,8 +272,8 @@ class PorchArrange(View):
         coins(app, s, 8, 6)
         for n, name in enumerate(CATEGORIES):
             picked = n == self.category
-            self.button(2, 22 + n * 23, 74, name.upper(), GOLD if picked else BTN, "category", n,
-                        h=22, ink=INK if picked else CREAM)
+            self.button(2, 22 + n * 21, 74, name.upper(), GOLD if picked else BTN, "category", n,
+                        h=20, ink=INK if picked else CREAM)
         a, x, y, l, r = (app.button_name(n) for n in "axylr")
         lines = []
         for button, what in ((a, "PICK"), (x, "STORE"), (y, "PAINT"), (f"{l}/{r}", "TABS")):

@@ -106,6 +106,31 @@ def boing(count=0, rate=44100, channels=2):
     return out
 
 
+def purr(rate=44100, channels=2):
+    """A contented rumble: a low hum fluttering, breathing in and out twice."""
+    out, long = array.array("h"), int(rate * 2.4)
+    for n in range(long):
+        t = n / rate
+        flutter = max(0.0, math.sin(math.tau * 26 * t)) ** 2
+        hum = math.sin(math.tau * 52 * t) + .6 * math.sin(math.tau * 104 * t) + .35 * math.sin(math.tau * 208 * t)
+        breath = .25 + .75 * abs(math.sin(math.pi * t / 1.2))
+        ends = min(1.0, t * 8, (long - n) / rate * 4)
+        out.extend([int(max(-1.0, min(1.0, hum * flutter * breath * ends / 1.6)) * 9000)] * channels)
+    return out
+
+
+def meow(rate=44100, channels=2):
+    """One small hello: the pitch rises and falls, the mouth opening and closing on it."""
+    out, long, turn = array.array("h"), int(rate * .65), 0.0
+    for n in range(long):
+        k = n / long
+        turn += math.tau * (520 + 330 * math.sin(math.pi * min(1.0, k * 1.35)) - 120 * k) / rate
+        wide = math.sin(math.pi * k)
+        wave = math.sin(turn) + .55 * wide * math.sin(2 * turn) + .4 * wide ** 2 * math.sin(3 * turn) + .15 * math.sin(5 * turn) * wide
+        out.extend([int(max(-1.0, min(1.0, wave * min(1.0, k * 14, (1 - k) * 4) / 1.9)) * 7500)] * channels)
+    return out
+
+
 def ring(rate=44100, channels=2):
     """A little brass table bell: two bright strikes that hang in the air."""
     out, long = array.array("h"), int(rate * 1.1)

@@ -23,6 +23,7 @@ import life
 import looks
 import pat
 import payroll
+import porch_cat
 import recipes
 import steam
 import report
@@ -320,7 +321,7 @@ def draw_room_hd(app, s, spread, show=None):
         lx, ly = hd.project(x, 1.75, -.48)
         hd.glow(scene, lx, ly, 56, (255, 170, 70), .9)
     waiting = [] if show else app.guests.at_gate()
-    for n, g in reversed(list(enumerate(waiting[:8]))):
+    for n, g in reversed(list(enumerate(waiting[:hd.QUEUE]))):
         x, y, z = hd.WAITING[n]
         hop = .12 if (tick + n * 23) % 150 < 8 else 0              # keen to come in
         if lifted(g["id"], "gate", avatar.of(g), {}, x, y, z, 27):
@@ -591,8 +592,9 @@ class CafeScreen(View):
             super().press(button)
         elif button == "start":
             self.act("arrange")
-        elif button == "y":
-            self.act("music")
+        elif button == "y":                     # the camera button, here as everywhere
+            if art.HD:
+                self.act("roam")
         elif button == "x":
             self.act("book")
 
@@ -615,7 +617,8 @@ class CafeScreen(View):
         waiting = app.guests.at_gate()
         if waiting:
             here = min(10, len(waiting))
-            for n, g in enumerate(waiting[:8]):
+            shown = hd.QUEUE if art.HD else 8
+            for n, g in enumerate(waiting[:shown]):
                 box = hd.waiting_box(n) if art.HD else (262 - n * 26, 358, 22, 40)
                 if box[0] >= 0:         # never outline somebody standing off the screen
                     self.spot(box, "greet", n)
@@ -669,15 +672,19 @@ class CafeScreen(View):
         for n, (label, name) in enumerate((("CUSTOM", "arrange"), ("MUSIC", "music"), ("GUESTS", "book"))):
             self.button(565, 8 + top + n * 30 + (under if n else 0), 72, label, BTN, name)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
-        a, x, y = (app.button_name(n) for n in "axy")
+        a, x, y, menu = (app.button_name(n) for n in ("a", "x", "y", "start"))
         if art.HD:      # small key tags on the buttons, so nothing covers the guests
-            for n, label in enumerate(("START", y, x)):
+            rect(s, 80, 322, art.width(y) + 8, 14, (36, 20, 30), INK)       # beside CAMERA
+            text(s, 84, 324, y, GOLD)
+            for n, label in enumerate((menu, None, x)):
+                if not label:
+                    continue
                 w = art.width(label) + 8
                 y = 13 + top + n * 30 + (under if n else 0)
                 rect(s, 561 - w, y, w, 14, (36, 20, 30), INK)
                 text(s, 565 - w, y + 2, label, GOLD)
         else:
-            for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (y, "MUSIC"), ("START", "CUSTOM"))):
+            for n, (label, what) in enumerate(((a, "SELECT"), (x, "GUESTS"), (menu, "CUSTOM"))):
                 center(s, 601, 112 + n * 30, label, GOLD)
                 center(s, 601, 124 + n * 30, what, CREAM)
         for n, line in enumerate(("PASSING", app.passing_state())):
@@ -706,6 +713,7 @@ class ArrangeScreen(View):
         self.want = None            # ("piece", i) to outline after the next draw
         self.tool = None            # "store" or "paint": the next piece chosen gets it
         self.bought = False         # the held piece has just been bought
+        self.back = None            # where DONE returns to, if not the main screen
 
     # ---- holding ------------------------------------------------------------
     def grab(self, i, bought=False):
@@ -801,6 +809,10 @@ class ArrangeScreen(View):
             return app.action("layouts")
         elif name == "done":
             self.drop()
+            if self.back:
+                self.back.x, self.back.z = self.back.around(self.back.x, self.back.z)    # clear of what moved
+                app.screen = self.back
+                return app.save()
             return app.action("cafe")
         app.save()
 
@@ -1052,7 +1064,7 @@ class CheatsScreen(View):
         app.save()
 
     def press(self, button):
-        if button == "b":
+        if button in ("b", "start"):
             self.act("back")
         else:
             View.press(self, button)
@@ -1362,11 +1374,12 @@ class BookScreen(View):
             View.press(self, button)
         elif button in ("b", "x", "start"):
             self.act("close")
-        elif button == "y":
+        elif button in ("l", "r"):
+            step = 1 if button == "r" else -1
+            if self.tab == "guests" and 0 <= self.page + step < self.pages():
+                return self.act("page", step)
             order = [key for key, _ in self.TABS]
-            self.act("tab", order[(order.index(self.tab) + 1) % len(order)])
-        elif button in ("l", "r") and self.tab == "guests":
-            self.act("page", 1 if button == "r" else -1)
+            self.act("tab", order[(order.index(self.tab) + step) % len(order)])
 
     def draw(self, s):
         app = self.app
@@ -1450,10 +1463,10 @@ class BookScreen(View):
 
         if ladders:             # one row for each thing you do, four steps along it
             for n, (key, name, _, _) in enumerate(awards.LADDERS):
-                y = 84 + n * 18
-                text(s, 116, y + 4, name, INK)
+                y = 84 + n * 17
+                text(s, 116, y + 3, name, INK)
                 for i, step in enumerate(awards.STEPS):
-                    box(236 + i * 73, y, 69, 16, f"{step}X", f"{key}{step}")
+                    box(236 + i * 73, y, 69, 15, f"{step}X", f"{key}{step}")
         else:
             for n, (key, title, _) in enumerate(awards.AWARDS[:20]):
                 box(112 + (n // 10) * 210, 86 + (n % 10) * 23, 206, 21, title, key)
@@ -1532,7 +1545,8 @@ def moments_table(s, deeds):
                                             ("CASE, BY FIST", n("case_punched", 0)), ("CASE, BY CUP", n("case_cup", 0)),
                                             ("CUPS THROWN", n("cups_thrown", 0)))),
               ((324, 204), "AND ALSO", (("HEAD PATS", n("pats", 0)), ("HEAD BOUNCES", n("bounces", 0)),
-                                        ("BAKED OR COOKED", n("cooked", 0)))))
+                                        ("BAKED OR COOKED", n("cooked", 0)),
+                                        ("CAT PETTED", n("cat_pets", 0)), ("CATNIP GIVEN", n("catnip", 0)))))
     for (x, y), title, rows in groups:
         text(s, x, y, title, TEAL)
         for i, (name, value) in enumerate(rows):
@@ -1541,6 +1555,15 @@ def moments_table(s, deeds):
             text(s, x + 6, top + 4, name, INK)
             shown = str(min(value, 99999))
             text(s, x + 194 - art.width(shown), top + 4, shown, TEAL)
+    top = 182                                   # the spare line under the chess
+    rect(s, 324, top, 200, 18, WHITE, INK)
+    text(s, 330, top + 4, "THE CAT LIKES YOU", INK)
+    liked = porch_cat.hearts(deeds)
+    for i in range(5):
+        x, y = 466 + i * 11, top + 5
+        colour = ROSE if i < liked else (205, 190, 170)
+        rect(s, x, y + 1, 4, 3, colour); rect(s, x + 5, y + 1, 4, 3, colour)
+        pygame.draw.polygon(s, colour, ((x, y + 3), (x + 8, y + 3), (x + 4, y + 8)))
     text(s, 116, 340, "SAVED ON THIS DEVICE.", WOOD)
 
 
@@ -1623,7 +1646,7 @@ class BackupScreen(View):
     def press(self, button):
         if button == "a":
             View.press(self, button)
-        elif button in ("b", "x", "start"):
+        elif button in ("b", "start"):
             self.act("close" if self.step == "menu" else "back")
 
     def draw(self, s):
@@ -1914,7 +1937,7 @@ class DisplayScreen(View):
     def press(self, button):
         if button == "a":
             View.press(self, button)
-        elif button in ("b", "x", "start"):
+        elif button in ("b", "start"):
             self.act("close")
 
     def draw(self, s):
@@ -2035,7 +2058,7 @@ class PluginsScreen(View):
     def press(self, button):
         if button == "a":
             View.press(self, button)
-        elif button in ("b", "x", "start"):
+        elif button in ("b", "start"):
             self.act("close")
 
     def draw(self, s):
@@ -2097,7 +2120,7 @@ class VisitScreen(View):
             View.press(self, button)
         elif button == "y" and art.HD:
             self.act("roam")
-        elif button in ("b", "x", "start"):
+        elif button in ("b", "start"):
             self.act("back")
 
     def draw(self, s):

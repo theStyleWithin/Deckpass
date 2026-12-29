@@ -12,32 +12,38 @@ from ui import View
 TABS = (("xbox", "XBOX"), ("playstation", "PLAYSTATION"), ("nintendo", "NINTENDO"),
         ("deck", "STEAM DECK"), ("keyboard", "KEYBOARD"))
 PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "CHESS"), ("arrange", "CUSTOM"),
-         ("kitchen", "KITCHEN"), ("activity", "ACTIVITY"), ("journal", "JOURNAL"),
-         ("music", "MUSIC"), ("closet", "CLOSET"))
+         ("kitchen", "KITCHEN"), ("sky", "SKY"), ("activity", "BOOK"), ("journal", "DATES"),
+         ("music", "MUSIC"), ("closet", "CLOSET"), ("menus", "MENUS"))
 # what each thing does in each part of the game; anything not named is not used there
 DOES = {
-    "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "MUSIC", "start": "CUSTOMIZE THE CAFE",
+    "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "CAMERA", "start": "CUSTOM",
              "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
-    "foot": {"a": "JUMP (FREE CAM: VIEW)", "b": "STOP PICKING", "x": "USE, THROW, PUNCH", "y": "CHANGE THE CAMERA",
+    "foot": {"a": "JUMP", "b": "STOP PICKING", "start": "CUSTOM", "x": "USE, PUNCH, THROW", "y": "CHANGE THE CAMERA",
              "l": "LEFT FIST (FREE:DOWN)", "r": "RIGHT FIST (FREE: UP)", "ls_move": "WALK", "rs_move": "LOOK AROUND",
              "dpad": "PICK ANOTHER OFFER"},
-    "seat": {"a": "PRESS WHAT IS LIT", "b": "STAND UP", "y": "CHANGE THE CAMERA",
+    "seat": {"a": "PRESS WHAT IS LIT", "b": "STAND UP", "y": "CHANGE THE CAMERA", "x": "PUNCH, THROW",
+             "l": "LEFT FIST", "r": "RIGHT FIST",
              "ls_move": "PICK FROM THE MENU", "rs_move": "LOOK AROUND", "dpad": "PICK FROM THE MENU"},
-    "chess": {"a": "PICK / PUT A PIECE", "b": "LET GO OF A PIECE", "x": "TAKE BACK",
+    "chess": {"a": "PICK / PUT A PIECE", "b": "LET GO, THEN BACK", "x": "TAKE BACK",
               "ls_move": "MOVE ON THE BOARD", "dpad": "MOVE ON THE BOARD"},
     "arrange": {"a": "PICK UP, PUT DOWN", "b": "CANCEL, THEN DONE", "x": "STORE", "y": "PAINT", "l": "TAB BACK",
-                "r": "TAB ON", "start": "DONE", "back": "GRID ON OR OFF", "ls": "UNDO", "rs": "MIRROR",
+                "r": "TAB ON", "start": "DONE", "back": "GRID (CAFE)", "ls": "UNDO", "rs": "MIRROR (CAFE)",
                 "ls_move": "MOVE IT", "dpad": "MOVE IT"},
-    "kitchen": {"a": "JUMP; DROP A PIECE", "b": "DONE ARRANGING", "x": "USE (COOK, ARRANGE)",
-                "y": "VIEW; PICK UP A PIECE", "l": "ARRANGE: LAST PIECE", "r": "ARRANGE: NEXT PIECE",
-                "start": "DONE ARRANGING", "ls_move": "WALK; MOVE A PIECE", "rs_move": "LOOK AROUND",
+    "kitchen": {"a": "JUMP; CUSTOM: PICK UP", "b": "CUSTOM: CANCEL, DONE", "x": "USE; CUSTOM: STORE",
+                "y": "CAMERA; CUSTOM: PAINT", "l": "CUSTOM: LAST PIECE", "r": "CUSTOM: NEXT PIECE",
+                "start": "CUSTOM, OR DONE", "ls_move": "WALK; MOVE A PIECE", "rs_move": "LOOK AROUND",
                 "dpad": "PICK ANOTHER OFFER"},
-    "activity": {"a": "PRESS WHAT IS LIT", "b": "CLOSE", "x": "CLOSE", "y": "NEXT PAGE TAB",
-                 "l": "GUESTS: PAGE BACK", "r": "GUESTS: PAGE ON", "start": "CLOSE", "ls_move": "MOVE THE HIGHLIGHT",
+    "sky": {"a": "STOP LOOKING", "b": "STOP LOOKING", "start": "STOP LOOKING", "ls_move": "AIM", "rs_move": "AIM",
+            "dpad": "AIM"},
+    "menus": {"a": "PRESS WHAT IS LIT", "b": "BACK", "start": "BACK", "x": "ON A CARD: BLOCK",
+              "y": "A VISIT: WALK IN", "l": "LESS, OR ONE BACK", "r": "MORE, OR ONE ON",
+              "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
+    "activity": {"a": "PRESS WHAT IS LIT", "b": "CLOSE", "x": "CLOSE",
+                 "l": "PAGE OR TAB BACK", "r": "PAGE OR TAB ON", "start": "CLOSE", "ls_move": "MOVE THE HIGHLIGHT",
                  "dpad": "MOVE THE HIGHLIGHT"},
     "journal": {"a": "PRESS WHAT IS LIT", "b": "BACK", "l": "PAGE OR MONTH BACK", "r": "PAGE OR MONTH ON",
                 "start": "BACK", "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
-    "music": {"a": "PRESS WHAT IS LIT", "b": "BACK", "x": "REMOVE FROM LIBRARY", "y": "CLOSE THE PLAYER",
+    "music": {"a": "PRESS WHAT IS LIT", "b": "BACK", "x": "REMOVE FROM LIBRARY",
               "l": "PAGE BACK", "r": "PAGE ON", "start": "CLOSE THE PLAYER", "ls_move": "MOVE THE HIGHLIGHT",
               "dpad": "MOVE THE HIGHLIGHT"},
     "closet": {"a": "PRESS WHAT IS LIT", "b": "DONE", "l": "TAB BACK", "r": "TAB ON", "start": "DONE",
@@ -200,8 +206,8 @@ class ButtonMapScreen(View):
             drawing = pygame.Surface((640, 340), pygame.SRCALPHA)
             self.diagram(drawing, kind)
             s.blit(drawing, (0, 16))
-        text(s, 24, 362, "L AND R: CONTROLLER", WOOD)
-        a, x, y = (self.app.button_name(n) for n in "axy")
+        a, x, y, l, r = (self.app.button_name(n) for n in "axylr")
+        text(s, 24, 362, f"{l} AND {r}: CONTROLLER", WOOD)
         text(s, 24, 376, f"{x} AND {y}: PART OF THE GAME", WOOD)
         self.button(528, 362, 92, "CLOSE", WOOD, "close")
         self.outline(WHITE)

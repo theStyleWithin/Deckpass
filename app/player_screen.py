@@ -181,12 +181,12 @@ class PlayerScreen(Screens):
             self.act(name, arg)
         elif button == "b":
             self.back()
-        elif button in ("y", "start"):
+        elif button == "start":
             self.on_done()
         elif button == "x":
             self.act("remove")
-        elif button in ("l", "r"):
-            self.act("page", 1 if button == "r" else -1)
+        elif button in ("l", "r"):                  # previous and next, on whichever list is showing
+            self.act("trackpage" if self.tab == "lofi" else "page", 1 if button == "r" else -1)
 
     def tap(self, pos):
         if self.bar and self.bar[0].collidepoint(pos):

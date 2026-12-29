@@ -478,6 +478,7 @@ def piece_box(p, spread=TIGHT):
 
 SEAT = 1.2                      # how far the chairs stand from the middle of a table
 WAITING = [(-1.0 - n * 1.15, -.35, -1.45) for n in range(8)]
+QUEUE = 5                       # how many are drawn: a sixth would stand behind the CAMERA button
 STAFF_X = (-1.6, 1.7, -.4)
 
 

@@ -114,7 +114,7 @@ class FamilyScreen(FamilyView):
             self.page += 1
 
     def press(self, button):
-        if button == "b":
+        if button in ("b", "start"):
             self.act("back")
         else:
             View.press(self, button)
@@ -168,7 +168,7 @@ class TimeScreen(FamilyView):
                 self.app.screen = self.back
 
     def press(self, button):
-        if button == "b":
+        if button in ("b", "start"):
             self.act("back")
         else:
             View.press(self, button)
@@ -178,7 +178,7 @@ class TimeScreen(FamilyView):
         folder = family.folder_of(app.root, self.pid)
         me = family.open_me(app.root, self.pid)
         self.panel(s, 44, 8, 552, 372)
-        text(s, 62, 22, f"{plain(me.data['name'], 16)}: PLAY TIME")
+        text(s, 62, 22, f"{plain(me.data['name'] or 'NEW', 16)}: PLAY TIME")
         rect(s, 62, 42, 512, 2, GOLD)
         text(s, 62, 50, "LAST 7 DAYS IN DECKPASS", WOOD)
         visits = playtime.load(folder)
@@ -214,7 +214,7 @@ class ActivityScreen(FamilyView):
     def __init__(self, app, pid, back):
         super().__init__(app)
         self.pid, self.back = pid, back
-        self.name = plain(family.open_me(app.root, pid).data["name"], 16)
+        self.name = plain(family.open_me(app.root, pid).data["name"] or "NEW", 16)
         self.counts = Cafe(family.folder_of(app.root, pid) / "cafe.json").data["antics"]
 
     def act(self, name, arg=None):
@@ -222,7 +222,7 @@ class ActivityScreen(FamilyView):
             self.app.screen = self.back
 
     def press(self, button):
-        if button == "b":
+        if button in ("b", "start"):
             self.act("back")
         else:
             View.press(self, button)

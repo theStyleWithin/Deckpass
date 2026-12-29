@@ -1,5 +1,7 @@
 """Pixel art and the tiny font, drawn in code on a 640x400 canvas."""
 import random
+import unicodedata
+
 import pygame
 
 import clock
@@ -96,7 +98,8 @@ def width(text, k=2):
 
 def fit(value, limit):
     """Printable in this font, and shortened with .. rather than cut mid-word unmarked."""
-    value = "".join(c if c in FONT else "?" for c in value)
+    value = "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))     # é reads as e
+    value = "".join(c if c in FONT else "-" if c in "\u2013\u2014" else "?" for c in value)
     return value if len(value) <= limit else value[:limit - 2].rstrip() + ".."
 
 

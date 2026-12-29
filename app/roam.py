@@ -155,6 +155,10 @@ class Room:
 
 
 class RoamScreen(View):
+
+    @property
+    def lost(self):
+        return "THE WAY HOME IS OUT ON THE PORCH" if not self.guest else "TO LEAVE, USE THE DOOR"
     walk = (X0 + 14, X1 - 14, Z0 + 14, Z1 + 20)         # where you can be: x from and to, z from and to
     lens_room = (X0 + 6, X1 - 6, Z0 + 6, Z1 + 190)      # and where the third person camera can
 
@@ -284,7 +288,8 @@ class RoamScreen(View):
             self.faced = True
         elif self.faced:
             self.faced = False
-            self.yaw = self.face()
+            if self.seat:                   # you may have stood up in the meantime
+                self.yaw = self.face()
         if forward:
             self.toward = forward < 0
         x, z = self.x + dx * PACE, self.z + dz * PACE
@@ -797,7 +802,7 @@ class RoamScreen(View):
         center(s, 320, 164, "BACK OUT OF THEIR CAFE?" if self.guest else "BACK TO THE MAIN SCREEN?", WOOD)
         self.button(186, 196, 120, "STAY", TEAL, "stay", h=30)
         self.button(334, 196, 120, "LEAVE" if self.guest else "MAIN SCREEN", ROSE, "leave", h=30)
-        center(s, 320, 240, "PICK ONE AND PRESS A, OR CLICK", WOOD)
+        center(s, 320, 240, f"PICK ONE AND PRESS {self.app.button_name('a')}, OR CLICK", WOOD)
         self.outline()
 
     # ---- the goodbye ---------------------------------------------------------
@@ -889,9 +894,13 @@ class RoamScreen(View):
         if not self.seat:
             key = self.app.button_name("x")
             offers = self.offers()
-            left = 320 - len(offers) * 80 + 5
-            return [(f"{key}: {label}" if n == 0 else label, colour, name, None, left + n * 160, H - 52, 150)
-                    for n, (label, colour, name) in enumerate(offers)]
+            names = [f"{key}: {label}" if n == 0 else label for n, (label, _, _) in enumerate(offers)]
+            wide = [max(150, art.width(name) + 14) for name in names]      # a long button name gets room
+            if sum(wide) + 10 * len(wide) > 636:
+                wide = [art.width(name) + 10 for name in names]
+            left = 320 - (sum(wide) + 10 * (len(wide) - 1)) // 2
+            return [(name, colour, act, None, left + sum(wide[:n]) + 10 * n, H - 52, wide[n])
+                    for n, (name, (_, colour, act)) in enumerate(zip(names, offers))]
         out = [("STAND UP", BTN, "stand", None, 8, 38, 108)]
         service = self.app.floor
         if service.waiting_on_you():
@@ -1009,6 +1018,16 @@ class RoamScreen(View):
         elif name == "view":
             self.cycle()
 
+    def may_custom(self):
+        """Your own room, on your feet, as its keeper."""
+        return not (self.seat or self.guest or self.customer or self.shown or self.leaving)
+
+    def custom(self):
+        from cafe_screens import ArrangeScreen
+        screen = ArrangeScreen(self.app)
+        screen.back, self.drag, self.pressed, self.picking = self, None, None, False
+        self.app.screen = screen
+
     def press(self, button):
         if self.leaving:
             if button in ("a", "b", "start"):
@@ -1024,8 +1043,12 @@ class RoamScreen(View):
             self.picking = False
         elif button == "b" and self.mode != "free" and self.nintendo():
             self.hopper.press()                 # their B is the jump; + leaves
+        elif button == "start" and self.may_custom():     # START is CUSTOM, in every room
+            self.custom()
+        elif button == "start" and self.seat:
+            pass                                # nothing to customize from a chair, as the map says
         elif button in ("b", "start"):          # never a way out by accident: that is what the door is for
-            self.app.say("THE WAY HOME IS OUT ON THE PORCH" if not self.guest else "TO LEAVE, USE THE DOOR")
+            self.app.say(self.lost)
         elif button == "a" and self.seat:
             if len(self.buttons) > 2 and self.focus >= 1:
                 View.press(self, "a")
@@ -1033,10 +1056,11 @@ class RoamScreen(View):
             View.press(self, "a")
         elif button == "x" and self.offers():
             self.act(self.offers()[0][2])
-        elif button == "y" or button in ("a", "x") and self.mode == "free":
+        elif button == "y":                     # the one button for the camera
             self.act("view")
-        elif button == "a" and self.mode != "free":
-            self.hopper.press()
+        elif button == "a":                     # and A is only ever the jump (the free camera has no feet)
+            if self.mode != "free":
+                self.hopper.press()
         elif button in ("a", "x"):
             self.armed = button == "x"
             self.throw()
@@ -1684,7 +1708,7 @@ class RoamScreen(View):
             center(s, 320, 13, label, GOLD)
         from cafe_screens import wall_clock
         wall_clock(self.app, s, 320, 32 if self.guest else 8)
-        hint = "MOVE: STICK OR ARROWS   JUMP: A OR SPACE   " + self.way
+        hint = f"MOVE: STICK OR ARROWS   JUMP: {self.app.button_name('a')}   " + self.way
         if self.may_punch():
             a, x, l, r = (self.app.button_name(n) for n in "axlr")
             hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   PUNCH: {x}, {l}, {r}   " + self.way
@@ -1692,21 +1716,24 @@ class RoamScreen(View):
             a, b, x = (self.app.button_name(n) for n in "abx")
             hint = f"MOVE: STICK   JUMP: {b} OR {a}   RUN" + (" + PUNCH" if self.may_punch() else "") + f": {x}   " + self.way
         if self.mode == "free":
-            hint = "MOVE: ARROWS   TURN: A D   UP: " + self.app.button_name("r") + " OR E   " + self.way
+            up, down = self.app.button_name("r"), self.app.button_name("l")
+            keys = self.app.pad_kind() == "keyboard"
+            moves = "MOVE: ARROWS   TURN: A D" if keys else "MOVE: STICK   TURN: RIGHT STICK"
+            hint = f"{moves}   UP: {up}   DOWN: {down}   " + self.way
         if self.leaving:
-            hint = "SEE YOU SOON!   B OR ESC: GO NOW"
+            hint = f"SEE YOU SOON!   {self.app.button_name('b')}: GO NOW"
         if self.picking:
             hint = f"D-PAD: CHOOSE   {self.app.button_name('a')}: PRESS IT   MOVE TO CARRY ON"
         if self.seat:
             waiting = self.ordered()
             if self.app.floor.waiting_on_you():
-                hint = "HOW DO YOU THANK HER?   B OR ESC: STAND UP"
+                hint = f"HOW DO YOU THANK HER?   {self.app.button_name('b')}: STAND UP"
             elif waiting:
-                hint = f"{waiting} IS ON ITS WAY   B OR ESC: STAND UP"
+                hint = f"{waiting} IS ON ITS WAY   {self.app.button_name('b')}: STAND UP"
             elif self.called():
-                hint = "SHE HEARD YOUR BELL   B OR ESC: STAND UP"
+                hint = f"SHE HEARD YOUR BELL   {self.app.button_name('b')}: STAND UP"
             else:
-                hint = "PICK AND PRESS A, OR CLICK   B OR ESC: STAND UP"
+                hint = f"PICK AND PRESS {self.app.button_name('a')}, OR CLICK   {self.app.button_name('b')}: STAND UP"
         for label, colour, name, arg, x, y, w in self.seat_buttons():
             self.button(x, y, w, label, colour, name, arg, ink=INK if colour == GOLD else WHITE)
         if self.holding_card():

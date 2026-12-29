@@ -11,12 +11,14 @@ import time
 import pygame
 
 import art
+import awards
 import chesstable
 import clock
 import floor
 import hd
 import hop
 import journal_screen
+import porch_cat
 import porch_sky
 import looks
 import smash
@@ -35,6 +37,10 @@ CHAIR = 41
 FACADE = state.FRONT                              # the cafe's front, at your back as you look out
 CAFE_DOOR = (320.0, 420.0)
 STEPS = (552.0, 300.0)
+CAT = (332.0, RAIL + 3)                     # on the front rail, straight out from the door
+PURRS = 150                                 # frames it stays awake after a pet
+NIP = 330                                   # and frames it is silly on catnip
+NIP_SAYS = ("MRRRP!", "WHEEEE...", "PRRRT!", "SO GOOD...")
 START = (320.0, 372.0)
 CHESS = 1                                   # the second table has the board
 JOURNAL = 0                                 # and the first your journal, by the right hand chair
@@ -102,6 +108,82 @@ def diary():
         pygame.draw.line(s, INK, (37, 24), (45, 6), 5); pygame.draw.line(s, (255, 206, 90), (37, 23), (44, 7), 3)
         pygame.draw.line(s, (240, 180, 160), (43, 9), (45, 5), 3)
     return _art("diary", 48, 30, draw)
+
+
+# coat: fur, its shade, patches
+CATS = {"ginger": ((236, 156, 70), (196, 110, 46), None), "tabby": ((150, 142, 136), (96, 88, 90), None),
+        "black": ((58, 50, 68), (38, 32, 48), None), "white": ((244, 240, 232), (206, 198, 196), None),
+        "calico": ((244, 236, 222), (214, 140, 62), (74, 58, 66)), "none": None}
+
+
+def cat(coat, awake, frame):
+    """The porch cat, loafed on the rail with its tail hanging over. Asleep it breathes; awake it looks up."""
+    def draw(s):
+        fur, shade, patch = CATS[coat]
+        rise, swing = 0 if awake else frame % 2, (-3, 0, 3, 0)[frame % 4]
+        tail = [(33, 21), (37, 25), (36 + swing // 2, 31), (35 + swing, 36)]
+        for colour, wide in ((INK, 7), (shade, 5)):
+            pygame.draw.lines(s, colour, False, tail, wide)
+            pygame.draw.circle(s, colour, tail[-1], wide // 2)
+        body = pygame.Rect(8, 10 - rise, 32, 16 + rise)
+        pygame.draw.ellipse(s, INK, body.inflate(2, 2)); pygame.draw.ellipse(s, fur, body)
+        for x in (24, 29, 34):                              # stripes along its back
+            pygame.draw.line(s, shade, (x, 12 - rise), (x + 2, 17), 2)
+        if patch:
+            pygame.draw.ellipse(s, shade, (26, 13 - rise, 11, 8)); pygame.draw.ellipse(s, patch, (17, 11 - rise, 9, 7))
+        x, y = 12, 13 if awake else 18
+        for side in (-1, 1):                                # ears
+            ear = [(x + side * 9, y - 2), (x + side * 8, y - 11), (x + side * 2, y - 6)]
+            pygame.draw.polygon(s, fur, ear); pygame.draw.polygon(s, INK, ear, 1)
+            s.fill((236, 150, 160), (x + side * 7 - 1, y - 8, 2, 3))
+        pygame.draw.circle(s, INK, (x, y), 9); pygame.draw.circle(s, fur, (x, y), 8)
+        if patch:
+            pygame.draw.circle(s, shade, (x + 4, y - 3), 3)
+        line = (222, 214, 220) if coat == "black" else INK
+        for side in (-1, 1):
+            if awake:
+                s.fill((250, 214, 90), (x + side * 4 - 2, y - 3, 4, 4)); s.fill(INK, (x + side * 4 - 1, y - 3, 1, 4))
+            else:
+                pygame.draw.lines(s, line, False, [(x + side * 6, y - 1), (x + side * 4, y + 1), (x + side * 2, y - 1)])
+        s.fill((226, 120, 134), (x - 1, y + 2, 3, 2))
+        for px in (14, 22):                                 # paws tucked over the edge
+            pygame.draw.ellipse(s, INK, (px - 1, 21, 9, 6)); pygame.draw.ellipse(s, fur, (px, 22, 7, 4))
+    return _art(f"cat {coat} {awake} {frame % 4}", 46, 40, draw)
+
+
+def cat_nip(coat, frame):
+    """Full of catnip: over on its back, paws batting at nothing, leaves everywhere."""
+    def draw(s):
+        fur, shade, patch = CATS[coat]
+        swing = (-4, 0, 4, 0)[frame % 4]
+        tail = [(34, 22), (40, 22 - swing // 2), (43, 16 + swing)]
+        for colour, wide in ((INK, 7), (shade, 5)):
+            pygame.draw.lines(s, colour, False, tail, wide)
+            pygame.draw.circle(s, colour, tail[-1], wide // 2)
+        for n, px in enumerate((18, 24, 29, 34)):           # four paws in the air
+            top = 6 + ((frame + n) % 2) * 4
+            pygame.draw.line(s, INK, (px, 18), (px + swing // 2, top), 6)
+            pygame.draw.line(s, fur, (px, 18), (px + swing // 2, top), 4)
+            pygame.draw.circle(s, (240, 190, 190), (px + swing // 2, top), 2)
+        body = pygame.Rect(10, 15, 30, 12)
+        pygame.draw.ellipse(s, INK, body.inflate(2, 2)); pygame.draw.ellipse(s, fur, body)
+        pygame.draw.ellipse(s, shade if patch else (250, 232, 214) if coat != "black" else shade, (17, 17, 16, 6))
+        if patch:
+            pygame.draw.ellipse(s, patch, (31, 18, 8, 7))
+        x, y = 11, 20
+        for side in (-1, 1):                                # ears, now underneath
+            ear = [(x + side * 8, y + 2), (x + side * 9, y + 10), (x + side * 2, y + 7)]
+            pygame.draw.polygon(s, fur, ear); pygame.draw.polygon(s, INK, ear, 1)
+        pygame.draw.circle(s, INK, (x, y), 9); pygame.draw.circle(s, fur, (x, y), 8)
+        line = (222, 214, 220) if coat == "black" else INK
+        for side in (-1, 1):                                # blissful eyes
+            pygame.draw.lines(s, line, False, [(x + side * 6, y), (x + side * 4, y - 2), (x + side * 2, y)])
+        s.fill((226, 120, 134), (x - 1, y + 2, 3, 2)); s.fill((244, 130, 150), (x - 1, y + 4, 3, 3))
+        for n, (lx, ly) in enumerate(((4, 31), (19, 33), (31, 30), (40, 34), (25, 3))):
+            ly += (frame + n) % 2 * 2
+            pygame.draw.ellipse(s, (58, 120, 66), (lx - 1, ly - 1, 8, 6))
+            pygame.draw.ellipse(s, (132, 204, 104), (lx, ly, 6, 4))
+    return _art(f"cat nip {coat} {frame % 4}", 46, 40, draw)
 
 
 def cladding(s, wide, boards, awning):
@@ -240,6 +322,7 @@ class PorchRoom(roam.Room):
 
 class PorchScreen(roam.RoamScreen):
     way = "HOME: THE SIGNPOST"
+    lost = "THE WAY HOME IS BY THE SIGNPOST"
     walk = (LEFT + 14, RIGHT - 14, RAIL + 14, END - 14)
     lens_room = (LEFT - 150, RIGHT + 150, RAIL - 150, END + 190)
 
@@ -257,6 +340,10 @@ class PorchScreen(roam.RoamScreen):
         self.picture = pygame.Surface((W, H), pygame.SRCALPHA)     # see-through wherever the view is
         self.coming = None              # [item, frames] while she is bringing it out
         self.serving = 0                # frames she stays after setting it down
+        self.purring = 0                # frames the cat stays awake
+        self.nipped = 0                 # and frames it is on the catnip
+        self.greet = None               # down off its rail to say hello
+        self.greet_wait = porch_cat.wait(porch_cat.FIRST_LOOK)
         self.visit = None               # her coming out to your bell: [what, frames]
         self.trip = COMING              # how long this walk out is
         self.playing = False
@@ -438,6 +525,54 @@ class PorchScreen(roam.RoamScreen):
     def near_telescope(self):
         return any(self.near((p["x"], p["y"])) for p in self.plan()["pieces"] if p["kind"] == "telescope")
 
+    def custom(self):
+        self.act("arrange")
+
+    def near_cat(self):
+        if self.plan()["styles"]["cat"] == "none":
+            return False
+        if self.greet:                  # off the rail: it can be petted where it sits
+            return self.greet.what == "hello" and math.hypot(self.greet.x - self.x, self.greet.z - self.z) <= 200
+        return self.near(CAT)
+
+    def cat_goal(self):
+        """Where it sits to say hello: at your side, or in front of you if you see through your own eyes."""
+        fx, fz = math.sin(self.yaw), -math.cos(self.yaw)
+        ahead, aside = (62, -56) if self.mode == "third" else (max(110, self.camera()[2] * 1.7), 0)
+        return state.porch_clamp("planter", self.x + fx * ahead - fz * aside, self.z + fz * ahead + fx * aside)
+
+    def greeting(self):
+        """Now and then, the more it likes you, it comes over."""
+        coat = self.plan()["styles"]["cat"]
+        if self.greet:
+            was = self.greet.what
+            if not self.greet.step(self.cat_goal(), (self.x, self.z)):
+                self.greet, self.greet_wait = None, porch_cat.wait(porch_cat.NEXT_LOOK)
+                return
+            if was == "coming" and self.greet.what == "hello":
+                self.meow()
+                if self.mode != "third":            # glance down at it
+                    far = math.hypot(self.greet.x - self.x, self.greet.z - self.z)
+                    look = min(320.0, max(20.0, 270 - roam.LENS * (self.camera()[2] - 12) / max(40.0, far)))
+                    self.greet.tipped = (self.horizon, look, self.mode)
+            if self.greet.tipped and (self.greet.tipped[2] != self.mode or self.seat or self.drag or self.controls()[3]):
+                self.greet.tipped = None            # you are looking for yourself now
+            if self.greet.tipped:
+                back, look, _ = self.greet.tipped
+                if self.greet.what == "hello":
+                    self.horizon += (look - self.horizon) * .2
+                elif abs(self.horizon - look) < 8:  # you have not looked elsewhere since
+                    self.horizon, self.greet.tipped = back, None
+            return
+        if self.guest or coat == "none" or self.purring or self.nipped:
+            return
+        self.greet_wait -= 1
+        if self.greet_wait <= 0:
+            if porch_cat.fancies_it(self.app.cafe.data.get("deeds", {})):
+                self.greet = porch_cat.Greeting(CAT, FACADE - 34)
+            else:
+                self.greet_wait = porch_cat.wait(porch_cat.NEXT_LOOK)
+
     def near_chair(self):
         if self.seat or self.hopper.up or not self.tables():
             return None
@@ -585,6 +720,9 @@ class PorchScreen(roam.RoamScreen):
             self.score(self.app.chess_table)
             return
         self.visiting()
+        self.purring = max(0, self.purring - 1)
+        self.nipped = max(0, self.nipped - 1)       # worn out, it goes back to sleep
+        self.greeting()
         was = self.x, self.z
         super().step()
         if not self.seat:
@@ -603,6 +741,30 @@ class PorchScreen(roam.RoamScreen):
             self.serving -= 1
 
     # ---- what can be done -------------------------------------------------
+    def by_the_cat(self):
+        """Step to where you can both be seen."""
+        self.drag = self.pressed = None
+        if self.mode == "third":
+            self.x, self.z = CAT[0] - 46, RAIL + 30
+        else:
+            self.x, self.z, self.yaw = CAT[0], RAIL + 118, 0.0
+            high = self.camera()[2]                 # tip the view to put it mid-screen
+            self.horizon = min(320.0, max(20.0, 200 - roam.LENS * (high - 40) / (self.z - CAT[1])))
+
+    def purr(self):
+        self.voice("purr", hop.purr)
+
+    def meow(self):
+        self.voice("meow", hop.meow)
+
+    def voice(self, name, make):
+        app = self.app
+        if app.sound_ok and awards.sound_on(app.root):
+            if name not in self.boings:
+                freq, _, channels = pygame.mixer.get_init()
+                self.boings[name] = pygame.mixer.Sound(buffer=make(freq, channels).tobytes())
+            self.boings[name].play()
+
     def near(self, at):
         return math.hypot(at[0] - self.x, at[1] - self.z) <= (REACH if self.mode == "third" else FAR_REACH)
 
@@ -616,6 +778,10 @@ class PorchScreen(roam.RoamScreen):
             out.append(("SIT DOWN", TEAL, "sit"))
         if self.near_telescope():
             out.append(("TELESCOPE", GOLD, "stars"))
+        if self.near_cat():
+            out.append(("PET CAT", GOLD, "petcat"))
+            if not self.greet:
+                out.append(("CATNIP", TEAL, "catnip"))
         if self.may_smash():
             if self.mayhem.held:
                 out.append(("THROW", ROSE, "fling"))
@@ -624,8 +790,8 @@ class PorchScreen(roam.RoamScreen):
                     out.append(("TAKE CUP", WOOD, "grab"))
                 elif self.mayhem.glass_near(self.x, self.z, self.reach()):
                     out.append(("TAKE GLASS", WOOD, "grab"))
-        if self.near(CAFE_DOOR):
-            out.append(("TO THE CAFE", WOOD, "cafe"))
+        if self.near(CAFE_DOOR) and not (self.greet and self.greet.what == "hello"):
+            out.append(("TO THE CAFE", WOOD, "cafe"))           # not while the cat has your attention
         if self.near(STEPS):
             out.append(("LEAVE" if self.guest else "MAIN SCREEN", ROSE, "home"))
         return out
@@ -705,6 +871,21 @@ class PorchScreen(roam.RoamScreen):
             if not self.guest:
                 self.app.cafe.count("stargazes")
             self.app.screen = porch_sky.StarScreen(self.app, self)
+        elif name == "petcat" and not self.seat and self.near_cat():
+            if not (self.purring or self.guest):
+                self.app.cafe.count("cat_pets")
+            self.purring = PURRS
+            self.purr()
+            if self.greet:
+                self.greet.stay()
+            else:
+                self.by_the_cat()
+        elif name == "catnip" and not (self.seat or self.greet) and self.near_cat():
+            if not (self.nipped or self.guest):
+                self.app.cafe.count("catnip")
+            self.nipped, self.purring = NIP, 0
+            self.purr()
+            self.by_the_cat()
         elif name == "cafe" and self.near(CAFE_DOOR):
             self.brawl.clear()
             self.app.screen = self.back
@@ -732,7 +913,7 @@ class PorchScreen(roam.RoamScreen):
             if table.promote or table.picked is not None:
                 table.promote = table.picked = None
             else:
-                self.app.say("THE PORCH BUTTON LEAVES THE BOARD; YOUR GAME IS KEPT")
+                self.act("board_back")                  # B is back, as everywhere; the game is kept
         elif button == "a":
             if table.cursor[0] < 8 and not table.promote:
                 table.choose(table.cursor[1] * 8 + table.cursor[0])
@@ -1043,6 +1224,22 @@ class PorchScreen(roam.RoamScreen):
                 out.append((x + side * CHAIR, z - 4, [sprite(chair, 21)]))
             out.append((x, z, parts))
         out.append((STEPS[0], STEPS[1], [part(signpost(), 56)]))
+        coat, awake = plan["styles"]["cat"], self.purring > 0
+        if coat != "none" and self.greet:
+            g = self.greet
+            image = g.image(coat, CATS[coat], self.app.tick)
+            out.append((g.x, g.z, [part(image, 36, 0, g.up)]))
+            if g.what == "hello":
+                says.append((g.x, g.z, 42, None, "PURRRR..." if awake else "MEOW!"))
+        elif coat != "none" and self.nipped:
+            roll = round(math.sin(self.app.tick / 7) * 6)         # rolling about on the beam
+            out.append((CAT[0], CAT[1], [part(cat_nip(coat, self.app.tick // 4), 40, roll, 24)]))
+            says.append((*CAT, 66, None, NIP_SAYS[(NIP - self.nipped) // 80 % len(NIP_SAYS)]))
+        elif coat != "none":
+            frame = self.app.tick // (5 if awake else 22)
+            out.append((CAT[0], CAT[1], [part(cat(coat, awake, frame), 40, 0, 22)]))
+            if awake or math.hypot(CAT[0] - self.x, CAT[1] - self.z) < 190:
+                says.append((*CAT, 58, None, "PURRRR..." if awake else "Z" * (1 + self.app.tick // 20 % 3)))
 
         if self.mayhem.alarm:                           # voices from inside
             for n, words in enumerate(self.mayhem.cries.values()):
