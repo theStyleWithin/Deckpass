@@ -21,6 +21,7 @@ encrypted.
 - Your device type, such as Steam Deck (can be switched off)
 - Your operating system name (can be switched off)
 - Your cafe layout: furniture, styles and coffee counter, and your porch's furniture and looks, only. Off until you turn it on, and **never** sent from a child's profile
+- Your newest three pots (shape and paint only, no names or dates). Off until you turn it on, and **never** sent from a child's profile
 - Your cafe record: five totals (achievements unlocked, glass broken, chess games, chess wins, porch visits),
   with no dates, times or names. Off until you turn it on, and **never** sent from a child's profile
 - Passing itself: always, only during hours you pick, or off
