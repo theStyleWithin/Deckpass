@@ -4,7 +4,7 @@ The history of getting two devices to pass each other over Bluetooth: what went 
 
 **Where things stand:** passing has **not** yet worked between two real devices. The furthest seen: one device heard another running Deckpass.
 
-Want to add to it? [Send a passing report](../README.md#passing-didnt-work-send-a-report).
+Want to add to it? [Send a passing report](../README.md#passing-didnt-work-send-a-report), or [suggest a fix](../README.md#spotted-something-suggest-a-fix).
 
 ## Open problems
 

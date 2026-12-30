@@ -228,6 +228,16 @@ Your logs are how passing gets fixed. It takes about ten minutes and you need tw
 
 Issues are public, so attach only the log files, and nothing else from that folder: the other files there hold your profile and saves. If you only have one device, its log still helps.
 
+### Spotted something? Suggest a fix
+
+The source is public so people can check it, and fixes are welcome, especially from anyone who knows Bluetooth.
+
+1. Read the [passing diary](docs/PASSING_DIARY.md) first, to see what has been tried.
+2. [Open an issue](https://github.com/theStyleWithin/Deckpass/issues/new). Say which file or diary entry it is about, what you think is wrong and why. A guess is fine if you say it is one.
+3. If you change the passing code, run `python3 tools/passing_stress.py` (on the `claude/cafe-app` branch until the next release) and say what it showed.
+
+What you send to be included comes under the project's [license](LICENSE.md) (section 1, "Contributor"), unless you say in writing that it does not.
+
 ### Controller
 
 The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
