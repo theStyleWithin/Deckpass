@@ -430,7 +430,7 @@ class RoamScreen(View):
         out = [(hop.COUNTER_TOP, lambda x, z: COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and COUNTER_BACK <= z <= COUNTER_FRONT)]
         for p in self.cafe()[0]:
             if state.ITEMS[p["kind"]][6] == "tables":
-                out.append((hop.TABLE_TOP, lambda x, z, p=p: math.hypot((x - p["x"]) / 44, (z - p["y"]) / 22) < 1))
+                out.append((hop.TABLE_TOP, solid.over_top(p["kind"], p["x"], p["y"])))
             elif solid.obstacle(dict(p, plan_y=unfar(p["y"]))):
                 out.append(solid.obstacle(dict(p, plan_y=unfar(p["y"]))))
         return out

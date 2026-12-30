@@ -585,9 +585,11 @@ class PorchScreen(roam.RoamScreen):
                 if state.porch_item(p["kind"])[6] == "tables"]
 
     def ledges(self):
-        out = [(hop.TABLE_TOP, lambda x, z, at=at: math.hypot((x - at[0]) / 44, (z - at[1]) / 22) < 1) for at in self.tables()]
+        out = []
         for p in self.plan()["pieces"]:
-            if state.porch_item(p["kind"])[6] != "tables" and p["kind"] in state.ITEMS:
+            if state.porch_item(p["kind"])[6] == "tables":
+                out.append((hop.TABLE_TOP, solid.over_top(p["kind"], p["x"], p["y"])))
+            elif p["kind"] in state.ITEMS:
                 found = solid.obstacle(dict(p, plan_y=999))     # no counter out here to keep a way round
                 if found:
                     out.append(found)

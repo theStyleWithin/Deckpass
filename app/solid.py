@@ -287,6 +287,9 @@ class Round(Piece):
 
 SQUARE_TOPS = ("square", "bench", "cloth", "picnic", "gold", "night")
 TOP, THICK = 32, 5          # how high a table stands, and how thick its top is
+# the set size of a table top, half across and half front to back: what is drawn is what you can stand on,
+# a short step across as a real table would be
+ROUND_TOP, SQUARE_TOP = (35, 25), (33, 22)
 _looks = {}
 
 
@@ -317,7 +320,7 @@ class Table(Round):
         face, rim, stem, foot, plain = self.look()
         rim, stem, foot, plain = (tint(c, shade) for c in (rim, stem, foot, plain))
         square = self.kind in SQUARE_TOPS
-        top = ring(33, 22, square) if square else ring(35, 25)
+        top = ring(*SQUARE_TOP, True) if square else ring(*ROUND_TOP)
         self.lid(ring(26, 17), 0, (26, 14, 20), False)
         if self.kind == "barrel":
             body = ring(23, 17)
@@ -394,6 +397,15 @@ class Potted(Round):
                 lit = int(255 * shade)
                 big.fill((lit, int(lit * .95), int(lit * .9)), special_flags=pygame.BLEND_RGB_MULT)
                 s.blit(big, big.get_rect(midbottom=(int(where[0]), int(where[1]))))
+
+
+def over_top(kind, x, z):
+    """A test for ledges(): is (px, pz) above the top of a table of this kind standing at (x, z)?"""
+    if kind in SQUARE_TOPS:
+        wide, deep = SQUARE_TOP
+        return lambda px, pz: abs(px - x) <= wide and abs(pz - z) <= deep
+    wide, deep = ROUND_TOP
+    return lambda px, pz: ((px - x) / wide) ** 2 + ((pz - z) / deep) ** 2 <= 1
 
 
 def footing(kind, turn):
