@@ -225,8 +225,10 @@ class KitchenScreen(roam.RoamScreen):
         plan = self.plan()
         self.room = KitchenRoom(plan["walls"], plan["floor"], self.end)
 
+    shelf_room = "kitchen"
+
     def shelves(self, s):
-        wallshelf.draw(self, s, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], wallshelf.KITCHEN_BOARD)
+        wallshelf.draw(self, s)
 
     def stands(self, what):
         """Where a station or decoration is on the walked floor, which is deeper than the plan."""
@@ -239,7 +241,7 @@ class KitchenScreen(roam.RoamScreen):
 
     def ledges(self):
         (cx, cz), (wide, deep) = self.stands("island"), self.island_reach()
-        return [(ISLAND_HIGH, lambda x, at: abs(x - cx) < wide and abs(at - cz) < deep)]
+        return [(ISLAND_HIGH, lambda x, at: abs(x - cx) < wide and abs(at - cz) < deep)] + wallshelf.obstacles(self)
 
     def around(self, x, z):
         (cx, cz), (wide, deep) = self.stands("island"), self.island_reach()
@@ -268,7 +270,8 @@ class KitchenScreen(roam.RoamScreen):
         station = self.near_station()
         if station and not self.cooking:
             out.append((MAKES[station][0], ROSE, "cook"))
-        return out
+        shelf = wallshelf.offers(self)
+        return [o for o in shelf if o[2] == "shelf_grid"] + out + [o for o in shelf if o[2] != "shelf_grid"]
 
     def cook(self):
         station = self.near_station()
@@ -525,8 +528,9 @@ class KitchenScreen(roam.RoamScreen):
             self.brawl.clear()
             self.back.hush = roam.SETTLE
             self.back.arrive(math.pi)               # out of the back doorway, facing the cafe floor
+            self.back.mayhem.held = self.carried()
             self.app.screen = self.back
-        elif name == "view":
+        elif name == "view" or name.startswith(("shelf_", "pot_")):
             super().act(name, arg)
 
     def controls(self):
@@ -623,6 +627,7 @@ class KitchenScreen(roam.RoamScreen):
         self.shelves(s)
         self.ground(s)
         things, says = self.things()
+        things += wallshelf.floor_things(self)
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
         if self.mine and self.hopper.up >= ISLAND_HIGH - hop.STEP:
@@ -642,6 +647,7 @@ class KitchenScreen(roam.RoamScreen):
                 pygame.draw.rect(s, INK, (at[0] - 32, at[1] - 6, 64, 10))
                 pygame.draw.rect(s, GOLD, (at[0] - 30, at[1] - 4, int(60 * done), 6))
         self.fist(s)
+        self.thrown(s)                              # a pot you carried in
         if self.arranging:
             what = self.picked()
             at = self.project(*self.stands(what))

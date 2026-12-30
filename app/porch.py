@@ -632,7 +632,7 @@ class PorchScreen(roam.RoamScreen):
     def shelf_pots(self):
         held = self.mayhem.held
         return [pot for pot in self.app.cafe.data["pottery"]["pots"]
-                if pot["where"] == "shelf" and not (isinstance(held, dict) and held["id"] == pot["id"])]
+                if pot["where"] == "shelf" and "wall" not in pot and "floor" not in pot and not (isinstance(held, dict) and held["id"] == pot["id"])]
 
     def held_pot(self):
         return self.mayhem.held if isinstance(self.mayhem.held, dict) else None
@@ -1117,6 +1117,7 @@ class PorchScreen(roam.RoamScreen):
             self.brawl.clear()
             self.back.hush = roam.SETTLE
             self.back.arrive(0.0)                   # in at the front door, facing up the room
+            self.back.mayhem.held = self.carried()
             self.app.screen = self.back
         elif name == "home" and self.near(STEPS):
             self.asking, self.picking, self.drag, self.focus = True, False, None, 0

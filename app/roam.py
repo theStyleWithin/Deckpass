@@ -412,6 +412,9 @@ class RoamScreen(View):
         self.horizon, self.height = LEVEL, 110.0
 
     def step(self):
+        if self.shelving:                       # stood still, looking at the shelf
+            self.moving = False
+            return
         forward, side, turn, tilt, rise = self.controls()
         if self.asking:                         # stood in the doorway: the stick picks, it does not walk
             forward = side = turn = tilt = rise = 0
@@ -491,6 +494,8 @@ class RoamScreen(View):
                 out.append((hop.TABLE_TOP, solid.over_top(p["kind"], p["x"], p["y"])))
             elif solid.obstacle(dict(p, plan_y=unfar(p["y"]))):
                 out.append(solid.obstacle(dict(p, plan_y=unfar(p["y"]))))
+        if not self.shown:              # never in the way round the counter, or the kitchen could be shut off
+            out += wallshelf.obstacles(self, lambda x, z: state.keep_way("oak", x, unfar(z)) != (x, unfar(z)))
         return out
 
     def jump_about(self, dx, dz):
@@ -793,6 +798,7 @@ class RoamScreen(View):
                 targets.append((*spot, high))
         if not self.mayhem.case and self.z > COUNTER_Z:
             targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_FRONT, COUNTER_HIGH * .5))
+        targets += [(x, z, board + 10) for x, z, board, _ in self.on_display()]
         what = self.mayhem.held
         self.mayhem.throw(start, yaw, targets)
         self.flung(what)
@@ -861,8 +867,14 @@ class RoamScreen(View):
         """A frame of what is in the air."""
         room = (X0, X1, Z0, self.end, TALL, self.room.glass if self.room else {}, COUNTER_Z, COUNTER_X,
                 COUNTER_HIGH, bakecase.WIDE, hop.TABLE_TOP)
+        self.mayhem.displayed = self.on_display() if self.mayhem.flying else []
         broke = self.mayhem.step(room, self.folk, self.tables())
         self.count_broken(broke, "cup")
+        if self.mayhem.broken_pot:                  # it was on a shelf: gone for good, as a thrown one is
+            pottery.remove(self.app.cafe.data["pottery"], self.mayhem.broken_pot["id"])
+            self.mayhem.broken_pot = None
+            self.app.cafe.count("pots_smashed")
+            self.app.save()
         if self.glass_due:
             self.glass_due[0] -= 1
             if self.glass_due[0] <= 0:
@@ -915,10 +927,11 @@ class RoamScreen(View):
             else:
                 at = self.project(self.x, self.z, self.hopper.up + 30)
                 if at:
-                    x, y = at[0] + LENS * 15 / at[2], at[1]
-                    if isinstance(held, dict):              # clear of the buttons along the bottom
-                        x, y = at[0] + LENS * 26 / at[2], min(y, H - 92)
-                    self.drawn(s, held, (x, y), max(8, LENS * 12 / at[2]), 0)
+                    x, y, size = at[0] + LENS * 15 / at[2], at[1], max(8, LENS * 12 / at[2])
+                    if isinstance(held, dict):              # one of your pots goes up over your head
+                        over = self.project(self.x, self.z, self.hopper.up + 74)
+                        x, y, size = over[0], max(70, over[1]), max(14, LENS * 20 / over[2])
+                    self.drawn(s, held, (x, y), size, 0)
 
     def drawn(self, s, what, at, size, turn):
         if what == "glass":
@@ -951,15 +964,21 @@ class RoamScreen(View):
             return False
         return math.hypot(x - self.x, z - self.z) <= (kitchen.DOOR_REACH if third else kitchen.DOOR_FAR)
 
+    def carried(self):
+        """The pot you take through a door. Cups and glass stay behind."""
+        held, self.mayhem.held = self.mayhem.held, None
+        return held if isinstance(held, dict) else None
+
     def enter_kitchen(self):
         if self.customer:
             return self.app.say("STAFF ONLY IN THE KITCHEN")
-        self.mayhem.held = None
+        pot = self.carried()
         self.brawl.release(self.floor(), self.app.chairs())
         self.brawl.clear()
         self.drag = self.pressed = None
         self.app.screen = kitchen.KitchenScreen(self.app, self)
         self.app.screen.hush = SETTLE
+        self.app.screen.mayhem.held = pot
 
     peered = False
     way = "FRONT DOOR: PATIO"               # how the hint says where to go
@@ -967,12 +986,13 @@ class RoamScreen(View):
     def step_out(self):
         """Through the front door, onto the patio."""
         import porch
-        self.mayhem.held = None
+        pot = self.carried()
         self.brawl.release(self.floor(), self.app.chairs())
         self.brawl.clear()
         self.drag = self.pressed = None
         self.picking = False
         self.app.screen = porch.PorchScreen(self.app, self)
+        self.app.screen.mayhem.held = pot
         self.app.screen.hush = SETTLE
 
     # ---- the door out ----------------------------------------------------------
@@ -1065,7 +1085,11 @@ class RoamScreen(View):
         out = []
         if self.seat or self.leaving:
             return out
+        shelf = wallshelf.offers(self)
+        out += [offer for offer in shelf if offer[2] == "shelf_grid"]       # you looked up on purpose
         if self.mayhem.held and self.may_smash():
+            if isinstance(self.mayhem.held, dict):
+                out += [offer for offer in shelf if offer[2] in ("pot_down", "pot_away")]
             out.append(("THROW", ROSE, "fling"))
         if self.near_waitress():
             out.append(("PAT HER", ROSE, "pat"))
@@ -1085,6 +1109,7 @@ class RoamScreen(View):
         if self.near_kitchen():
             # behind the counter it is what you came for; from the front it waits its turn
             out.insert(0 if self.z < COUNTER_Z else len(out), ("KITCHEN", TEAL, "kitchen"))
+        out += [offer for offer in shelf if offer[2] != "shelf_grid" and offer not in out]
         if self.near_door():                    # by the door, the way out is offered first
             out.sort(key=lambda offer: offer[2] != "door")
         return out
@@ -1152,7 +1177,9 @@ class RoamScreen(View):
             self.land()
 
     def move(self, dx, dy):
-        if self.asking:
+        if self.shelving:
+            wallshelf.move(self, dx, dy)
+        elif self.asking:
             View.move(self, dx, dy)
         elif self.seat:                         # the d-pad picks from the menu
             View.move(self, dx, dy)
@@ -1195,6 +1222,14 @@ class RoamScreen(View):
             self.card, self.focus = not self.card, 2
         elif name == "kitchen" and self.near_kitchen():
             self.enter_kitchen()
+        elif name == "shelf_a" and self.shelving:
+            wallshelf.put_or_take(self)
+        elif name == "shelf_done" and self.shelving:
+            wallshelf.leave(self)
+        elif name in ("shelf_prev", "shelf_next") and self.shelving:
+            wallshelf.press(self, "l" if name == "shelf_prev" else "r")
+        elif wallshelf.act(self, name):
+            pass
         elif name == "grab":
             self.grab()
         elif name == "fling":
@@ -1251,7 +1286,9 @@ class RoamScreen(View):
 
     def press(self, button):
         self.acted = True
-        if self.leaving:
+        if self.shelving:
+            wallshelf.press(self, button)
+        elif self.leaving:
             if button in ("a", "b", "start"):
                 self.depart()
         elif self.asking:
@@ -1310,7 +1347,9 @@ class RoamScreen(View):
 
     def tap(self, pos):
         self.acted = True
-        if self.at(pos) is None:
+        if self.shelving and self.at(pos) is None:
+            wallshelf.tap(self, pos)
+        elif self.at(pos) is None:
             self.drag = self.pressed = pos
         else:
             View.tap(self, pos)
@@ -1947,6 +1986,7 @@ class RoamScreen(View):
         self.shelves(s)
         dim = 0 if self.shown or self.lit else dimmer.level(self.app.cafe.data)
         things, says = self.things()
+        things += wallshelf.floor_things(self)
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
         front = self.view[1] > COUNTER_Z          # which side of the counter the camera is on
@@ -1991,9 +2031,20 @@ class RoamScreen(View):
             piece.blit(pygame.transform.smoothscale(small, band.size), (0, 0))
         return says
 
+    shelf_room = "cafe"
+    shelving = None             # a shelf's grid is open: which shelf, which place, which pot
+
     def shelves(self, s):
         if not self.shown:                              # someone else's cafe has its own
-            wallshelf.draw(self, s, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0], wallshelf.CAFE_BOARD)
+            wallshelf.draw(self, s)
+
+    def on_display(self):
+        """(x, z, board height, pot) of each pot on this room's shelves, for things that fly."""
+        if self.shown:
+            return []
+        return [(*wallshelf.spot(self, unit, cell), wallshelf.BOARD[self.shelf_room], pot)
+                for (unit, cell), pot in wallshelf.placed(self.app.cafe.data, self.shelf_room).items()] + \
+               [(p["floor"][1], p["floor"][2], 0, p) for p in wallshelf.on_floor(self.app.cafe.data, self.shelf_room)]
 
     lit = False         # BUILD keeps the lamps up, so the grid can be seen
 
@@ -2008,6 +2059,8 @@ class RoamScreen(View):
         from cafe_screens import bubble
         self.s, self.buttons = s, []
         self.marked = []                        # (x, z, height) of each handheld drawn
+        if self.shelving:
+            return wallshelf.draw_grid(self, s)
         says = self.render()
         scene = self.app.scene_surface()
         self.backdrop(scene)

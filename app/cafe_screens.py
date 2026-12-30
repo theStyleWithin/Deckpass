@@ -32,6 +32,8 @@ import report
 import solid
 import shifts
 import state
+import roam
+import wallshelf
 import journal_screen
 import pads
 import buttonmap
@@ -277,6 +279,18 @@ def draw_room_hd(app, s, spread, show=None):
             movers.append(stroll(x, y, avatar.of(g), g["id"], emote, words, 1 + tick // 5 % 2 if moving else 0,
                                  mood="happy" if emote else ""))
             up.add(g["id"])
+    if not show:                                # pots set down on the floor are part of the decor
+        def stand_pot(pot, sx, z):
+            def draw():
+                hd.shadow(scene, sx, z, .9, 130)
+                key = ("floorpot", str({k: v for k, v in pot.items() if k not in ("floor", "where")}))
+                hd.stand(scene, key, lambda: wallshelf.picture(pot), sx, hd.project(0, 0, z)[1],
+                         hd.per_unit(0, z) / 66)
+            return draw
+        for pot in wallshelf.on_floor(data, "cafe"):
+            _, x, deep = pot["floor"]
+            y = roam.unfar(deep)
+            movers.append((y, stand_pot(pot, hd.across(x, spread), hd.depth_of(y))))
     movers.sort(key=lambda m: m[0])
 
     order = sorted(range(len(pieces)), key=lambda n: (pieces[n]["kind"] not in RUGS, pieces[n]["y"],
@@ -1534,7 +1548,8 @@ class CardScreen(View):
 class BookScreen(View):
     ROWS = 7
     TABS = (("guests", "GUESTS"), ("recipes", "RECIPES"), ("passport", "PASSPORT"), ("awards", "AWARDS"),
-            ("activity", "ACTIVITY"), ("profit", "PROFIT"))
+            ("activity", "ACTIVITY"), ("profit", "PROFIT"),
+            ("album", "ALBUM"))
 
     def __init__(self, app, back):
         super().__init__()
@@ -1591,6 +1606,12 @@ class BookScreen(View):
                 awards.pop_up("Pop-ups are on")
         elif name in ("leaf", "shelf", "peel", "put_back"):
             self.passport.act(name, arg)
+        elif name == "album_page":
+            self.album_page = getattr(self, "album_page", 0) + arg
+        elif name == "album_add":
+            for shot in self.app.cafe.data["pottery"]["last_sold"]:
+                pottery.keep_photo(self.app.cafe.data["pottery"], shot["id"])
+            self.app.save()
         elif name == "award_page":
             self.award_page = getattr(self, "award_page", 0) + 1
         elif name == "moments":
@@ -1626,11 +1647,11 @@ class BookScreen(View):
         rect(s, 100, 24, 440, 352, CREAM, INK)
         pygame.draw.rect(s, GOLD, (103, 27, 434, 346), 1)
         people = app.everyone()
-        x = 116
+        x = 112
         for key, label in self.TABS:
-            w = art.width(label) + 8
+            w = art.width(label) + 4
             self.button(x, 34, w, label, TEAL if self.tab == key else WOOD, "tab", key)
-            x += w + 4
+            x += w + 3
         if self.tab != "guests":
             self.button(442, 344, 84, "CLOSE", WOOD, "close")
             getattr(self, "draw_" + self.tab)(s)
@@ -1665,6 +1686,40 @@ class BookScreen(View):
         self.button(442, 340, 84, "CLOSE", WOOD, "close")
         self.outline()
 
+
+    def draw_album(self, s):
+        """A scrapbook of pots that went to new homes: four snapshots a page, stuck in by their corners."""
+        import auction
+        import townsfolk
+        from pottery_screen import draw_pot
+        data = self.app.cafe.data["pottery"]
+        shots = list(reversed(data["album"]))
+        rect(s, 112, 58, 416, 278, (150, 112, 80), INK)
+        pages = max(1, (len(shots) + 3) // 4)
+        self.album_page = getattr(self, "album_page", 0) % pages
+        if not shots:
+            center(s, 320, 170, "NO PICTURES YET.", CREAM)
+            center(s, 320, 192, "SELL A POT AT AUCTION AND SAVE IT HERE.", CREAM)
+        for n, shot in enumerate(shots[self.album_page * 4:][:4]):
+            x, y = 122 + n % 2 * 204, 64 + n // 2 * 136 + (3 if n in (1, 2) else 0)     # not quite straight
+            rect(s, x, y, 192, 128, WHITE, INK)
+            s.fill((214, 196, 172), (x + 8, y + 6, 176, 78))
+            draw_pot(s, shot, x + 96, y + 80, 54)
+            for cx, cy, dx, dy in ((x + 5, y + 3, 1, 1), (x + 186, y + 3, -1, 1),
+                                   (x + 5, y + 86, 1, -1), (x + 186, y + 86, -1, -1)):
+                pygame.draw.polygon(s, INK, [(cx, cy), (cx + 14 * dx, cy), (cx, cy + 14 * dy)])
+            person = townsfolk.PEOPLE.get(shot["winner"])
+            center(s, x + 96, y + 90, auction.nickname(shot), INK)
+            center(s, x + 96, y + 102, f"{shot['price']} COINS" + (f" - {person['name']}" if person else ""), WOOD)
+            day = shot["day"]
+            center(s, x + 96, y + 114, f"{day[8:]}/{day[5:7]}/{day[:4]}" if day else "", ROSE)
+        if pages > 1:
+            self.button(114, 344, 36, "<", WOOD, "album_page", -1)
+            center(s, 178, 351, f"{self.album_page + 1}/{pages}", WOOD)
+            self.button(206, 344, 36, ">", WOOD, "album_page", 1)
+        waiting = sum(not pottery.in_album(data, p["id"]) for p in data["last_sold"])
+        if waiting:
+            self.button(256, 344, 176, f"ADD LAST SALE: {waiting}", TEAL, "album_add")
 
     def draw_recipes(self, s):
         data, own = self.app.data, self.app.jar()

@@ -59,7 +59,8 @@ SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring 
 
 
 def default():
-    return {"draft": None, "two_hands": False, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {}}
+    return {"draft": None, "two_hands": False, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {},
+            "album": [], "last_sold": []}       # photos kept of pots sold, and the last auction's, to choose from
 
 
 def needed(made, kind, key):
@@ -114,6 +115,14 @@ def _pot(saved, used):
     wobble, seed = saved.get("wobble"), saved.get("seed")
     pot["wobble"] = float(min(1.0, max(0.0, wobble))) if type(wobble) in (int, float) and wobble == wobble else 0.0
     pot["seed"] = seed if type(seed) is int and 0 <= seed < 1000 else 0
+    wall = saved.get("wall")              # which shelf indoors: [room, shelf, place]
+    if (pot["where"] == "shelf" and isinstance(wall, list) and len(wall) == 3 and wall[0] in ("cafe", "kitchen")
+            and all(type(n) is int and 0 <= n < 12 for n in wall[1:])):
+        pot["wall"] = list(wall)
+    down = saved.get("floor")             # set down on a floor indoors: [room, x, z]
+    if (pot["where"] == "shelf" and "wall" not in pot and isinstance(down, list) and len(down) == 3
+            and down[0] in ("cafe", "kitchen") and all(type(n) in (int, float) and -1000 < n < 1000 for n in down[1:])):
+        pot["floor"] = [down[0], float(down[1]), float(down[2])]
     spot = saved.get("x"), saved.get("z")
     if saved.get("where") in OUT and all(type(n) in (int, float) and -1000 < n < 1000 for n in spot):
         pot.update(where=saved["where"], x=float(spot[0]), z=float(spot[1]))
@@ -121,6 +130,35 @@ def _pot(saved, used):
         n = saved.get(style)
         pot[style] = n if type(n) is int and 0 <= n < len(names) else 0
     return pot
+
+
+ALBUM_MOST = 200
+
+
+def _photo(saved):
+    """A good copy of one remembered sale: the pot as it looked, what it fetched, who took it and when."""
+    pot = _pot(saved, set())
+    if not pot:
+        return None
+    price_, winner, day = saved.get("price"), saved.get("winner"), saved.get("day")
+    pot["price"] = price_ if type(price_) is int and 0 <= price_ < 10 ** 6 else 0
+    pot["winner"] = winner[:16] if isinstance(winner, str) else ""
+    pot["day"] = day if isinstance(day, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) else ""
+    return pot
+
+
+def in_album(data, pot_id):
+    return any(p["id"] == pot_id for p in data["album"])
+
+
+def keep_photo(data, pot_id):
+    """Save a pot from the last auction into the album. True if it went in."""
+    shot = next((p for p in data["last_sold"] if p["id"] == pot_id), None)
+    if shot is None or in_album(data, pot_id):
+        return False
+    data["album"].append(dict(shot))
+    del data["album"][:-ALBUM_MOST]
+    return True
 
 
 def cleaned(saved):
@@ -145,6 +183,9 @@ def cleaned(saved):
     picked = saved.get("day_set")
     if isinstance(picked, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", picked):
         data["day_set"] = picked
+    for key in ("album", "last_sold"):
+        if isinstance(saved.get(key), list):
+            data[key] = [p for p in (_photo(item) for item in saved[key][-ALBUM_MOST:]) if p]
     fans = saved.get("fans")
     if isinstance(fans, dict):
         for who, kept in list(fans.items())[:20]:
@@ -274,6 +315,8 @@ def place(data, pot_id, where, x, z):
     if pot is None or where not in OUT:
         return False
     pot.update(where=where, x=float(x), z=float(z))
+    pot.pop("wall", None)
+    pot.pop("floor", None)
     return True
 
 
@@ -282,7 +325,36 @@ def set_where(data, pot_id, where):
     if pot is None or where not in ("shelf", "crate"):
         return False
     pot["where"] = where
+    pot.pop("wall", None)
+    pot.pop("floor", None)
     return True
+
+
+def stand_on_wall(data, pot_id, room, shelf, place):
+    """Put a kept pot on a display shelf indoors."""
+    pot = _find(data, pot_id)
+    if pot is None:
+        return False
+    pot.update(where="shelf", wall=[room, shelf, place])
+    pot.pop("floor", None)
+    return True
+
+
+def stand_on_floor(data, pot_id, room, x, z):
+    """Set a kept pot down on a floor indoors."""
+    pot = _find(data, pot_id)
+    if pot is None:
+        return False
+    pot.update(where="shelf", floor=[room, float(x), float(z)])
+    pot.pop("wall", None)
+    return True
+
+
+def take_down(data, pot_id):
+    pot = _find(data, pot_id)
+    if pot is not None:
+        pot.pop("wall", None)
+        pot.pop("floor", None)
 
 
 def remove(data, pot_id):

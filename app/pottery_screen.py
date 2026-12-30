@@ -828,6 +828,12 @@ class PotteryScreen(View):
             app.save()
         elif name == "start":
             self.auction()
+        elif name == "photo":
+            if pottery.keep_photo(self.data, arg):
+                app.save()
+                app.say("SAVED IN YOUR POTTERY ALBUM")
+        elif name == "photos":
+            self.photos += arg
         elif name == "sold":
             self.turn += 1
             self.since, self.rung = time.monotonic(), False
@@ -845,9 +851,12 @@ class PotteryScreen(View):
         self.app.cafe.count("pots_sold", len(sold))
         self.app.cafe.count("pot_coins", coins)
         year, week, _ = self.today().isocalendar()
+        self.data["last_sold"] = []
         for pot, price in sold:                         # whoever wins it remembers you for it
             winner = auction.bidding(pot, f"{year:04d}-W{week:02d}", price)[1][-1][0]
             pottery.took_home(self.data, winner, auction.nickname(pot), self.today())
+            self.data["last_sold"].append(dict(pot, price=price, winner=winner, day=self.today().isoformat()))
+        self.photos = 0
         self.app.save()
         self.sold, self.turn = sold, 0
         self.since, self.rung = time.monotonic(), False
@@ -1163,6 +1172,7 @@ class PotteryScreen(View):
         self.sheet(s, "YOUR POT")
         where = ("IT IS IN THE CRATE, TO BE SOLD." if crated else
                  "IT IS OUT ON THE PATIO. SELLING IT BRINGS IT IN." if pot["where"] in pottery.OUT else
+                 "IT IS ON DISPLAY INDOORS. YOU ARE KEEPING IT." if "wall" in pot or "floor" in pot else
                  "IT IS ON YOUR SHELF. YOU ARE KEEPING IT.")
         center(s, 320, 58, where)
         rect(s, 190, 278, 260, 10, WOOD_L, INK)
@@ -1217,12 +1227,25 @@ class PotteryScreen(View):
         self.sheet(s, "AUCTION")
         total = sum(price for _, price in self.sold)
         if self.turn >= len(self.sold):
-            center(s, 320, 120, "ALL SOLD. WELL DONE!", INK, 4)
-            center(s, 320, 176, f"YOU EARNED {total} COINS.", INK, 4)
-            center(s, 320, 228, "THEY ARE IN YOUR OWN WALLET, NOT THE CAFE'S.")
-            center(s, 320, 252, f"YOUR WALLET NOW HOLDS {self.app.cafe.data['wallet']} COINS.", WOOD)
-            center(s, 320, 272, "SEE IT UNDER GUESTS, THEN PROFIT.", WOOD)
-            self.big(196, 310, 248, "FINISHED", GREEN, "back", h=44)
+            center(s, 320, 62, "ALL SOLD. WELL DONE!", INK, 3)
+            center(s, 320, 96, f"YOU EARNED {total} COINS. YOUR WALLET HOLDS {self.app.cafe.data['wallet']}.", INK)
+            center(s, 320, 116, "SAVE A PICTURE OF ANY YOU WANT TO REMEMBER:", WOOD)
+            shots = self.data["last_sold"]
+            pages = max(1, (len(shots) + CRATE - 1) // CRATE)
+            self.photos = getattr(self, "photos", 0) % pages
+            for n, pot in enumerate(shots[self.photos * CRATE:][:CRATE]):
+                x = 70 + n * 127
+                rect(s, x, 134, 119, 150, WHITE, INK)
+                draw_pot(s, pot, x + 59, 228, 76)
+                center(s, x + 59, 240, f"{pot['price']} COINS", WOOD)
+                if pottery.in_album(self.data, pot["id"]):
+                    center(s, x + 59, 265, "IN ALBUM", TEAL)
+                else:
+                    self.big(x + 6, 256, 107, "SAVE", TEAL, "photo", pot["id"], h=22)
+            if pages > 1:
+                self.big(130, 322, 48, "<", WOOD, "photos", -1, h=30)
+                self.big(462, 322, 48, ">", WOOD, "photos", 1, h=30)
+            self.big(196, 320, 248, "FINISHED", GREEN, "back", h=40)
             return
         self.draw_bidding(s)
 

@@ -158,14 +158,20 @@ def tidy(root):
             remove(root, pid)
 
 
+NEW = "new"          # a marker left in a profile the menu has only just made
+
+
 def never_set_up(folder):
-    """Nothing to lose: no profile at all, or one that plainly says setup was not finished.
-    A file that cannot be read, or is from a newer version, is kept."""
+    """Nothing to lose: no profile and nothing saved, or one that says setup was not finished and is
+    either marked brand new or has nothing saved. A file that cannot be read, or is from a newer
+    version, is kept."""
     folder = Path(folder)
+    saved_things = any((folder / name).exists() for name in ("cafe.json", "guests.json", "journal.json"))
     try:
         saved = json.loads((folder / "profile.json").read_text())
     except FileNotFoundError:       # no profile, but somebody's cafe or book is still worth keeping
-        return not any((folder / name).exists() for name in ("cafe.json", "guests.json", "journal.json"))
+        return not saved_things
     except (OSError, ValueError, RecursionError):
         return False
-    return isinstance(saved, dict) and saved.get("version") == 1 and saved.get("done") is False
+    return (isinstance(saved, dict) and saved.get("version") == 1 and saved.get("done") is False
+            and ((folder / NEW).exists() or not saved_things))

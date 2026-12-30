@@ -32,6 +32,10 @@ CRY = {"window": {"waitress": ["EEEK! THE WINDOW!", "EEEK!! GLASS!"],
                 "guest": ["THE BROWNIES! NOOO!", "OH NO, IS ANYONE CUT?"]},
        "cup": {"waitress": ["EEEK!", "EEEK! ARE YOU OKAY?"], "barista": ["THAT WAS A GOOD CUP.", "CAREFUL!"],
                "doorman": ["WATCH IT."], "guest": ["YIKES!", "MIND THE COFFEE!"]},
+       "pot": {"waitress": ["EEEK! YOUR BEAUTIFUL POT!", "EEEK!! NOT THE POTTERY!"],
+               "barista": ["SOMEBODY MADE THAT BY HAND!", "THAT ONE WAS MY FAVOURITE."],
+               "doorman": ["THAT TOOK SOMEONE ALL EVENING."],
+               "guest": ["NOT THE POT!", "AWW, IT WAS SO PRETTY."]},
        "bonk": {"waitress": ["EEEK! OW, MY EARS!"], "barista": ["OW! WHAT WAS THAT FOR?!"],
                 "doorman": ["YOU DID NOT JUST DO THAT."], "guest": ["OW! HEY!", "RUDE! SO RUDE!"]}}
 
@@ -51,6 +55,8 @@ class Mayhem:
         self.bits = []                  # [x, z, up, vx, vz, vy, size, angle, spin, colour, glass]
         self.alarm, self.cries = 0, {}  # frames shaken, and who says what
         self.flash = 0
+        self.displayed = []             # (x, z, height of its board, pot) of what stands on the shelves
+        self.broken_pot = None          # the one a throw has just taken off them
 
     # ---- what people do about it ------------------------------------------------
     def react(self, lines, who, hit=None):
@@ -134,6 +140,18 @@ class Mayhem:
         f[5] -= GRAVITY
         f[7] += 1
         what = f[6]
+        for px, pz, board, pot in self.displayed:       # a shelf stands out from its wall, so before that
+            if math.hypot(px - nx, pz - nz) <= 16 and board - 6 <= nup <= board + 34:
+                self.broken_pot = pot
+                clay = pottery.shards(pot)
+                for n in range(22):
+                    a = self.rng.uniform(0, math.tau)
+                    fast = self.rng.uniform(.4, 2.4)
+                    self.bits.append([px, pz, board + 12, math.cos(a) * fast - f[3] / SPEED,
+                                      math.sin(a) * fast - f[4] / SPEED, self.rng.uniform(-1, 3),
+                                      self.rng.uniform(1.8, 4.5), self.rng.uniform(0, math.tau),
+                                      self.rng.uniform(-.5, .5), clay[n % len(clay)], False])
+                return self.landed(what, px, pz, board + 8, (-f[3] / SPEED, -f[4] / SPEED), "glass", "pot")
         wall = "back" if nz <= z0 else "front" if nz >= z1 else "left" if nx <= x0 else "right" if nx >= x1 else None
         if wall:
             along = (nx - x0 if wall in ("back", "front") else nz - z0) % (x1 - x0)
@@ -170,7 +188,7 @@ class Mayhem:
         """What you threw goes to pieces."""
         rng = self.rng
         self.flying = None
-        self.flash = 6 if broke in ("window", "case") else 0
+        self.flash = 6 if broke in ("window", "case", "pot") else 0
         glass = what == "glass"
         clay = pottery.shards(what) if isinstance(what, dict) else None
         for n in range(8 if glass else 24 if clay else 16):

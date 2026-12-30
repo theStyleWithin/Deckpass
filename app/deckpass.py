@@ -524,6 +524,7 @@ class App:
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
         self.me.save()          # says "not finished", so quitting here leaves nothing behind
+        (family.folder_of(self.root, pid) / family.NEW).touch()
         self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon,
                                wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
