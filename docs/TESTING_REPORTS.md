@@ -2,7 +2,7 @@
 
 What each round of testing found and what was done about it, newest work at the end. It grows as more reports come in.
 
-**Who tested:** AI agents (Claude), running the game in code with simulated controllers, mouse and keyboard, and looking at screenshots. **No real controller, Steam Deck or Bluetooth hardware was used.** "Fixed" means fixed and checked that way. How it feels in your hands still needs a person.
+**Who tested:** AI agents (Claude), running the game in code with simulated controllers, mouse and keyboard, and looking at screenshots. **No real controller, Steam Deck or Bluetooth hardware was used.** "Fixed" means fixed and checked that way. How it feels in your hands still needs a person. Fixes arrive with the next version; the 0.1.0 download does not have them.
 
 See also the [passing diary](PASSING_DIARY.md) and the [VirusTotal history](SCANNING.md).
 
