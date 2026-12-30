@@ -52,6 +52,10 @@ The rule: never hide or disguise anything to get past a scanner. Make the progra
 
 Newest first. "Tried" means on real devices, not the pretend Bluetooth used in our tests.
 
+### 30 December 2026: final build for testing
+
+Controller mapping, playtest fixes and safer saving. **No change to how passing works**, so problem 1 is still open. The [stress test](#stress-test) still passes. Scan result: not scanned yet.
+
 ### 30 December 2026: a smaller, safer DEBUG mode
 
 - **Changed:** DEBUG records only what passing needs, lets you leave out the kind of device and the system, runs no other program, reads no system log, and switches itself off after ten minutes.
