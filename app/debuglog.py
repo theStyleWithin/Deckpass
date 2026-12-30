@@ -18,6 +18,7 @@ from store import data_dir
 from version import version
 
 KEEP = 3000                     # lines: it never grows past this
+LASTS = 600                     # seconds: it switches itself off after ten minutes
 ADDRESS = re.compile(r"(?:dev_)?(?:[0-9A-Fa-f]{2}[:_-]){5}[0-9A-Fa-f]{2}")
 
 
@@ -53,7 +54,11 @@ def choose(what, wanted):
 
 
 def on():
-    return (data_dir() / "debug-on").exists()
+    """Switched on, and less than ten minutes ago."""
+    try:
+        return abs(time.time() - (data_dir() / "debug-on").stat().st_mtime) < LASTS
+    except OSError:
+        return False
 
 
 def versions():
@@ -98,7 +103,7 @@ def switch(wanted):
     if wanted:
         data_dir().mkdir(parents=True, exist_ok=True)
         note.touch()
-        log("game", "DEBUG MODE ON\n" + header())
+        log("game", "DEBUG MODE ON for 10 minutes\n" + header())
     else:
         log("game", "DEBUG MODE OFF")
         note.unlink(missing_ok=True)

@@ -2005,8 +2005,8 @@ class OptionsScreen(View):
         on = debuglog.on()
         text(s, 136, 116, "DEBUG MODE", INK)
         self.button(430, 110, 60, "ON" if on else "OFF", TEAL if on else BTN, "debug", h=26)
-        for n, line in enumerate(("FOR TESTERS. KEEPS A LOG OF WHAT PASSING",
-                                  "DOES, SO A BUG CAN BE FOUND. NO NAMES OR",
+        for n, line in enumerate(("FOR TESTERS: A LOG OF PASSING THAT STOPS",
+                                  "BY ITSELF AFTER 10 MINUTES. NO NAMES OR",
                                   "GAMES ARE IN IT, AND NOTHING IS SENT.")):
             text(s, 136, 140 + n * 16, line, WOOD)
         for n, (what, label) in enumerate((("hardware", "RECORD DEVICE TYPE"), ("os", "RECORD SYSTEM AND VERSIONS"))):
