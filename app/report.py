@@ -7,7 +7,7 @@ the file to an issue if they want to.
 import time
 from pathlib import Path
 
-BUILD = "2026-12-27"
+BUILD = "2026-12-30"
 KEEP = 50               # reports on disk; the oldest go first, so they never pile up
 
 

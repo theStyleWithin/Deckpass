@@ -767,7 +767,7 @@ class CafeScreen(View):
         if app.cafe.polished():
             sparkle(s, app.tick)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
-        self.button(78, 374, 76, "SHOW MENU" if self.hidden else "HIDE MENU", BTN, "menu", h=20)
+        self.button(78, 354, 76, "SHOW MENU" if self.hidden else "HIDE MENU", BTN, "menu", h=20)
         if not self.hidden:
             self.menu(s, sitting, waiting)
         self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
