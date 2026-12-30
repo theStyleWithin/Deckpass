@@ -6,6 +6,10 @@ What each round of testing found and what was done about it, newest work at the 
 
 See also the [passing diary](PASSING_DIARY.md) and the [VirusTotal history](SCANNING.md).
 
+## Final results
+
+![Final test results: 37 fixed, 1 reduced, 5 open or left as is](screens/final-results.png)
+
 ## 30 December 2026
 
 ### Controller mapping audit
