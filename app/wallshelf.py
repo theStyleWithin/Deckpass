@@ -7,7 +7,9 @@ import pygame
 
 from art import INK
 
-CAFE = (("right", 270), ("front", 270), ("left", 560), ("right", 560))      # (wall, along it, of its 640)
+# (wall, along it, of its 640): every plain stretch between windows, doors and the calendar
+CAFE = (("right", 270), ("front", 270), ("left", 560), ("right", 560),
+        ("front", 574), ("left", 56), ("right", 56), ("front", 56))
 KITCHEN = (("left", 220), ("right", 220), ("left", 430), ("right", 430))
 PER_SHELF, WIDE = 6, 108        # pots on one shelf unit (two boards of three)
 
@@ -20,7 +22,7 @@ def kept(data):
 
 def key(pots):
     """Changes when what is on show does, so the walls are painted afresh."""
-    return tuple(p["id"] for p in pots[:PER_SHELF * 4])
+    return tuple(p["id"] for p in pots[:PER_SHELF * len(CAFE)])
 
 
 def hang(walls, places, pots, boards=(78, 122)):
