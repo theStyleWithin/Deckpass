@@ -18,7 +18,14 @@ esac
 get() { [ -f "$1" ] || curl -fsSL -o "$1" "$2"; }
 get mm.tar.bz2 https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.0.5-0.tar.bz2
 get appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-get "runtime-$arch" "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$arch"
+# the launcher at the front of the file: one dated release, checked, so a build never changes under us
+runtime="runtime-20251108-$arch"
+get "$runtime" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$arch"
+case "$arch" in
+  x86_64) sum=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+  aarch64) sum=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+esac
+echo "$sum  $runtime" | sha256sum -c --quiet
 mkdir -p mm && tar -xjf mm.tar.bz2 -C mm bin/micromamba
 chmod +x appimagetool
 
@@ -109,4 +116,4 @@ find AppDir -name __pycache__ -type d -prune -exec rm -rf {} +
 "$tools/bin/python3" -m compileall -q -j0 --invalidation-mode unchecked-hash -s AppDir -p / \
   AppDir/app AppDir/python/lib/python3.12 >/dev/null
 ARCH="$arch" ./appimagetool --appimage-extract-and-run --no-appstream \
-  --runtime-file "runtime-$arch" AppDir "$out/Deckpass-$arch.AppImage"
+  --runtime-file "$runtime" AppDir "$out/Deckpass-$arch.AppImage"
