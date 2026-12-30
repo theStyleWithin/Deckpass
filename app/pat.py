@@ -81,3 +81,15 @@ def face(line, t):
     if line[1] == "wow" and t < 12:
         return "wow"
     return "closed" if t < PURR_FOR else line[1]
+
+
+def bow(image, k):
+    """The same picture bent forward from the waist, k from 0 (upright) to 1 (deepest)."""
+    import pygame
+    wide, high = image.get_size()
+    waist = int(high * .68)
+    top = int(waist * (1 - .3 * k))
+    out = pygame.Surface((wide, high), pygame.SRCALPHA)
+    out.blit(pygame.transform.scale(image.subsurface((0, 0, wide, waist)), (wide, top)), (0, waist - top))
+    out.blit(image.subsurface((0, waist, wide, high - waist)), (0, waist))
+    return out

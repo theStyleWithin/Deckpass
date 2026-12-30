@@ -59,6 +59,17 @@ def complaint(kind):
     return f"HEY, WHO PUT {THINGS.get(kind, 'THIS ' + ITEMS[kind][0])} IN THE WAY?"
 
 
+# how each takes it: the chance they stay, what they say if they do, and if they don't
+TEMPER = {
+    "town-01": (.9, "NO PROBLEM, PEACHY!", "AW, NEXT TIME, PEACHY!"),                   # Pip, sunny
+    "town-02": (.3, "HMPH. FINE. THIS ONCE.", "HARRUMPH. I'M OFF."),                   # Otto, grumpy
+    "town-03": (.75, "THAT CHAIR LOOKS DREAMY TOO.", "MM-HMM... I'LL DRIFT ELSEWHERE."),  # Juniper
+    "town-04": (.8, "NO SWEAT, CHAMP!", "NO SWEAT, I'LL JOG ON!"),                     # Marlow, sporty
+    "town-05": (.45, "VERY WELL, DARLING.", "HOW TRAGIC. TA-TA, DARLING."),            # Beatrix, grand
+    "town-06": (.65, "ALL GOOD, BRO. RESPAWNING.", "NAH, I'M LOGGING OFF, BRO."),      # Felix, easygoing
+}
+
+
 class Town:
     def __init__(self):
         self.clear()
@@ -115,9 +126,10 @@ class Town:
             self.next = tick + BETWEEN
             floor.arrive(key, 1, tick)
             floor.wants[key] = PEOPLE[key]["order"]
-            if in_the_way:                  # they noticed on the way to another chair
-                floor.byes[key] = (None, complaint(in_the_way))
-                floor.cross.add(key)
+            if in_the_way:                  # (where to stand, what it is): they go there first and notice
+                patience, staying, going = TEMPER[key]
+                leaves = random.random() >= patience
+                floor.upset(key, in_the_way[0], complaint(in_the_way[1]), going if leaves else staying, leaves)
 
 
 _known = None, None             # (who has which of your pots, today)

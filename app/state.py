@@ -128,6 +128,9 @@ def porch_default():
     return {"pieces": pieces, "stored": {}, "styles": {g: o[0][0] for g, o in PORCH_STYLES.items()}}
 
 
+BREAK = (774, 840, 622, 676)    # the off-duty doorman's corner: left, right, near the far rail to near the end
+
+
 def porch_clamp(kind, x, y):
     """Keep a piece on the deck: inside the rails and out of the cafe."""
     table = porch_item(kind)[6] == "tables"
@@ -144,6 +147,10 @@ def porch_clamp(kind, x, y):
     x0, x1, y1 = WHEEL[0] - wide, WHEEL[1] + wide, WHEEL[3] + deep
     if x0 < x < x1 and y < y1:          # off the wheel, the shortest way that stays on the deck
         ways = [(y1 - y, x, y1), (x1 - x, x1, y)] + ([(x - x0, x0, y)] if x0 >= LEFT + side else [])
+        _, x, y = min(ways)
+    x0, x1, y0, y1 = BREAK[0] - wide / 2, BREAK[1] + wide / 2, BREAK[2] - deep / 2, BREAK[3] + deep / 2
+    if x0 < x < x1 and y0 < y < y1:     # and out of the doorman's corner
+        ways = [(x - x0, int(x0), y), (y - y0, x, int(y0))] + ([(y1 - y, x, int(y1))] if y1 <= END - near else [])
         _, x, y = min(ways)
     return x, y
 
@@ -762,14 +769,14 @@ class Cafe:
         return True
 
     def blocker(self, n):
-        """The kind of thing standing in the way of chair n, or None. People come to a chair from in front."""
+        """The piece standing in the way of chair n, or None. People come to a chair from in front."""
         i, side = self.seats()[n]
         x, y = self.pieces[i]["x"] + side * 36, self.pieces[i]["y"]
         for q in self.pieces:
             kind = q["kind"]
             if ITEMS[kind][6] != "tables" and kind not in RUGS and abs(q["x"] - x) < ITEMS[kind][2] + 14 \
                     and y - 8 < q["y"] <= y + 48:
-                return kind
+                return q
 
     def seats(self):
         """Every chair as (piece index, side), in reading order."""

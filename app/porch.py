@@ -40,7 +40,11 @@ TABLES = tuple((float(p["x"]), float(p["y"])) for p in state.porch_default()["pi
 CHAIR = 41
 FACADE = state.FRONT                              # the cafe's front, at your back as you look out
 CAFE_DOOR = (320.0, 420.0)
-RESTING = (412.0, 476.0)        # where the off-duty doorman stands, just outside
+RESTING = (796.0, 646.0)        # a lone wolf: off duty he is by the furthest table down the right arm of the U
+# off duty he wants to be left alone: what he says, shorter each time you come back or hang about
+GRUMBLES = ("CAN'T YOU SEE I AM ON MY BREAK?", "I CAME OUT HERE TO BE ALONE.", "NOT. MY. SHIFT.",
+            "DON'T YOU HAVE A CAFE TO RUN?", "THEY DON'T PAY ME ENOUGH FOR THIS.", "...SERIOUSLY? STILL HERE?")
+NEAR_HIM, NAG = 130, 150        # how close sets him off, and frames before he says the next thing
 STEPS = (552.0, 300.0)
 CAT = (332.0, RAIL + 3)                     # on the front rail, straight out from the door
 PURRS = 150                                 # frames it stays awake after a pet
@@ -173,6 +177,17 @@ def chessboard():
                              (10, 15, (250, 240, 222)), (21, 16, (250, 240, 222)), (33, 14, (250, 240, 222))):
             s.fill(INK, (x - 1, y - 5, 5, 8)); s.fill(colour, (x, y - 4, 3, 6))
     return _art("chessboard", 48, 22, draw)
+
+
+def crate_and_mug():
+    """What the off-duty doorman rests his drink on."""
+    def draw(s):
+        s.fill(INK, (2, 8, 24, 20)); s.fill((158, 108, 62), (4, 10, 20, 16))
+        for y in (14, 20):
+            s.fill((112, 74, 44), (4, y, 20, 2))
+        s.fill(INK, (9, 0, 10, 10)); s.fill((244, 240, 232), (10, 1, 8, 8)); s.fill(INK, (18, 3, 4, 4))
+        s.fill((96, 60, 40), (11, 2, 6, 2))
+    return _art("break crate", 28, 28, draw)
 
 
 def diary():
@@ -410,6 +425,7 @@ class PorchScreen(roam.RoamScreen):
 
     def __init__(self, app, back):
         super().__init__(app, back, customer=back.customer)
+        self.pestered, self.visits = None, 0         # the doorman on his break
         self.mode = back.mode
         self.x, self.z = START
         self.horizon = STEEP[self.mode]
@@ -1416,10 +1432,20 @@ class PorchScreen(roam.RoamScreen):
         resting = self.app.shift.resting()
         if resting is not None:                 # the doorman off duty, waiting for his turn
             man, hat = hd.DOORMEN[resting]
-            image = hd.made(*hd.figure(man, cap=hat, mood="happy" if self.app.tick % 300 < 90 else ""))
+            near = math.dist((self.x, self.z), RESTING) < NEAR_HIM
+            if near:
+                if self.pestered is None:
+                    self.pestered = self.app.tick
+                    self.visits += 1
+                line = self.visits - 1 + (self.app.tick - self.pestered) // NAG
+                says.append(RESTING + (68, None, GRUMBLES[min(line, len(GRUMBLES) - 1)]))
+            else:
+                self.pestered = None
+            image = hd.made(*hd.figure(man, cap=hat, mood="fierce" if near else
+                                       "happy" if self.app.tick % 300 < 90 else "", crossed=near))
+            crate = crate_and_mug()
+            out.append((RESTING[0] + 24, RESTING[1] + 8, [part(crate, 20)]))
             out.append((*RESTING, [part(image, image.get_height() / 27 * roam.UNIT)]))
-            if math.dist((self.x, self.z), RESTING) < 80:
-                says.append(RESTING + (68, None, "NOT MY SHIFT. JUST ENJOYING THE VIEW."))
         cup = self.app.floor.served.get(floor.YOU)
         chair = art.CHAIRS[plan["styles"]["chairs"]]
         out_here = [] if self.guest else list(self.app.town.outside)        # townsfolk taking the air
@@ -1449,7 +1475,7 @@ class PorchScreen(roam.RoamScreen):
             for side in (-1, 1):
                 out.append((x + side * CHAIR, z - 4, solid.Chair(self, x + side * CHAIR, z - 4, chair, (-side, 0))))
             taken = self.seat and abs(self.seat[0] - x) < 90 and abs(self.seat[1] - z) < 60
-            if out_here and n not in (CHESS, JOURNAL) and not taken:
+            if out_here and n not in (CHESS, JOURNAL) and not taken and math.dist((x, z), RESTING) > 130:   # his
                 key = out_here.pop(0)
                 person = townsfolk.PEOPLE[key]
                 seat_x = x - CHAIR

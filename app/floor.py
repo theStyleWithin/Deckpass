@@ -13,6 +13,9 @@ PASS = (232, 96)                             # her side of the counter
 UP, DOWN = 304, 336                          # the two sides of the aisle
 OUT, BACK = 50, 70                           # clear of the tables, in front of a row: leaving the aisle, returning to it
 LANE, SIDE = 114, 128                       # the walk in front of the counter, and how far out its ends are
+# something in front of a chair: they stop and complain, she comes over, says sorry and bows
+GRIPE, SORRY_FOR, BOW_FOR = 2.0, 2.4, 2.8
+SORRY = ["SORRY! WE'RE PLANNING NEW LOOKS FOR THE CAFE.", "I'M SO SORRY FOR YOUR INCONVENIENCE!"]
 ROOM_X, ROOM_Y = 30, 18                      # side by side: closer than this and two people are touching
 GAP_X, GAP_Y = 40, 76                        # one behind the other: the space they leave
 PATIENCE = FPS * 6                           # nobody is stuck for ever
@@ -146,11 +149,86 @@ class Floor:
         self.departed = []      # gone through the door since last asked
         self.byes = {}          # what they call out as they walk
         self.cross = set()      # who is put out about something
+        self.fuss = None        # {"person", "spot", "words", "phase", "since"} while that is being smoothed over
         self.returning = set()  # walking back after being put down (not newcomers)
+
+    def upset(self, person, spot, words, reply="", leaves=False):
+        """Their chair is blocked: they walk to spot, in front of it, and say so. After the apology they give
+        their reply and take the spare chair, or leave."""
+        aisle = 46 if spot[0] < 320 else -46            # she stands next to them, on the aisle side
+        self.fuss = {"person": person, "spot": spot, "words": words, "reply": reply, "leaves": leaves,
+                     "hers": (spot[0] + aisle, spot[1] + 6), "phase": "walk", "since": 0}
+        self.cross.add(person)
+
+    def fussing(self, person):
+        return bool(self.fuss) and self.fuss["person"] == person
+
+    def bowing(self):
+        """How far into her bow she is, 0 to 1 and back, or None."""
+        f = self.fuss
+        if not f or f["phase"] != "bow":
+            return None
+        t = (self.now - f["since"]) / (BOW_FOR * FPS / self.pace)
+        return max(0.0, min(1.0, t * 3.5, (1 - t) * 3.5))
+
+    def _fuss(self, tick, chairs):
+        f = self.fuss
+        if not f:
+            return
+        person, w = f["person"], self.walkers.get(f["person"])
+        if person not in chairs or person not in self.entering:
+            self.fuss = None
+            self.byes.pop(person, None)
+            self.cross.discard(person)
+            return
+        if not w:
+            return                              # still waiting at the door
+        passed = (tick - f["since"]) * self.pace / FPS
+
+        def on_to(phase):
+            f.update(phase=phase, since=tick)
+
+        if f["phase"] == "walk":
+            if w.done:
+                self.byes[person] = (None, f["words"])
+                on_to("gripe")
+        elif f["phase"] == "gripe":
+            if passed >= GRIPE and not self.job:            # she finishes what is in her hands first
+                on_to("come")
+            elif passed >= 20:
+                self._moved_on(person, chairs)
+        elif f["phase"] == "come":
+            if self.waitress == f["hers"] or passed >= 12:
+                self.byes.pop(person, None)
+                on_to("sorry")
+        elif f["phase"] == "sorry":
+            if passed >= SORRY_FOR:
+                on_to("bow")
+        elif passed >= BOW_FOR:
+            self._moved_on(person, chairs)
+
+    def _moved_on(self, person, chairs):
+        """Off to the spare chair, or out of the door."""
+        at, f = self.walkers[person].at, self.fuss
+        if f["leaves"]:
+            self.queue = [(p, v) for p, v in self.queue if p != person]
+            self.wants.pop(person, None)
+            self.going.add(person)
+            self.returning.add(person)
+            path = way_out(at)
+        else:
+            path = between(at, chairs[person])
+            self.cross.discard(person)
+        self.walkers[person] = Walker(path, GUEST_SPEED * self.pace)
+        self.byes[person] = (None, f["reply"])          # said over their shoulder on the way
+        self.fuss = None
 
     def lift(self, key):
         """The player picks someone up: the floor forgets where they were going."""
         self.held.add(key)
+        if self.fussing(key):
+            self.fuss = None
+            self.cross.discard(key)
         self.going.discard(key)
         self.byes.pop(key, None)
         self.walkers.pop(key, None)
@@ -321,7 +399,8 @@ class Floor:
         for person, start in self.entering.items():
             if person not in self.walkers and tick >= start:
                 if not any(near(w.at, DOOR, along_y=True) for w in self.walkers.values()):
-                    self.walkers[person] = Walker(way_in(chairs[person]), GUEST_SPEED * self.pace)
+                    to = self.fuss["spot"] if self.fussing(person) else chairs[person]
+                    self.walkers[person] = Walker(way_in(to), GUEST_SPEED * self.pace)
                 break
 
     def _walk(self):
@@ -363,9 +442,11 @@ class Floor:
             self.walkers.pop(person, None)
         for person in [p for p in self.entering if p in self.walkers]:
             w = self.walkers[person]
-            if person not in self.going and w.points[-1] != chairs[person]:          # the chair was moved
+            if person not in self.going and not self.fussing(person) and w.points[-1] != chairs[person]:    # the chair was moved
                 self.walkers[person] = Walker(between(w.at, chairs[person]), GUEST_SPEED * self.pace)
         self._door(tick, chairs)
+        self._fuss(tick, chairs)
+        calmed = not self.fuss or self.fuss["phase"] in ("walk", "gripe")     # is she free of that?
         self.queue = [(p, v) for p, v in self.queue if p in chairs]
         job = self.job
         if "waitress" in self.held or job and job["person"] in self.held:
@@ -375,7 +456,7 @@ class Floor:
         if self.job and self.job["person"] not in chairs:
             self.job = None             # they left: nothing to bring
             self.walkers.pop("waitress", None)
-        if not self.job and self.queue and self.queue[0][0] not in self.entering and self.queue[0][0] not in self.held:
+        if calmed and not self.job and self.queue and self.queue[0][0] not in self.entering and self.queue[0][0] not in self.held:
             person, visit = self.queue.pop(0)
             asked = person == YOU and self.rang and person not in self.wants
             self.rang = self.rang and person != YOU
@@ -383,6 +464,8 @@ class Floor:
                         "chair": chairs[person]}
             self._begin("go", tick, chairs[person])
         spot = PASS if self.trip else HOME          # out of the way of whoever is coming up to order
+        if not calmed:
+            spot = self.fuss["hers"]
         if not self.job and self.waitress != spot:
             w = self.walkers.get("waitress")
             if not w or w.points[-1] != spot:
@@ -404,7 +487,7 @@ class Floor:
                 self.send_errand(person, chairs[person], tick)
 
     def _arrivals(self, tick, chairs, serving=True):
-        for person in [p for p in self.entering if p in self.walkers and self.walkers[p].done]:
+        for person in [p for p in self.entering if p in self.walkers and self.walkers[p].done and not self.fussing(p)]:
             del self.entering[person], self.walkers[person]     # sat down, or gone
             self.byes.pop(person, None)
             self.cross.discard(person)
@@ -459,7 +542,10 @@ class Floor:
 
     def words(self):
         """{"waitress" | "barista" | person: (emote, words)} to show right now."""
-        return {**self._service_words(), **self.byes}
+        sorry = {}
+        if self.fuss and self.fuss["phase"] in ("sorry", "bow"):
+            sorry = {"waitress": (None, SORRY[self.fuss["phase"] == "bow"])}
+        return {**self._service_words(), **sorry, **self.byes}
 
     def _service_words(self):
         job = self.job

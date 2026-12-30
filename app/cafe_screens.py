@@ -217,6 +217,10 @@ def draw_room_hd(app, s, spread, show=None):
                                    "PURRRR~" if t < pat.PURR_FOR else answer))
                 if t >= pat.PURR_FOR:
                     talk_heads.append((int(sx / 2), int((foot - 2.0 * per) / 2) - 24, mark, None))
+            elif who == "waitress" and service and service.bowing() is not None:
+                k = round(service.bowing() * 6) / 6
+                sprite, make = hd.figure(look, **dict(pose, mood="closed"))
+                hd.stand(scene, ("bow", sprite, k), lambda: pat.bow(hd.made(sprite, make), k), sx, foot, per / 27)
             else:
                 hd.stand(scene, *hd.figure(look, step=step, **pose), sx, foot, per / 27)
             if key and app.met(key):

@@ -852,8 +852,9 @@ class App:
             seats = len(self.cafe.seats())
             taken = set(self.sitting(seats)) | ({self.my_seat} - {None})
             blocked = {n: self.cafe.blocker(n) for n in range(seats) if n not in taken}
-            in_the_way = next((kind for kind in blocked.values() if kind), None)
-            free = sum(1 for kind in blocked.values() if not kind)
+            free = sum(1 for q in blocked.values() if not q)
+            in_the_way = next((((self.cafe.pieces[self.cafe.seats()[n][0]]["x"] + self.cafe.seats()[n][1] * 36,
+                                 q["y"] + 26), q["kind"]) for n, q in blocked.items() if q), None)
             townsfolk.remember(self.cafe.data["pottery"]["fans"], datetime.date(*clock.now()[:3]))
             self.town.step(self.floor_clock, self.floor, free,
                            [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs, in_the_way)

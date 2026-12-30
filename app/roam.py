@@ -1433,6 +1433,8 @@ class RoamScreen(View):
                     body = body[0], up, image, body[3] * image.get_height() / body[2].get_height()
                 elif key == "waitress" and self.petting:
                     body = body[0], up, pat.nuzzle(body[2], self.petting[0]), body[3]
+                elif key == "waitress" and self.floor() and self.app.floor.bowing() is not None:
+                    body = body[0], up, pat.bow(body[2], round(self.app.floor.bowing() * 6) / 6), body[3]
             parts = [body]
             if key in real:                     # someone real: the handheld over their head
                 parts.append(marker(x, z, body))
