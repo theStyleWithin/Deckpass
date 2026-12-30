@@ -1,0 +1,60 @@
+# Virus scanner results, and how to keep Deckpass clean
+
+Kept so that DEBUG mode and passing can keep improving without repeating this work.
+
+## Our intent
+
+We are not trying to disguise anything. That would not be ethical. We want Deckpass to be safe and feasible
+without destroying the utility we need for its vision, reviving StreetPass, to see itself fulfilled. Every
+result is written down here, flags included, and the source is public.
+
+## What happened (VirusTotal, December 2026)
+
+| File (start of SHA-256) | What changed since the row above | Result |
+|---|---|---|
+| AppImage `ad59bfaf` | Bluetooth recovery; DEBUG read the system's Bluetooth log | 1/65: Microsoft `Trojan:Script/Wacatac.B!ml` |
+| AppImage `70251116` | Removed Python's unused Windows/macOS scripts and Tcl leftovers | 1/65: Microsoft, same |
+| Launcher alone `617aa773` | The AppImage project's `continuous` launcher, unchanged from its download | 1/65: TrendMicro-HouseCall `Trojan.Linux.Gen` |
+| Launcher alone `2fca8b44` | Its dated release `20251108` | 0/64 |
+| AppImage `d5bc67e8` | Pinned that launcher, with a checksum | 1/65: Microsoft |
+| AppImage `e1a9c49c` | DEBUG slimmed: no system log, no other program | 1/60: Microsoft |
+| AppImage `96a0a7e7` | DEBUG switches itself off after 10 minutes | **0/64** |
+
+## What it shows
+
+- The launcher's own flag went away with the pinned release. That one has a clear cause and fix.
+- **No change is known to have cleared Microsoft's flag.** The last step only added a timer. `!ml` means a
+  machine-learning guess, and a rebuild can land on either side of it. It can come back.
+- Slimming DEBUG did not clear it by itself, so DEBUG was not shown to be the cause.
+- No virus was found by looking: the game files matched the source, and 348 library files matched their
+  published checksums. That is not a full malware analysis.
+- A clean scan is true for that exact file on that day only.
+
+## Rules when changing DEBUG or passing
+
+These keep the program doing as little as possible, which is good in itself and gives scanners less to guess at.
+
+1. DEBUG stays off until the player switches it on, and switches itself off after 10 minutes.
+2. It writes only what finding the bug needs, and only when something changes.
+3. It reads no system logs and runs no other program. If a system log is needed, ask the tester to run the
+   command and send the output.
+4. It sends nothing. The tester attaches the file.
+5. Device type and system stay optional.
+6. Add no new program calls, shell scripts, downloads or root requests without saying why in the pull request.
+   (Passing's "turn Bluetooth on for me" already asks for a password; keep it the only one.)
+7. Ship no files the game never runs. Keep the launcher pinned and checked (`app/build_appimage.sh`).
+8. Never hide or disguise anything to get past a scanner: no packing, scrambling or padding, and no rebuilding
+   over and over just to roll a new result. That is what malware does, and it would cost players' trust.
+
+## Before sharing a build
+
+1. Note its checksum: `sha256sum Deckpass-x86_64.AppImage`
+2. Upload that exact file to VirusTotal and add a row above.
+3. **Clean:** share it.
+4. **One `!ml` or generic flag:** compare with the last clean build (`git log`, `git diff`). If nothing new
+   does anything risky, treat it as a likely false positive and say so plainly beside the download.
+5. **Two or more scanners, or a named malware family:** do not share it. Scan the parts (game, Python,
+   launcher) separately and find the cause first.
+6. A new launcher release: scan the launcher alone, then update the version and checksum in the build script.
+
+The Windows installer and portable files have not been scanned.

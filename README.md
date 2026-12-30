@@ -1,13 +1,21 @@
 # Deckpass
 
-A cozy pixel cafe that is your gaming hub: plan your play sessions, keep a game journal, and pass other players nearby. It began as StreetPass, revived for PC gamers.
+A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, play chess with the waitress, pat the cat, or just leave it running. It is also your gaming hub: plan play sessions, keep a game journal, and pass other players nearby. It began as StreetPass, revived for PC gamers, and grew into a place with no end and no rush.
+
+![The cafe](docs/screens/main.png)
+
+| On the patio | At the wheel |
+| --- | --- |
+| ![The patio](docs/screens/porch.png) | ![Shaping a jug](docs/screens/pottery-wheel.png) |
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test release, 0.1.0. [Downloads are on the Releases page](https://github.com/theStyleWithin/Deckpass/releases).** The game is playable and the Linux build has been tried on a PC and a Steam Deck. The Windows build is new and has only been run under Wine, not yet on real Windows. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
+
+**Virus scans:** see [the scan results and how builds are kept clean](docs/SCANNING.md), flags included.
 
 ## Parents: read this first
 
@@ -26,25 +34,25 @@ Deckpass lets your child's device swap a small "profile card" with other players
 
 **Already set up?**
 
-1. Select **`PARENT`** (left side of the screen).
+1. Select **`SETTINGS`** (top left), then **`SETTINGS`** again, then the **`PARENT`** tab.
 2. Turn **`CHILD MODE`** to **`ON`**. It asks for a PIN.
 3. Select **`SAVE + LOCK`**. If you skip this, nothing is saved.
-4. Select **`SETUP`** and check the nickname, picture, status and games, as above.
+4. Select **`SETTINGS`**, then **`PROFILE`**, and check the nickname, picture, status and games, as above.
 
-**Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked. If you don't need the `PARENT` button, you can hide it afterwards: `SETUP`, then `NEXT` to **who will play**, then `PARENT BUTTON`. Parent accounts and child mode always show it.
+**Only adults playing?** Pick `I'M AN ADULT`. No PIN is needed and nothing is locked. If you don't need the `PARENT` tab, you can hide it afterwards: `SETTINGS`, `PROFILE`, then `NEXT` to **who will play**, then `PARENT BUTTON`. Parent accounts and child mode always show it.
 
 ### A profile for each child
 
 One device can hold a profile for each person, each with its own cafe, visitors and card.
 
-1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too. (Already set up? Select `SETUP`, then `NEXT` until you reach **who will play**, then select `PARENT OR GUARDIAN`.)
+1. In your own setup, pick `I'M AN ADULT`, tick **`I'M A PARENT OR GUARDIAN`** and choose a PIN. Foster carers, godparents and other guardians count too. (Already set up? Select `SETTINGS`, `PROFILE`, then `NEXT` until you reach **who will play**, then select `PARENT OR GUARDIAN`.)
 2. Open **`FAMILY`** on the cafe screen and select **`ADD A CHILD`**. Child mode is on for that profile.
 3. To let another parent or guardian help, select **`ADD A PARENT`**. They get their own PIN.
 4. When the game opens it asks **who's playing**. A child can open their own profile, but needs a parent's PIN to get into anyone else's.
 
 **Play time:** `FAMILY`, then `PLAY TIME`, shows how long your child had Deckpass open. It does not count other games. Your child is told that a grown-up can see it.
 
-**Simulated passing (optional):** want your child's cafe to have visitors without meeting strangers' cards first? Open that account's parental controls (`FAMILY`, then `SETTINGS`, or `PARENT` for your own or a child-mode device) and turn on `SIMULATED PASSING`. Up to 3 pretend visitors a day arrive while the game is open, with made-up names and family-friendly game names from a fixed list. They are labelled `SIMULATED`, only the account you switch it on for gets them, and they count for coins, stamps and achievements. It does not turn real passing off: use `PASSING: OFF` if you want only pretend visitors. Turning it off stops new ones; those already seated stay.
+**Simulated passing (optional):** want your child's cafe to have visitors without meeting strangers' cards first? Open that account's parental controls (`FAMILY`, then `SETTINGS`, or the `PARENT` tab under `SETTINGS` for your own or a child-mode device) and turn on `SIMULATED PASSING`. Only the cafe's own cast visits (Pip, Otto, Juniper, Marlow, Beatrix and Felix): up to 3 a day drop by while the game is open, and the doorman waves them straight in, with family-friendly game names from a fixed list. They are labelled `SIMULATED`, only the account you switch it on for gets them, and they count for coins, stamps and achievements. It does not turn real passing off: use `PASSING: OFF` if you want only pretend visitors. Turning it off stops new ones at the gate.
 
 **Child settings:** `FAMILY`, then `SETTINGS`. **Removing a child:** `FAMILY`, `PLAY TIME`, then `REMOVE PROFILE` twice. This deletes their cafe too. Adult and parent profiles can't be removed in the game yet.
 
@@ -71,11 +79,11 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 - **A person:** open their card and select `BLOCK`.
 - **A game:** open a card and select `BLOCK GAME`, then pick the game. It disappears from every card. (You only see this button when cards are not blurred, so not in child mode.)
 - After blocking a game you can save a short report. Nothing is sent. If you want to tell me about it, attach the file in [Issues](https://github.com/theStyleWithin/Deckpass/issues). The file is in `~/.local/share/deckpass/reports/` (open it from desktop mode). On Windows it is in `%LOCALAPPDATA%\Deckpass\reports\`.
-- **Changed your mind?** Select `PARENT`, then `PEOPLE` or `GAMES`, then `UNBLOCK`, then `SAVE + LOCK`.
+- **Changed your mind?** Open the `PARENT` tab under `SETTINGS`, then `PEOPLE` or `GAMES`, then `UNBLOCK`, then `SAVE + LOCK`.
 
 ### Stop swapping cards
 
-Select `PARENT`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Passing keeps working in the background while other games are played, so turn it off here if you don't want that.
+Open the `PARENT` tab under `SETTINGS`, set `PASSING` to `OFF` (or `SET HOURS`), then `SAVE + LOCK`. Passing keeps working in the background while other games are played, so turn it off here if you don't want that.
 
 ### Forgot your PIN?
 
@@ -90,15 +98,38 @@ In desktop mode, delete the file `~/.local/share/deckpass/profile.json`. Then op
 
 Play time is recorded **on your device only**, for parents to check on their child, and is kept for 30 days. **The developer has no dashboard and cannot see how anyone plays the game.** Nor do I want to know: it's none of my business. Nothing is sent to me. A game report is only shared if you attach it to an issue yourself.
 
+
+## The pottery corner
+
+A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the wheel, or stroll to it on the left front patio.
+
+- **A view while you work.** You throw pots out on the patio, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
+- **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
+- **Made by hand.** Every push leaves the clay a little uneven, so no two pots match. **SMOOTH** settles it.
+- **A cupboard that fills.** Stripe and dots brushes, more colours, wavy and spouted rims, paw feet, a stand and a second handle open as you fire pots. The free and infinite cheats open everything.
+- **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits. Auction day is an event on the calendar: the cat girl volunteers to call it and the cafe's visitors outbid each other. A newly picked day starts the following week. Whoever wins a pot grows fond of it: once the auction is over they talk about it, more warmly as the days pass.
+- **On the walls.** Kept pots also go up on display shelves between the cafe's windows and on the kitchen walls, newest first.
+- **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
+- **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
+
+![Shaping on the wheel](docs/screens/pottery-wheel.png)
+![Painting](docs/screens/pottery-paint.png)
+![The shelf of kept pots](docs/screens/pottery-shelf.png)
+![The auction crate](docs/screens/pottery-auction.png)
+![The wheel, coffee table and pots on the patio rail](docs/screens/pottery-porch.png)
+
+![Auction day on the calendar](docs/screens/auction-calendar.png)
+![The cat girl calls the auction while visitors bid](docs/screens/auction-bidding.png)
+
 ## See it before you download it
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
-**Jump to:** [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
+**Jump to:** [pottery](#the-pottery-corner) · [the patio](#the-patio) · [chess](#chess-on-the-patio) · [controller](#controller) · [debug mode](#debug-mode-for-testers) · [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
 
 ### The cafe
 
-![The cafe](docs/screens/cafe.png)
+![A full house](docs/screens/cafe.png)
 ![The waitress welcomes the boss back](docs/screens/boss.png)
 
 You are the boss here. As you open the cafe or come back to it, the cat girl, the barista and the doorman each greet you their own way, by your computer's clock. Young players get it too: everyone should know what it feels like to be the one in charge for a day, whether it is real or not.
@@ -134,30 +165,160 @@ Open a visitor's card, and look round their cafe if they chose to share it.
 ![Recipes](docs/screens/recipes.png)
 ![Passport](docs/screens/passport.png)
 ![Achievements](docs/screens/awards.png)
+![Twelve ladders, 1 to 100 times](docs/screens/awards-ladders.png)
+![A visitor's cafe record](docs/screens/record.png)
 
 ### Walk around, sit and order
 
-Walk around in third or first person, or fly the free camera. Walk up to a free chair and sit down (X, or click **SIT DOWN**), pick from the menu, and the cat girl brings it to you. Then **THANK HER**, or punch her. You get your order either way.
+Walk around in third or first person, or fly the free camera. Walk up to a free chair and sit down (X, or click **SIT DOWN**) and **RING BELL**, the little one on your table. The cat girl comes over to ask, you pick from the menu, and she brings it to you. (Visitors are served as before, without ringing.) Then **THANK HER**, or punch her. You get your order either way.
 
 ![Third person](docs/screens/camera.png)
 ![Free camera](docs/screens/free-camera.png)
 ![Ordering at your own table](docs/screens/order.png)
 
+### The bakery case
+
+The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, bread, brownies, cookies and pie.
+
+### Dimming the lights
+
+**LIGHTS**, under **CUSTOM** at the top right, opens a slider: **FULL**, **SOFT**, **LOW**, **DUSK** and **CANDLES**, where only the candles on the tables light the room. Drag it, use the minus and plus buttons, or press left and right (or L1/R1). It applies to the main screen and while walking about, and is remembered.
+
+![The light slider at dusk](docs/screens/lights.png)
+
+### The kitchen
+
+Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. **CUSTOM** (top right) lets you move the fridge, oven, stove, sink and prep island (the chef follows them), add decorations bought with the cafe's coins, recolour or store them, and buy new wall tiles and floors. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
+
+![The kitchen](docs/screens/kitchen.png)
+
+### Throwing and breaking things
+
+Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ROUGH PLAY** switch in SETTINGS, which a child's account can only use with a parent's say-so.
+
+### Chess on the patio
+
+Sit at the patio table with the board. Ring the bell there and the cat girl comes out with the offer: **PLAY CHESS**, something from the menu, or **NO THANKS**. The board is seen from above, with your coffee beside it. Full rules (castling, en passant, crowning, checkmate and the draws), a **GENTLE** or **SHARP** opponent, **TAKE BACK**, and your game is kept while Deckpass stays open. Pick with the d-pad and A, the mouse or the trackpad.
+
+![Chess on the patio](docs/screens/chess.png)
+
+### Journal and calendar, in the world
+
+The other patio table has your game journal on it, by one of its chairs: sit there and **OPEN JOURNAL**. Inside, a wall calendar showing today hangs on the left wall: walk up to it and choose **CALENDAR**. Both open the same screens as the main screen's buttons, and closing them puts you back where you were. Neither is ever shared.
+
+### Debug mode (for testers)
+
+Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and what it records changes with what each version needs. It is off until you switch it on, and keeps only what finding a passing bug takes.
+
+The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a ten minute log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see, written only when that changes (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version and, unless you say no to either, the kind of device (Steam Deck, PC and so on) and the system with its versions (on Linux also Game Mode or desktop mode). Saying no to one starts the log over, so none of it stays behind. DEBUG runs no other program and reads none of the system's own logs. It keeps logging from the background while passing runs, and switches itself off after ten minutes (or sooner, if you switch it off).
+
+Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`, or plain `debug-log.txt.gz` if you leave the device type out), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
+
+![The DEBUG tab](docs/screens/debug.png)
+
+### Controller
+
+The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
+
+![The controller screen](docs/screens/controller.png)
+![The button map](docs/screens/button-map.png)
+
+### Steam Deck trackpad
+
+The right trackpad moves a pointer: press or tap it to click, hold it pressed to drag. Deckpass reads the pad itself, because the library that reads the Deck's buttons switches the trackpads off while a game is open. If you launch through Steam, your Steam controller layout decides what the trackpads do instead: set the right one to *Mouse*.
+
+### The patio
+
+The door by the doorman, marked **PATIO**, opens onto an outdoor lounge that wraps round the cafe in a U: a wide deck across the front and a walk down each side (never behind the kitchen), with the painted fantasy valley all the way round. It is made for winding down after a game. The valley has banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
+
+- **Everyone gets served.** The cat girl reaches every guest; you go to the front of her line. Sit a while on the patio without ringing and she comes out anyway.
+- **Spring:** blossom and petals, and rain at night.
+- **Summer:** deep green, with fireflies after dark.
+- **Autumn:** gold and red, falling leaves and rain.
+- **Winter:** snow, and the lake freezes over.
+
+You can hear the falls in the distance, and nature by the hour and season: a dawn chorus, cicadas, evening frogs and crickets, an owl at night, rain, winter wind and the ice creaking. All of it is made in code and heard only while you are out there (**SETTINGS**, **SETTINGS** again, turns nature, the waterfall or all game sounds off). You cannot walk out into the valley; it is there to look at. **SIT DOWN** at any table and **RING BELL**: the cat girl comes out to ask what you would like, takes it back with her and brings it out, stopping a step back so your view stays yours. She leaves you be until you ring. The **CAFE** door takes you back in, the windows either side of it look into the cafe as it is right now, and each side wall has one too. The mischief works out here too: take a cup off the patio table and throw it, or punch the glass, and they hear it inside. Indoors a punch breaks the windows and the display case as well (the same **ROUGH PLAY** switch). The side and front walls inside now have windows of their own.
+
+![The patio wrapping round the cafe](docs/screens/porch-around.png)
+![The patio in spring](docs/screens/porch.png)
+![The bell at the chess table](docs/screens/porch-bell.png)
+![Summer](docs/screens/porch-summer.png)
+![A summer night](docs/screens/porch-night.png)
+![Autumn, in the rain](docs/screens/porch-autumn.png)
+![The patio in winter, the lake frozen](docs/screens/porch-winter.png)
+![Every season at every hour](docs/screens/porch-seasons.png)
+
+There is no back button while walking about, so a stray press of B cannot throw you out. The way home is at the **WAY HOME** signpost on the patio: **MAIN SCREEN**, then choose **STAY** or **MAIN SCREEN**. A customer gets waved off on the way. (Visiting a friend's cafe, their front door leads straight back.)
+
+#### The telescope
+
+A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and six constellations to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
+
+![Finding a constellation](docs/screens/telescope.png)
+
+#### The patio cat
+
+A cat sleeps on the front rail, straight out from the door. Walk up and choose **PET CAT**: it wakes, looks up at you and purrs. Or choose **CATNIP**: it flops on its back and bats at nothing for a while, then dozes off again.
+
+Be nice and it takes to you: the **ACTIVITY** page's **MOMENTS** view shows how much the cat likes you, up to five hearts. The more hearts, the better the chance that, while you are out there, it hops down, trots over, says **MEOW**, and goes back to sleep on its rail. Pet it while it is with you if you like; after a few pets, or as soon as you walk away, it heads home. Pick its coat (ginger, tabby, black, white or calico) or send it off under **CUSTOM**, `CAT`.
+
+![The patio cat](docs/screens/porch-cat.png)
+
+#### Make the patio yours
+
+**CUSTOM**, top right out on the patio, shows the deck from above. Drag a piece, or pick it and use the D-pad. Buy and place tables, plants, decorations and seasonal things; move, **PAINT**, **STORE** and **UNDO** them; and choose the chairs, deck boards, cafe walls, awning, rails, mats and string lights. It spends the cafe's coins and has its own storage, and a patio holds up to 48 pieces. The first table keeps your journal and the second the chess board, so the patio always has at least two.
+
+![Arranging the patio from above](docs/screens/porch-custom.png)
+
+If you share your cafe on your profile card, your patio goes with it: a visitor's card gets a **PATIO** button, where their patio can be walked and sat in. Nothing can be ordered, rearranged or broken there.
+
+### Settings
+
+**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER** and **DEBUG** (plus **DEMO** in a demo run). On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps.
+
+![Behind the SETTINGS button](docs/screens/settings.png)
+![The sound switches](docs/screens/sound.png)
+
+### On-screen buttons
+
+While walking about, the sticks (or the arrow keys, with A and D to turn) move you about, and the **D-pad** picks among the buttons at your feet, such as PAT HER or SIT DOWN (press **up** to reach the camera and CUSTOM buttons at the top); **A** presses the one you picked. Move or look and A goes back to jumping. If what **X** would do has only just changed, that press is ignored, so a late press does nothing by mistake. In the free camera the sticks ease in and out, turning does not tilt by accident, and clicking the right stick (**R3**, or M on a keyboard) sets the view level again.
+
+### Customer mode
+
+**CUSTOMER**, above QUIT on the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, ring your table's bell, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the patio gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+
+### Payday
+
+All play money. What visitors spend is the cafe's takings. Once a week the barista, the waitress, the doorman and the pastry chef are paid 100 coins each, and then you take your salary: half of what the week's takings left after wages. Your wallet is separate from the cafe's coins: the cafe's money goes on decorating, yours on treating yourself in customer mode. The books are on the guest book's **PROFIT** tab.
+
+### Head pats
+
+Get close to the waitress, in any of the three views, and a **PAT HER** button appears: D-pad to it and press **A**, press **X** (**Y** on a Nintendo pad), or click it. She closes her eyes and purrs, then tells you how she feels about it. Mostly she loves it, and she never gives the same answer twice running.
+
+On the main cafe screen (HD look), **click her once** to pat her; press and hold still lifts her off the floor, as with anyone else.
+
+### Jumping
+
+On your feet, in first or third person, you can jump: **A** or Space. Hold it for a higher jump, and jump again as you land to go higher still. Hop up on the tables and walk along them, or vault the clerk's counter. Hold the punch button while moving to run. Land on someone's head to bounce off it (hold jump to bounce higher): their head squashes and wobbles, and they let you know what they think. Bouncing follows the **ROUGH PLAY** switch too. It is the same job on every controller: the button that confirms jumps, and the back button only goes back.
+
 ### Letting off steam
 
-Press A or click to punch whoever is in front of you. Left and right take turns; L1/R1 (Q/E) pick a hand, and holding A keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: patio visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
 
-**For parents:** child accounts cannot punch unless you turn on **ALLOW PUNCHING**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
+**Don't like the rough stuff?** **SETTINGS** has a **ROUGH PLAY** switch for punching, lifting, throwing and smashing. Anyone can turn it off.
+
+**For parents:** on child accounts rough play is off unless you turn on **ALLOW ROUGH PLAY**, and even then the waitress only offers **THANK HER**. A little table manners never hurt.
 
 ![A punch lands on the doorman](docs/screens/punching.png)
 ![The doorman dangling above the tables](docs/screens/lifted.png)
 ![The activity page keeps score](docs/screens/activity.png)
+![The patio, chess and broken glass, counted](docs/screens/moments.png)
 
 ### Day, night and seasons
 
 The windows follow your computer's clock: sunrise, a bright day, an orange sunset and night, with sunlight slanting across the room while the sun is up. The seasons follow your date and your half of the world: snow in winter, petals in spring, fireflies on summer evenings, falling leaves and rain in autumn. Holidays bring string lights in December, fireworks for New Year, bats for Halloween and hearts for Valentine's.
 
-There are seasonal outfits in the CLOSET and a **SEASON** shelf in the catalogue, available all year, and eleven original lofi tracks. With **BY SEASON** on (in MUSIC) the cafe picks the track for the season or holiday.
+There are seasonal outfits in the CLOSET and a **SEASON** shelf in the catalogue, available all year, and fourteen original lofi tracks, three of them fantasy-land ones with harp, flute and strings. With **BY SEASON** on (in MUSIC) the cafe picks the track for the season or holiday.
 
 ![Daytime in the cafe](docs/screens/daytime.png)
 ![Snow outside in winter](docs/screens/winter.png)
@@ -188,6 +349,23 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 ### Make it yours
 
+**Lounge and arcade:** a couch and a lounge chair, and an arcade corner with pinball, a claw machine, air hockey and a racing cabinet, all under DECOR. A new cafe starts with two tables a side.
+
+**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. People you really pass always come first, and only they get the little handheld floating over their heads.
+
+![The cafe's own regulars have dropped in](docs/screens/townsfolk.png)
+
+**Solid ground:** past the patio rails the cafe stands on a wooded shore that runs out to the lake, and changes with the season and hour. A few deer graze out there.
+
+**Look in 3D:** press **3D** in CUSTOM (cafe or patio) to fly round what you are arranging. Y flips through ready-made angles (front, the sides, from above, eye level), and B carries on arranging.
+
+![Looking round the cafe in 3D](docs/screens/look-3d.png)
+![Looking round the patio in 3D](docs/screens/look-3d-patio.png)
+
+**Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
+
+**Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
+
 Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.
 
 ![Arrange mode](docs/screens/arrange.png)
@@ -214,12 +392,16 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 
 ## What's in it
 
-- **Light on your device:** the download is about 49 MB, and the cafe draws at half rate while another window has your attention.
+- **One SETTINGS button:** your profile, switching profiles and the sound switches live behind it.
+
+- **Show off a little, if you like:** `ON MY CARD` on the ACTIVITY page puts five totals on your card (achievements, glass broken, chess games and wins, patio visits). Off until you turn it on, and never from a child's profile.
+
+- **Light on your device:** the Linux download is about 64 MB, and the cafe draws at half rate while another window has your attention.
 - **A living calendar:** day and night, seasons and holidays by your computer's date, each switchable, plus game-night reminders that are never shared.
 - **A game journal** with PNG screenshots, tagged by game, for the moments you want to keep and the places you got stuck.
 - **Sit, order and let off steam** in the camera views.
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
-- **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF` switches back to the classic flat look.
+- **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF`, under `DISPLAY` at the top left, switches back to the classic flat look.
 - **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
 - **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Just for shits and giggles: no real people were harmed in the making of this mindless mouse-dragging fun.
 - **Cafe activity:** the guest book's `ACTIVITY` page counts how often each character has been picked up and dropped. Parents can see a child's from the play time screen. It stays on this device.
@@ -229,13 +411,13 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Built-in cheats:** for people who don't care about gaming ethically. Free mode, infinite coins, big heads and more. A child's account only gets them if a parent allows it, and never gets mods or plugins.
 - **A doorman with attitude:** he glares, smirks and tells strangers they shall not pass.
 - **A cafe with a life of its own:** visitors blink, hop, hum, nod off, chat across the table and get up to order. Everything they say is written into the game, never typed by a stranger.
-- **Share your cafe (off unless you switch it on):** put your furniture and colours on your card so people can look round. In `ARRANGE`, select `LAYOUTS`, then `CAFE ON MY CARD`. Then on a visitor's card, `THEIR CAFE` shows theirs.
-- **Make your visitor:** build the little pixel person that walks into other people's cafes (skin, hair, eyes, clothes and an extra). In `SETUP`, select `MY VISITOR`. Your profile picture stays too.
+- **Share your cafe (off unless you switch it on):** put your furniture and colours on your card so people can look round. In `CUSTOM`, select `LAYOUTS`, then `CAFE ON MY CARD`. Then on a visitor's card, `THEIR CAFE` shows theirs.
+- **Make your visitor:** build the little pixel person that walks into other people's cafes (skin, hair, eyes, clothes and an extra). Under `SETTINGS`, `PROFILE`, select `MY VISITOR`. Your profile picture stays too.
 - **Display:** fullscreen, windowed or borderless, under `DISPLAY`. In Steam's Game Mode, Steam decides the screen.
 - **Profile cards:** your own picture and name, a short status, last game played, favorites and what you've played most lately.
 - **Show off your rig, lightly:** your card can say what you play on (Steam Deck, Steam Machine, Steam Frame, ROG Ally, Legion Go, AYN Thor or PC) and your OS. No graphics card, processor or memory details. Each can be hidden, and parents can lock both.
-- **Add to Steam:** when you run the AppImage, `ADD TO STEAM` puts Deckpass in your Steam library. (Do this from desktop mode on a Steam Deck.) Keep the AppImage where it is afterwards, because the shortcut points to it.
-- **Backup:** `BACKUP` exports your profile, or all adult profiles, to one `.deckpass` file in Downloads and imports it on another device (put the file in Downloads there). The cafe, guest book and settings go with it. Child profiles are never included, and other adults' PIN-locked profiles are exported from inside each one. **Keep the file private:** it lets whoever has it pass as you. Use it on one device at a time.
+- **Add to Steam:** when you run the AppImage, `ADD TO STEAM` (bottom left of `SETTINGS`, `SETTINGS`) puts Deckpass in your Steam library. (Do this from desktop mode on a Steam Deck.) Keep the AppImage where it is afterwards, because the shortcut points to it.
+- **Backup:** `SETTINGS`, `SETTINGS`, then the `BACKUP` tab exports your profile, or all adult profiles, to one `.deckpass` file in Downloads and imports it on another device (put the file in Downloads there). The cafe, guest book and settings go with it. Child profiles are never included, and other adults' PIN-locked profiles are exported from inside each one. **Keep the file private:** it lets whoever has it pass as you. Use it on one device at a time.
 - **Simulated passing:** a parent can switch on pretend, family-friendly visitors for chosen accounts. See [Parents: read this first](#parents-read-this-first).
 - **A gate for visitors:** newcomers wait outside until you greet them or let everyone in. A doorman of our own turns blocked people away, and they never learn about it.
 - **Private by default:** every game starts hidden. You choose what people can see.
@@ -243,11 +425,13 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
-- **Achievements:** 20 to unlock, by passing people and by doing things in your cafe. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Achievements:** 76 to unlock. Twenty for passing people and building your cafe, and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
-- **Music:** original lofi tracks, or your own music, played from where it already is.
+- **Music:** fourteen original lofi tracks, or your own music, played from where it already is.
+- **A patio to sit on:** a painted valley that changes with the hour and the season, with chess, your journal and the waterfall.
+- **Your buttons, your way:** remap them, borrow another pad's layout, and see a map of what each one does.
 - **Runs from the tray (desktop mode):** **Minimize to tray** (on the tray icon, or under `DISPLAY`) puts the window away while the cafe carries on; **Open Deckpass** or **Open in a window** brings it back. While passing is off there is no tray icon, so it minimizes to the taskbar instead.
 - **Tray icon (desktop mode):** a light shows whether Bluetooth is on, it can switch Bluetooth on for you if you allow it, it can switch the notification sound off, and a notification counts the day's visitors.
 - **Controllers:** Steam Deck and controller controls on every screen, plus touch, mouse and keyboard.
@@ -265,6 +449,8 @@ Love Deckpass but don't want a cafe sim? You're allowed to turn your fork into a
 ## Testers wanted
 
 I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpass needs more willing testers for other devices, and I need all the help I can get!
+
+Before you test, you can read [the virus scan results and how builds are kept clean](docs/SCANNING.md). If a scanner flags a file you downloaded, please report that too.
 
 | Device | Where it stands |
 |---|---|
@@ -318,7 +504,7 @@ The same game, packaged so it installs with a menu entry. Download the zip for y
 
 On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub.
 
-On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux (then `linux/package.sh` for the packages) or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
+On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** (bottom left of the settings tabs) to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux (then `linux/package.sh` for the packages) or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
 
 ## Good to know
 
