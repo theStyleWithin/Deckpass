@@ -28,7 +28,7 @@ SLOW, FAST = .12, .6                # widths a second: as a hold starts, and at 
 SPEED_UP = 1.2                      # seconds from SLOW to FAST
 EASE = 16.0                         # how quickly the drawn pot catches up with the clay
 BRUSH_PACE = (.25, .07)             # a held direction moves the brush sooner and faster than a menu
-MIDDLE, MOVED = 14, 6               # one hand: a press this near the middle waits for this much pull to pick a side
+MIDDLE, MOVED = 4, 6                # one hand: a press this near the middle waits for this much pull to pick a side
 DEAD = 10                           # and the hovering hand keeps its side this near the middle
 ARM = .4                            # seconds before FIRE IT takes a press, so a double one cannot fire
 LIMITS = ("AS WIDE AS IT GOES THERE", "AS NARROW AS IT GOES THERE", "AS TALL AS IT GOES", "AS SHORT AS IT GOES")
@@ -37,6 +37,7 @@ UNDOS = 200
 PAGE = 8                            # pots to a page of the shelf
 BRUSHES = (("small", "SMALL"), ("big", "BIG"), ("ring", "RING"), ("stripe", "STRIPE"),
            ("dots", "DOTS"), ("erase", "ERASER"))
+STICK_SIZE, STICK_FOOT = 230, 312   # the pot being decorated: how big, and where it stands
 CRATE = 4                           # pots to a page of the crate
 FIRING = 4.0                        # seconds in the kiln
 SKIN = (214, 164, 124)
@@ -116,16 +117,31 @@ def draw_pot(surface, pot, cx, base_y, height, keep=True):
     """A pot standing on (cx, base_y). `height` is the room a biggest pot takes, so any size keeps its shape."""
     key = (tuple(pot["shape"]), pot.get("height", 1.0), pot.get("lip", 0), pot.get("foot", 0),
            pot.get("handles", 0), tuple(pot["bands"]), pot.get("paint") or "", height,
-           pot.get("wobble", 0.0), pot.get("seed", 0))
+           pot.get("wobble", 0.0), pot.get("seed", 0), str(pot.get("stickers", "")))
     image = _pots.get(key)
     if image is None:                                   # drawn once, then copied
         if len(_pots) > 150:
             _pots.clear()
         image = pygame.Surface((int(height * 1.3) + 8, int(height * 1.3) + 8), pygame.SRCALPHA)
-        _render(image, pot, Form(pot, image.get_width() // 2, image.get_height() - 4, height))
+        form = Form(pot, image.get_width() // 2, image.get_height() - 4, height)
+        _render(image, pot, form)
+        for which, up, across in pot.get("stickers", ()):
+            draw_sticker(image, form, which, up, across)
         if keep:                                        # not the in-between shapes while it moves
             _pots[key] = image
     surface.blit(image, (cx - image.get_width() // 2, base_y - image.get_height() + 4))
+
+
+def draw_sticker(surface, form, which, up, across):
+    """A passport sticker on the pot, narrower the further round the side it is."""
+    import passport
+    if which not in passport.CATALOGUE:
+        return
+    turn = max(.35, math.sqrt(max(0.0, 1 - across * across)))
+    wide, high = round(form.size * .3 * turn), round(form.size * .3 * passport.HIGH / passport.WIDE)
+    if wide >= 4 and high >= 3:
+        image = pygame.transform.smoothscale(passport.picture(which), (wide, high))
+        surface.blit(image, image.get_rect(center=[round(v) for v in form.point(up * form.tall, across)]))
 
 
 def draw_stars(s, cx, cy, n):
@@ -550,6 +566,8 @@ class PotteryScreen(View):
             if name in ("wider", "taller") and self.view == "shape" and not self.more:
                 self.hold(name, arg, "mouse")
                 self.held_box = box
+        elif self.view == "stick":
+            self.stick_at(pos)
         else:
             self.touch_clay(pos)
 
@@ -633,7 +651,9 @@ class PotteryScreen(View):
 
     # ---- buttons --------------------------------------------------------------
     def move(self, dx, dy):
-        if self.view == "shape" and not self.more:
+        if self.view == "stick":
+            self.cursor = [min(.95, max(.05, self.cursor[0] - dy * .07)), min(.9, max(-.9, self.cursor[1] + dx * .12))]
+        elif self.view == "shape" and not self.more:
             self.side = 1                               # arrows: right is out, so the hand is on the right
             if dy:
                 self.flow = None
@@ -689,6 +709,15 @@ class PotteryScreen(View):
         elif button == "lt":
             if view == "shape":
                 self.act("smooth")
+        elif view == "stick":
+            if button == "a":
+                self.stick()
+            elif button in ("l", "r"):
+                self.act("which", 1 if button == "r" else -1)
+            elif button in ("x", "y"):
+                self.act("peel")
+            elif button in ("b", "start"):
+                self.act("back")
         elif view == "name" and button in ("x", "y", "start"):
             if button == "x":
                 self.act("rub")
@@ -736,6 +765,64 @@ class PotteryScreen(View):
         else:
             View.press(self, button)
 
+    # -- stickers: whatever your passport has earned, anywhere on a pot ----------
+    def earned(self):
+        import passport
+        return passport.Passport(self).earned()
+
+    def chosen(self):
+        have = self.earned()
+        return have[getattr(self, "which", 0) % len(have)] if have else None
+
+    def stick_form(self):
+        pot = self.find(self.shown)
+        side = int(STICK_SIZE * 1.3) + 8            # just as draw_pot lays it out, at (320, STICK_FOOT)
+        return Form(pot, 320 - side // 2 + side // 2, STICK_FOOT, STICK_SIZE)
+
+    def stick(self):
+        which = self.chosen()
+        if not which:
+            self.note = "EARN A STICKER FOR YOUR PASSPORT FIRST"
+        elif pottery.add_sticker(self.data, self.shown, which, *self.cursor):
+            self.app.save()
+        else:
+            self.note = "THAT POT IS COVERED. PEEL ONE OFF"
+
+    def stick_at(self, pos):
+        """A click on the pot puts the sticker just there."""
+        form = self.stick_form()
+        up, across = form.find(*pos)
+        if -6 <= up <= form.tall + 6 and abs(across) <= 1.1:
+            self.cursor = [min(1.0, max(0.0, up / form.tall)), min(.95, max(-.95, across))]
+            self.stick()
+
+    def draw_stick(self, s):
+        import passport
+        self.sheet(s, "STICKERS")
+        pot = self.find(self.shown)
+        if not pot:
+            return self.go("shelf")
+        rect(s, 190, STICK_FOOT, 260, 8, WOOD_L, INK)
+        draw_pot(s, pot, 320, STICK_FOOT, STICK_SIZE)
+        which = self.chosen()
+        if which:
+            form = self.stick_form()
+            x, y = (round(v) for v in form.point(self.cursor[0] * form.tall, self.cursor[1]))
+            pygame.draw.circle(s, INK, (x, y), 9, 3)
+            pygame.draw.circle(s, GOLD, (x, y), 8, 2)
+            s.blit(passport.picture(which), (482, 120))
+            center(s, 510, 172, passport.CATALOGUE[which][1][:14], INK, 1)
+            self.big(466, 122, 14, "<", BTN, "which", -1, h=40)
+            self.big(540, 122, 14, ">", BTN, "which", 1, h=40)
+            center(s, 510, 102, "STICKER", WOOD)
+        else:
+            center(s, 320, 330, "THE PASSPORT GIVES STICKERS FOR THINGS YOU DO.", WOOD)
+        self.big(62, 346, 150, "STICK IT", TEAL, "stick", h=36)
+        self.big(245, 346, 150, "PEEL LAST", WOOD, "peel", h=36)
+        self.big(428, 346, 150, "DONE", GREEN, "stuck", h=36)
+        if which:
+            center(s, 320, 330, "CLICK THE POT, OR MOVE AND PRESS " + self.app.button_name("a"), WOOD)
+
     # -- naming: a keyboard for pads and mouse, and a real one types straight in ----
     @property
     def typing(self):
@@ -776,7 +863,9 @@ class PotteryScreen(View):
         self.release()                                  # a drag cut short can still be undone
         self.note = ""
         if name == "back":
-            if view == "name":
+            if view == "stick":
+                self.go(self.came_from, "stickers")
+            elif view == "name":
                 self.go(self.came_from, "name")         # left as it was
             elif view == "shape" and self.more:
                 self.more = False
@@ -875,6 +964,21 @@ class PotteryScreen(View):
             app.save()
         elif name == "start":
             self.auction()
+        elif name == "stickers":
+            if self.find(self.shown):
+                self.came_from, self.cursor = self.view, [.5, 0.0]
+                self.go("stick")
+        elif name == "stick":
+            self.stick()
+        elif name == "peel":
+            if pottery.peel_sticker(self.data, self.shown):
+                app.save()
+            self.want = "peel"
+        elif name == "which":
+            self.which = getattr(self, "which", 0) + arg
+            self.want = ("which", arg)
+        elif name == "stuck":
+            self.go(self.came_from, "stickers")
         elif name == "star":
             pottery.toggle_star(self.data, self.shown)
             app.save()
@@ -1214,6 +1318,7 @@ class PotteryScreen(View):
                      "star", h=30)
             if pot.get("star"):
                 draw_stars(s, 525, 248, 1)
+            self.big(40, 226, 150, "STICKERS", TEAL, "stickers", h=30)
         self.big(40, 310, 250, "KEEP IT", GREEN, "keep", h=38)
         self.big(350, 310, 250, "SELL AT AUCTION", WOOD, "sell", h=38)
         self.big(186, 356, 268, "MAKE ANOTHER POT", TEAL, "new", h=34)
@@ -1264,6 +1369,7 @@ class PotteryScreen(View):
                  "star", h=30)
         if pot.get("star"):
             draw_stars(s, 523, 148, 1)
+        self.big(62, 140, 110, "STICKERS", TEAL, "stickers", h=30)
         self.big(62, 334, 150, "< BACK", BTN, "back", h=44)
         self.big(250, 334, 328, "KEEP IT INSTEAD" if crated else "PUT IT UP FOR AUCTION",
                  GREEN if crated else WOOD, "move", h=44)

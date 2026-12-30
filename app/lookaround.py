@@ -21,9 +21,9 @@ ANGLES = (("FRONT", .5, 1.0, 0.0, 170.0, 100.0), ("LEFT CORNER", .04, .96, .62, 
           ("RIGHT CORNER", .96, .96, -.62, 170.0, 95.0), ("FROM ABOVE", .5, .72, 0.0, 172.0, 20.0),
           ("EYE LEVEL", .5, .82, 0.0, 80.0, 170.0))
 # the patio is a U round the cafe, so it has its own: none of them puts the cafe's wall in your face
-PATIO = (("THE VIEW", .5, .96, 0.0, 165.0, 100.0), ("LEFT END", .02, .28, math.pi / 2, 150.0, 90.0),
+PATIO = (("THE VIEW", .5, .55, 0.0, 165.0, 100.0), ("LEFT END", .02, .28, math.pi / 2, 150.0, 90.0),
          ("RIGHT END", .98, .28, -math.pi / 2, 150.0, 90.0), ("THE RAIL", .5, .03, math.pi, 170.0, 90.0),
-         ("FROM ABOVE", .5, .74, 0.0, 172.0, 20.0), ("EYE LEVEL", .5, .68, 0.0, 80.0, 170.0))
+         ("FROM ABOVE", .5, .55, 0.0, 172.0, 20.0), ("EYE LEVEL", .5, .50, 0.0, 80.0, 170.0))
 
 
 class Looking:
@@ -131,14 +131,18 @@ class CafeLook(Looking, roam.RoamScreen):
         self.glide = [0.0] * 5
         self.follow()
 
+    grip = (0, 0)
+
     def follow(self):
         """Third person: stand behind whatever is being moved, or behind the empty hands."""
         if self.held:
             p = self.pieces()[self.held[0]]
             self.hands = (float(p["x"]), float(p["y"]))
+        self.height, self.horizon = ABOVE, SIGHT - roam.LENS * ABOVE / BEHIND
+        if self.dragging is not False:          # the pointer is down: a moving camera would run away with the piece
+            return
         x, z = self.hands
         self.x, self.z = x - math.sin(self.yaw) * BEHIND, z + math.cos(self.yaw) * BEHIND
-        self.height, self.horizon = ABOVE, SIGHT - roam.LENS * ABOVE / BEHIND
 
     def put_at(self, x, z):
         """Take the held piece, or the empty hands, to a point of the floor."""
@@ -146,7 +150,7 @@ class CafeLook(Looking, roam.RoamScreen):
             i, partner, _ = self.held
             self.app.cafe.move(i, int(round(x)), int(round(z)), partner)
         else:
-            self.hands = (min(574.0, max(66.0, x)), min(332.0, max(30.0, z)))
+            self.hands = (min(574.0, max(66.0, x)), min(332.0, max(-36.0, z)))           # as far back as CUSTOM lets a piece go
 
     def cancel(self):
         """Put it back where it was, and go back there with it."""
@@ -264,32 +268,60 @@ class CafeLook(Looking, roam.RoamScreen):
         fx, fz = math.sin(yaw), -math.cos(yaw)
         return cx + fx * far - fz * side, cz + fz * far + fx * side
 
+    def under(self, pos):
+        """The piece drawn under the pointer, the nearest one first, by its picture rather than its feet."""
+        best = None
+        for n, p in enumerate(self.pieces()):
+            if p["kind"] in state.RUGS:
+                continue
+            at = self.project(float(p["x"]), float(p["y"]))
+            if not at or at[2] < 40:
+                continue
+            half, height = state.ITEMS[p["kind"]][2:4]
+            wide, high = max(24, half * 2 * roam.LENS / at[2]), max(24, height * roam.LENS / at[2])
+            if pygame.Rect(at[0] - wide / 2, at[1] - high, wide, high + 8).collidepoint(pos) \
+                    and (best is None or at[2] < best[0]):
+                best = at[2], n
+        return best and best[1]
+
     def tap(self, pos):
         if not self.building or self.at(pos) is not None:
             return super().tap(pos)
+        if pos[1] >= 328:                       # the bar along the bottom is not the floor
+            return
         point = self.floor_at(pos)
-        if point is None:
-            return
         if self.held:
-            self.put_at(*point)
-            self.came_from.drop()
+            if point:
+                self.put_at(*point)
+                self.came_from.drop()
             return
-        self.hands = point
-        i = self.at_spot(*point)
-        if i is not None:
-            self.came_from.grab(i)
-            self.dragging = None        # taken hold of; becomes a drag once the pointer goes somewhere
-            self.pressed = pos
+        i = self.under(pos)
+        if i is None and point:
+            i = self.at_spot(*point)
+        if i is None:
+            if point:
+                self.hands = point
+            return
+        p = self.pieces()[i]
+        foot = self.project(float(p["x"]), float(p["y"]))
+        self.grip = (pos[0] - foot[0], pos[1] - foot[1]) if foot else (0, 0)     # where on it you took hold
+        self.hands = (float(p["x"]), float(p["y"]))
+        self.came_from.grab(i)
+        self.dragging = None                    # taken hold of; becomes a drag once the pointer goes somewhere
+        self.pressed = pos
 
     def hover(self, pos):
         if not self.building:
             return super().hover(pos)
         if self.held and (self.dragging or self.dragging is None and math.dist(pos, self.pressed) > 6):
             self.dragging = True
-            point = self.floor_at(pos)
+            point = self.floor_at((pos[0] - self.grip[0], pos[1] - self.grip[1]))
             if point:
                 self.put_at(*point)
-            return
+
+    def alt_tap(self, pos):
+        if self.building and self.held:
+            self.press("r")                     # a right click turns what you hold
 
     def release(self):
         if self.building and self.dragging:

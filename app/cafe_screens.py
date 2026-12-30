@@ -61,7 +61,10 @@ def bubble(s, x, y, emote=None, words=None):
     """What someone feels or says, over their head (x, y) on the menu canvas."""
     if words:
         w = art.width(words) + 14
-        left = int(min(max(x - w // 2, 82), 528 - w))     # clear of the button tags at the right
+        # clear of the button tags at the right, unless whoever speaks is over there: the tail must reach
+        right = 528 if x <= 522 else min(x + 8, 634)
+        left = int(min(max(x - w // 2, 82), right - w))
+        left = min(left, max(x - 8, 6))
         y = max(32, y)
         pygame.draw.polygon(s, CREAM, [(x - 4, y - 3), (x + 4, y - 3), (x, y + 3)])
         rect(s, left, y - 22, w, 20, CREAM, INK)

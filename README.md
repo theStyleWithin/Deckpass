@@ -111,6 +111,7 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 - **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits. Auction day is an event on the calendar: the cat girl volunteers to call it and the cafe's visitors outbid each other. Picking today's weekday never makes today an auction day: the first one is the following week. Whoever wins a pot grows fond of it: once the auction is over they talk about it, more warmly as the days pass.
 - **A breeze.** Now and then a gust stirs the window curtains, then they hang still again.
 - **Names and favourites.** Name a pot when it comes out of the kiln or any time from your shelf, and **STAR** the ones you love. Starred pots come to hand first, go on your shared card first, and can be starred in the album too. Names never leave your device.
+- **Stickers on pots.** Press **STICKERS** on any kept pot and put your passport's stickers anywhere on it. They stay in your passport too, so use them as often as you like, up to eight a pot.
 - **Ratings.** Whoever wins a pot gives it two to five stars. The better they rate your work, the more often they talk about it.
 - **Pottery album.** When pots sell at auction, **SAVE** a picture of any you want to remember. They go in the **ALBUM** page of the book, beside the passport, with what each fetched, who took it home and the day.
 - **Display shelves.** One shelf a wall in the cafe and two side by side in each kitchen wall. They stay bare until you put a pot there: in third person walk up to one, look up (right stick, R, or drag), press **PLACE POT** and choose a place on its grid.
@@ -126,6 +127,13 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 
 ![Auction day on the calendar](docs/screens/auction-calendar.png)
 ![The cat girl calls the auction while visitors bid](docs/screens/auction-bidding.png)
+
+| ![Pots on a display shelf](docs/screens/display-shelf.png) | ![The shelf's placing grid](docs/screens/shelf-grid.png) |
+|---|---|
+| ![Carrying a pot over your head](docs/screens/carry-pot.png) | ![A named, starred pot](docs/screens/pot-name.png) |
+| ![The buyer's star rating](docs/screens/auction-rating.png) | ![The pottery album](docs/screens/pottery-album.png) |
+| ![Pots on the activity page](docs/screens/activity-pots.png) | ![The solid counter and tables](docs/screens/camera.png) |
+| ![Passport stickers on a pot](docs/screens/pot-stickers.png) | ![Placing pots in the kitchen](docs/screens/kitchen.png) |
 
 ## See it before you download it
 

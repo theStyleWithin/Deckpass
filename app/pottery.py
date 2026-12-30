@@ -94,6 +94,7 @@ def _height(value):
     return float(min(TALLEST, max(SHORT, value)))
 
 
+STICKERS_MOST = 8
 NAME_MOST = 16
 NAME_LETTERS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '.,!?-")
 
@@ -113,6 +114,25 @@ def set_name(data, pot_id, name):
         pot["name"] = clean_name(name)
     else:
         pot.pop("name", None)
+    return True
+
+
+def add_sticker(data, pot_id, key, up, across):
+    pot = _find(data, pot_id)
+    if pot is None or len(pot.get("stickers", ())) >= STICKERS_MOST:
+        return False
+    pot["stickers"] = [*pot.get("stickers", ()), [key, min(1.0, max(0.0, up)), min(1.0, max(-1.0, across))]]
+    return True
+
+
+def peel_sticker(data, pot_id):
+    """Take off the one stuck on last."""
+    pot = _find(data, pot_id)
+    if pot is None or not pot.get("stickers"):
+        return False
+    pot["stickers"] = pot["stickers"][:-1]
+    if not pot["stickers"]:
+        del pot["stickers"]
     return True
 
 
@@ -150,6 +170,13 @@ def _pot(saved, used):
         pot["name"] = clean_name(saved.get("name"))
     if saved.get("star") is True:
         pot["star"] = True
+    stuck = saved.get("stickers")         # passport stickers stuck on: [which, how far up, how far across]
+    if isinstance(stuck, list):
+        good = [[s[0], float(s[1]), float(s[2])] for s in stuck
+                if isinstance(s, list) and len(s) == 3 and isinstance(s[0], str) and 0 < len(s[0]) <= 32
+                and all(type(n) in (int, float) for n in s[1:]) and 0 <= s[1] <= 1 and -1 <= s[2] <= 1]
+        if good:
+            pot["stickers"] = good[-STICKERS_MOST:]
     wobble, seed = saved.get("wobble"), saved.get("seed")
     pot["wobble"] = float(min(1.0, max(0.0, wobble))) if type(wobble) in (int, float) and wobble == wobble else 0.0
     pot["seed"] = seed if type(seed) is int and 0 <= seed < 1000 else 0

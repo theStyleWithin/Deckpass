@@ -1262,9 +1262,10 @@ class App:
             return                          # put away: a pad in another game must not play the cafe
         if event.type == pygame.QUIT:
             self.running = False
-        elif event.type == pygame.CONTROLLERDEVICEADDED:
+        elif event.type == pygame.JOYDEVICEADDED:       # SDL sends no controller event for a pad it cannot map
             if not controller.is_controller(event.device_index):
                 self.say("THAT CONTROLLER IS NOT RECOGNISED")
+        elif event.type == pygame.CONTROLLERDEVICEADDED:
             self.open_pad(event.device_index)
             self.is_docked = pads.docked()
         elif event.type == pygame.CONTROLLERDEVICEREMOVED:
