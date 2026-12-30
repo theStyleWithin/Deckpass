@@ -10,6 +10,12 @@ See also the [passing diary](PASSING_DIARY.md) and the [VirusTotal history](SCAN
 
 ![Final test results: 37 fixed, 1 reduced, 5 open or left as is](screens/final-results.png)
 
+## VirusTotal, final build
+
+| Found | State |
+|---|---|
+| 1 of 64 scanners (Microsoft, `Trojan:Script/Wacatac.B!ml`) flags the final AppImage | Open: thought to be a false positive, not proved ([details](SCANNING.md)) |
+
 ## 30 December 2026
 
 ### Controller mapping audit
