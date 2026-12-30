@@ -218,7 +218,7 @@ Each device logs only itself, into one small compressed file named after it (`de
 
 ### Passing didn't work? Send a report
 
-Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass.
+Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs the next version:** the 0.1.0 download does not have this DEBUG mode.
 
 1. Put the two devices near each other with Bluetooth on, and start Deckpass on **both**.
 2. On **both**, open **SETTINGS > DEBUG** and switch it on.
