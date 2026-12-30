@@ -162,12 +162,10 @@ def never_set_up(folder):
     """Nothing to lose: no profile at all, or one that plainly says setup was not finished.
     A file that cannot be read, or is from a newer version, is kept."""
     folder = Path(folder)
-    if any((folder / name).exists() for name in ("cafe.json", "guests.json", "journal.json")):
-        return False
     try:
         saved = json.loads((folder / "profile.json").read_text())
-    except FileNotFoundError:
-        return True
+    except FileNotFoundError:       # no profile, but somebody's cafe or book is still worth keeping
+        return not any((folder / name).exists() for name in ("cafe.json", "guests.json", "journal.json"))
     except (OSError, ValueError, RecursionError):
         return False
     return isinstance(saved, dict) and saved.get("version") == 1 and saved.get("done") is False

@@ -654,6 +654,8 @@ class CafeScreen(View):
 
     def act(self, name, arg=None):
         if name == "menu":
+            # the outline stays on this button: what it was on may be going, and QUIT must not take its place
+            self.focus = next((i for i, b in enumerate(self.buttons) if b[1] == "menu"), self.focus)
             self.hidden = not self.hidden
             return
         if name == "customer":
@@ -767,7 +769,7 @@ class CafeScreen(View):
         if app.cafe.polished():
             sparkle(s, app.tick)
         self.button(565, 370, 72, "QUIT", BTN, "quit")
-        self.button(78, 354, 76, "SHOW MENU" if self.hidden else "HIDE MENU", BTN, "menu", h=20)
+        self.button(82, 24, 76, "SHOW MENU" if self.hidden else "HIDE MENU", BTN, "menu", h=20)
         if not self.hidden:
             self.menu(s, sitting, waiting)
         self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe

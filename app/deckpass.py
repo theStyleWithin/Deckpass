@@ -523,6 +523,7 @@ class App:
         family.set_active(self.root, before)        # passing stays on whoever last played
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
+        self.me.save()          # says "not finished", so quitting here leaves nothing behind
         self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon,
                                wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
