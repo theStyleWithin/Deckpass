@@ -242,6 +242,12 @@ What you send to be included comes under the project's [license](LICENSE.md) (se
 
 The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
 
+**Everything works from a controller:**
+- **CUSTOM** (the cafe): **View/Back** steps through the furniture one piece at a time, even where pieces overlap.
+- **Guest book:** **Y** steps through every button, so a sticker can be reached wherever it sits.
+- **Music player:** **-10 SEC** and **+10 SEC** skip within your own songs, on formats that can be skipped (not WAV).
+- **Other pads:** a bundled list covers many pads the game would not otherwise know, and it says so if it still can't read one. A slightly drifting stick is ignored.
+
 ![The controller screen](docs/screens/controller.png)
 ![The button map](docs/screens/button-map.png)
 
