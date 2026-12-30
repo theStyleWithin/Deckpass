@@ -757,7 +757,7 @@ class PotteryScreen(View):
         elif name == "smooth":
             self.change(pottery.smooth)
         elif name == "preset":
-            self.change(pottery.preset, arg)
+            self.change(pottery.preset, arg, self.made())
         elif name == "style":
             key, names = next(s for s in pottery.STYLES if s[0] == arg)
             now = self.draft()[key]

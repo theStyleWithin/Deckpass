@@ -116,6 +116,8 @@ class StarScreen(View):
         self.app, self.back = app, back
         orion = next(f for f in FIGURES if f[0] == "Ori")
         self.x, self.y = orion[3][0] + 120, orion[3][1] + 60      # Orion just off centre, to get you going
+        if clock.phase() == "day":                  # only the moon shows: start on it
+            self.x, self.y = MOON[0], min(HIGH - RADIUS, max(RADIUS, MOON[1]))
         self.drag = None
         self.tick = 0
 

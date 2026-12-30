@@ -194,6 +194,7 @@ class KitchenRoom(roam.Room):
 
 class KitchenScreen(roam.RoamScreen):
     way = "SWING DOOR: CAFE"
+    lost = "THE CAFE DOOR TAKES YOU BACK"
 
     def __init__(self, app, back):
         visiting = app.floor.visiting

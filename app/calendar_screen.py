@@ -14,7 +14,7 @@ from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, te
 from ui import View
 
 SWITCHES = (("daynight", "DAY AND NIGHT"), ("sun", "SUNLIGHT"), ("seasons", "SEASONS"),
-            ("holidays", "HOLIDAY DECOR"), ("music", "MUSIC BY DATE"),
+            ("holidays", "HOLIDAY DECOR"), ("music", "MUSIC BY SEASON"),
             ("games", "GAMES ON CALENDAR"))
 MONTHS = ("JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER",
           "NOVEMBER", "DECEMBER")

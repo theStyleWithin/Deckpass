@@ -162,7 +162,7 @@ def push(pot, ring, amount):
         return
     amount = min(1.0, max(-1.0, amount))
     ring = min(RINGS - 1, max(0, int(ring)))
-    _rough(pot, abs(amount) * 1.2)
+    _rough(pot, abs(amount) * .6)      # one long push leaves it homemade, not wrecked
     for away, share in SPREAD:
         for i in {ring - away, ring + away}:
             if 0 <= i < RINGS:
@@ -171,7 +171,7 @@ def push(pot, ring, amount):
 
 def _rough(pot, amount):
     """Every push leaves the clay a little less even. SMOOTH settles it."""
-    pot["wobble"] = round(min(1.0, pot.get("wobble", 0.0) + amount), 3)
+    pot["wobble"] = round(min(1.0, pot.get("wobble", 0.0) + amount), 4)
 
 
 def stretch(pot, amount):
@@ -187,8 +187,11 @@ def smooth(pot):
     pot["shape"] = [s[0]] + [round((s[i - 1] + 2 * s[i] + s[i + 1]) / 4, 4) for i in range(1, RINGS - 1)] + [s[-1]]
 
 
-def preset(pot, name):
+def preset(pot, name, made=10 ** 6):
+    """A ready shape. A rim still in the cupboard at `made` pots comes flared instead."""
     shape, pot["height"], pot["lip"], pot["foot"], pot["handles"] = PRESETS[name]
+    if needed(made, "lip", pot["lip"]):
+        pot["lip"] = LIPS.index("FLARED")
     pot["shape"], pot["wobble"] = list(shape), FRESH
 
 

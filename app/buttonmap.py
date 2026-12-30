@@ -12,12 +12,12 @@ from ui import View
 TABS = (("xbox", "XBOX"), ("playstation", "PLAYSTATION"), ("nintendo", "NINTENDO"),
         ("deck", "STEAM DECK"), ("keyboard", "KEYBOARD"))
 PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "CHESS"), ("arrange", "CUSTOM"),
-         ("kitchen", "KITCHEN"), ("sky", "SKY"), ("activity", "BOOK"), ("journal", "DATES"),
+         ("kitchen", "KITCHEN"), ("pottery", "POTTERY"), ("sky", "SKY"), ("activity", "BOOK"), ("journal", "DATES"),
          ("music", "MUSIC"), ("closet", "CLOSET"), ("menus", "MENUS"))
 # what each thing does in each part of the game; anything not named is not used there
 DOES = {
     "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "CAMERA", "start": "CUSTOM",
-             "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
+             "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT", "ls": "PICK SOMEONE UP"},
     "foot": {"a": "JUMP", "b": "STOP PICKING", "start": "CUSTOM", "x": "USE, PUNCH; HOLD: RUN", "y": "CHANGE THE CAMERA",
              "l": "LEFT FIST (FREE:DOWN)", "r": "RIGHT FIST (FREE: UP)", "ls_move": "WALK", "rs_move": "LOOK AROUND",
              "dpad": "PICK ANOTHER OFFER", "rs": "LEVEL THE FREE VIEW"},
@@ -32,12 +32,15 @@ DOES = {
                 "y": "CAMERA; CUSTOM: PAINT", "l": "FIST; CUST: LAST/TURN", "r": "FIST; CUST: NEXT/TURN",
                 "start": "CUSTOM, OR DONE", "ls_move": "WALK; MOVE A PIECE", "rs_move": "LOOK AROUND",
                 "dpad": "PICK ANOTHER OFFER", "rs": "LEVEL THE FREE VIEW"},
+    "pottery": {"a": "NEXT; PAINTING: PAINT", "b": "BACK", "x": "UNDO", "y": "SHAPES; BRUSH",
+                "l": "SHORTER; LAST COLOUR", "r": "TALLER; NEXT COLOUR", "lt": "SMOOTH THE CLAY", "rt": "NEXT STEP",
+                "start": "LEAVE POTTERY", "ls": "UNDO", "ls_move": "MOULD; MOVE BRUSH", "dpad": "MOULD; MOVE BRUSH"},
     "sky": {"a": "STOP LOOKING", "b": "STOP LOOKING", "start": "STOP LOOKING", "ls_move": "AIM", "rs_move": "AIM",
             "dpad": "AIM"},
     "menus": {"a": "PRESS WHAT IS LIT", "b": "BACK", "start": "BACK", "x": "CARD: BLOCK, TWICE",
               "y": "A VISIT: WALK IN", "l": "LESS, OR ONE BACK", "r": "MORE, OR ONE ON",
               "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT"},
-    "activity": {"a": "PRESS WHAT IS LIT", "b": "CLOSE", "x": "CLOSE",
+    "activity": {"a": "PRESS WHAT IS LIT", "b": "CLOSE", "x": "CLOSE; STICKER: BACK", "y": "NEXT BUTTON",
                  "l": "PAGE OR TAB BACK", "r": "PAGE OR TAB ON", "start": "CLOSE", "ls_move": "MOVE THE HIGHLIGHT",
                  "dpad": "MOVE THE HIGHLIGHT"},
     "journal": {"a": "PRESS WHAT IS LIT", "b": "BACK", "l": "PAGE OR MONTH BACK", "r": "PAGE OR MONTH ON",
@@ -75,6 +78,7 @@ def names(kind):
     out = dict(zip(("a", "b", "x", "y", "l", "r"), labels))
     out["start"] = pads.START.get(kind, "START")
     out["back"] = {"nintendo": "MINUS", "playstation": "SHARE", "deck": "VIEW"}.get(kind, "BACK")
+    out["lt"], out["rt"] = {"xbox": ("LT", "RT"), "nintendo": ("ZL", "ZR")}.get(kind, ("L2", "R2"))
     out["ls"], out["rs"] = ("L3", "R3") if kind in ("playstation", "deck") else ("LS CLICK", "RS CLICK")
     return out
 
@@ -158,6 +162,9 @@ class ButtonMapScreen(View):
     def diagram(self, s, kind):
         data, call, part = self.app.data, names(kind), PARTS[self.part][0]
         lx, dp, rx, face = places(kind)
+        if "rt" in DOES[part]:                                      # the triggers, above the shoulders
+            for x in (236, 376):
+                pygame.draw.rect(s, INK, (x, 84, 28, 10), border_radius=4)
         self.pad(s, kind)
         here = lambda place: does(part, kind, place, data)
         other = lambda key: DOES[part].get(key, NOT_USED)
@@ -171,6 +178,9 @@ class ButtonMapScreen(View):
                  (call["b"], here("b"), (face[0] + 15, face[1])), (call["a"], here("a"), (face[0], face[1] + 15)),
                  (call["x"], here("x"), (face[0] - 15, face[1])), (call["start"], here("start"), (344, middle)),
                  ("RIGHT STICK", other("rs_move"), (rx[0] + 12, rx[1])), (call["rs"], other("rs"), (rx[0], rx[1] + 12))]
+        if "lt" in DOES[part] or "rt" in DOES[part]:     # only the pottery pulls a trigger
+            left.insert(0, (call["lt"], other("lt"), (250, 88)))
+            right.insert(0, (call["rt"], other("rt"), (390, 88)))
         if kind == "deck":
             right.append(("RIGHT TRACKPAD", "POINTER AND CLICK", (392, 220)))
         for side, entries in ((False, left), (True, right)):
@@ -185,9 +195,9 @@ class ButtonMapScreen(View):
         for y, rows, picked, name in ((12, TABS, self.tab, "tab"), (34, PARTS, self.part, "part")):
             x = 18
             for n, (_, label) in enumerate(rows):
-                wide = art.width(label) + (22 if name == "tab" else 7)
+                wide = art.width(label) + (22 if name == "tab" else 4)
                 self.button(x, y, wide, label, (TEAL if name == "tab" else WOOD) if n == picked else BTN, name, n, h=20)
-                x += wide + (6 if name == "tab" else 2)
+                x += wide + (6 if name == "tab" else 1)
         rect(s, 18, 58, 604, 2, GOLD)
         kind, part = TABS[self.tab][0], PARTS[self.part][0]
         if kind == "keyboard":

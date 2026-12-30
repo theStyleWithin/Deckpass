@@ -77,7 +77,7 @@ One device can hold a profile for each person, each with its own cafe, visitors 
 ### If you see something you don't like
 
 - **A person:** open their card and select `BLOCK`.
-- **A game:** open a card and select `BLOCK GAME`, then pick the game. It disappears from every card. (You only see this button when cards are not blurred, so not in child mode.)
+- **A game:** open a card and select `BLOCK GAME`, then pick the game. It disappears from every card. (You only see this button when cards are not blurred, so not in child mode, except on the made-up simulated visitors.)
 - After blocking a game you can save a short report. Nothing is sent. If you want to tell me about it, attach the file in [Issues](https://github.com/theStyleWithin/Deckpass/issues). The file is in `~/.local/share/deckpass/reports/` (open it from desktop mode). On Windows it is in `%LOCALAPPDATA%\Deckpass\reports\`.
 - **Changed your mind?** Open the `PARENT` tab under `SETTINGS`, then `PEOPLE` or `GAMES`, then `UNBLOCK`, then `SAVE + LOCK`.
 
@@ -105,9 +105,10 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 
 - **A view while you work.** You throw pots out on the patio, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
 - **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
+- **On a controller.** Shaping: the D-pad or stick moulds (a light push shapes slowly), **L** and **R** change the height, **LT** smooths, **A** or **RT** goes to painting, **Y** opens the ready shapes and trimmings. Painting: hold **A** and move to paint a line, **L** and **R** change the colour, **Y** the brush, **RT** moves on to firing (only **A** on **FIRE IT** lights the kiln). **X** or a left stick click undoes.
 - **Made by hand.** Every push leaves the clay a little uneven, so no two pots match. **SMOOTH** settles it.
 - **A cupboard that fills.** Stripe and dots brushes, more colours, wavy and spouted rims, paw feet, a stand and a second handle open as you fire pots. The free and infinite cheats open everything.
-- **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits. Auction day is an event on the calendar: the cat girl volunteers to call it and the cafe's visitors outbid each other. A newly picked day starts the following week. Whoever wins a pot grows fond of it: once the auction is over they talk about it, more warmly as the days pass.
+- **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits. Auction day is an event on the calendar: the cat girl volunteers to call it and the cafe's visitors outbid each other. Picking today's weekday never makes today an auction day: the first one is the following week. Whoever wins a pot grows fond of it: once the auction is over they talk about it, more warmly as the days pass.
 - **On the walls.** Kept pots also go up on display shelves between the cafe's windows and on the kitchen walls, newest first.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
 - **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
@@ -165,7 +166,7 @@ Open a visitor's card, and look round their cafe if they chose to share it.
 ![Recipes](docs/screens/recipes.png)
 ![Passport](docs/screens/passport.png)
 ![Achievements](docs/screens/awards.png)
-![Twelve ladders, 1 to 100 times](docs/screens/awards-ladders.png)
+![Fourteen ladders, 1 to 100 times](docs/screens/awards-ladders.png)
 ![A visitor's cafe record](docs/screens/record.png)
 
 ### Walk around, sit and order
@@ -194,7 +195,7 @@ Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the co
 
 ### Throwing and breaking things
 
-Walking about in any view, **TAKE CUP** off a table and **THROW** it (X, L1, R1 or a click). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ROUGH PLAY** switch in SETTINGS, which a child's account can only use with a parent's say-so.
+Walking about in any view, **TAKE CUP** off a table and **THROW** it (X or a click, and L1 or R1 except in the free camera, where they are the lift). Aim roughly at a window or the bakery case and it finds it: the glass shatters with a crash, shards fly and settle on the floor, and you can **TAKE GLASS** and throw that too. Everyone is shocked and says so (the cat girl goes **EEEK!**). A cup that hits someone gets a word from them. New cups turn up after half a minute, and the windows and case are mended the next time you come in. It follows the **ROUGH PLAY** switch in SETTINGS, which a child's account can only use with a parent's say-so.
 
 ### Chess on the patio
 
@@ -240,7 +241,7 @@ What you send to be included comes under the project's [license](LICENSE.md) (se
 
 ### Controller
 
-The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
+The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is much the same all through the game (the pottery has its own, on the **POTTERY** tab of the map): **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it (at the pottery wheel it leaves). The triggers (**LT** and **RT**, or **L2/R2**, **ZL/ZR**) are used only at the pottery. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, pottery, the telescope, the guest book, journal and dates, music, closet and the other menus.
 
 **Everything works from a controller:**
 - **CUSTOM** (the cafe): **View/Back** steps through the furniture one piece at a time, even where pieces overlap.
@@ -298,11 +299,11 @@ Be nice and it takes to you: the **ACTIVITY** page's **MOMENTS** view shows how 
 
 ![Arranging the patio from above](docs/screens/porch-custom.png)
 
-If you share your cafe on your profile card, your patio goes with it: a visitor's card gets a **PATIO** button, where their patio can be walked and sat in. Nothing can be ordered, rearranged or broken there.
+If you share your cafe on your profile card, your patio goes with it: **THEIR CAFE** on a visitor's card has a **PATIO** button, where their patio can be walked and sat in. Nothing can be ordered, rearranged or broken there.
 
 ### Settings
 
-**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER** and **DEBUG** (plus **DEMO** in a demo run). On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps.
+**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER**, **TIME** (real time or a fast day cycle) and **DEBUG** (plus **DEMO** in a demo run). Every tab also has the **ROUGH PLAY** switch, and **ADD TO STEAM** when it is offered. On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps.
 
 ![Behind the SETTINGS button](docs/screens/settings.png)
 ![The sound switches](docs/screens/sound.png)
@@ -313,7 +314,7 @@ While walking about, the sticks (or the arrow keys, with A and D to turn) move y
 
 ### Customer mode
 
-**CUSTOMER**, above QUIT on the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, ring your table's bell, and you are handed a menu card: four drinks and four bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the patio gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
+**CUSTOMER**, above QUIT on the main screen (HD look), walks you in through the door in the free camera as a guest and not as the boss. The waitress welcomes you; go up to a free chair, **SIT DOWN**, ring your table's bell, and you are handed a menu card: four drinks and five bakes, a picture and a line about each, and a special of the day. Pick with the D-pad or a click, or put the card down to look around. When it arrives, you pay from your own wallet (on the house if you are short), and take it in four sips or bites: the cup drains, or the bake loses a bite each time. Leaving from the patio gets you waved off. It is the start of a fuller visit. There is no real money anywhere in Deckpass, and there never will be.
 
 ### Payday
 
@@ -437,9 +438,9 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
 - **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Just for shits and giggles: no real people were harmed in the making of this mindless mouse-dragging fun.
 - **Cafe activity:** the guest book's `ACTIVITY` page counts how often each character has been picked up and dropped. Parents can see a child's from the play time screen. It stays on this device.
-- **Dress up:** the `CLOSET` has 20 hair styles, 20 hair colours, 25 kinds of headwear, glasses, outfits, shoes, ears, wings and other things for your back, and 16 borders for your profile picture, bought with the same coins. Skin tones are free. Trying things on costs nothing.
+- **Dress up:** the `CLOSET` has 20 hair styles, 20 hair colours, 34 kinds of headwear, glasses, outfits, shoes, ears, wings and other things for your back, and 15 borders for your profile picture, bought with the same coins. Skin tones are free. Trying things on costs nothing.
 - **Walk around inside:** the `CAMERA` button (HD graphics only) gives you third person, first person and a free camera while the cafe carries on, still in the HD-2D look. You can also `WALK IN` to a cafe you visit from someone's card.
-- **Make it yours:** 13 tables, 11 plants, 13 decorations, 10 chair colours, 10 floors, 10 walls, 7 curtain colours (or none), 8 lamp colours, 10 paints and 10 things for the counter, all bought with coins you earn in the game.
+- **Make it yours:** 13 tables, 11 plants, 22 decorations, 10 chair colours, 10 floors, 10 walls, 7 curtain colours (or none), 8 lamp colours, 10 paints and 10 things for the counter, all bought with coins you earn in the game.
 - **Built-in cheats:** for people who don't care about gaming ethically. Free mode, infinite coins, big heads and more. A child's account only gets them if a parent allows it, and never gets mods or plugins.
 - **A doorman with attitude:** he glares, smirks and tells strangers they shall not pass.
 - **A cafe with a life of its own:** visitors blink, hop, hum, nod off, chat across the table and get up to order. Everything they say is written into the game, never typed by a stranger.
@@ -457,7 +458,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** a book of blank pages you turn. Every achievement, cafe stamp and constellation you unlock becomes a sticker, and you stick it on any page, wherever you like. Drag it into place with the mouse or a finger (drag it back to the tray to peel it off), or use a controller. Your pages stay on your device.
-- **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder; 10, 25, 40, 60, 90 and 200 for the six of the star map), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.

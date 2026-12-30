@@ -1953,6 +1953,9 @@ class RoamScreen(View):
         if self.may_punch():
             a, x, l, r = (self.app.button_name(n) for n in "axlr")
             hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   PUNCH: {x}, {l}, {r}   " + self.way
+        if isinstance(self.mayhem.held, dict) and self.offers():     # one of your pots: X is its first offer
+            a, x = (self.app.button_name(n) for n in "ax")
+            hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   {x}: {self.offers()[0][0]}   " + self.way
         if self.mode == "free":
             up, down = self.app.button_name("r"), self.app.button_name("l")
             keys = self.app.pad_kind() == "keyboard"

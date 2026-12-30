@@ -1051,7 +1051,9 @@ class App:
         self.guests.forget(guest_id)
         self.save_guests()
         self.turn_away()
-        self.say("BLOCKED. UNBLOCK IN PARENT CONTROLS")
+        d = self.me.data
+        away = d["hide_parent"] and d["role"] == "adult" and not d["child"]       # as the PARENT tab is
+        self.say("BLOCKED. TO UNDO, SHOW PARENT IN PROFILE" if away else "BLOCKED. UNBLOCK IN PARENT CONTROLS")
 
     def collect(self):
         """Seat anyone the passing helper has brought in."""
@@ -1432,7 +1434,9 @@ class App:
         if self.screens or isinstance(self.screen, PickerScreen):
             return
         if self.news and time.monotonic() >= self.message_until:
-            self.say(self.news.pop(0))
+            words = self.news.pop(0)
+            if words != "SOMEONE IS AT THE GATE" or self.guests.at_gate():     # not once all are let in
+                self.say(words)
         if self.scene:
             self.scene -= 1
         elif self.turned and self.screen is self.home:
@@ -1482,7 +1486,9 @@ class App:
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             # along the bottom, clear of cards; above the toolbar while arranging
-            y = 346 if isinstance(self.screen, ArrangeScreen) and not self.screens else 379
+            # a friend's cafe keeps its BACK, WALK IN and PATIO buttons down there too
+            raised = isinstance(self.screen, (ArrangeScreen, cafe_screens.VisitScreen)) and not self.screens
+            y = 346 if raised else 379
             if self.screen is self.home and not self.screens and self.guests.at_gate():
                 y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
