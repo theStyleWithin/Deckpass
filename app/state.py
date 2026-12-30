@@ -394,6 +394,7 @@ def default_state():
 BEHIND = ("plant", "palm", "flowers", "cactus", "bonsai", "fern", "sunflower", "tulips", "bamboo", "blossom",
           "lamp", "clock", "globe", "easel", "bear", "records", "telescope", "aquarium",
           "snowman", "pine", "birdhouse", "scarecrow", "surfboard")
+WAY, WAY_Y = (58, 166), 131          # no table this far off the middle and this far back: the walkways
 BEHIND_Y = 40                       # this far back, or further, is behind the counter
 
 
@@ -411,6 +412,16 @@ def settle(kind, x, y, before=None):
             y = BEHIND_Y if before is not None and y < before else front
         return max(low, min(bottom, y))
     return min(bottom, max(front, y))
+
+
+def keep_way(kind, x, y):
+    """A table never stands where it would close the way round either end of the counter."""
+    off = abs(x - 320)
+    if ITEMS[kind][6] != "tables" or y >= WAY_Y or not WAY[0] < off < WAY[1]:
+        return x, y
+    if WAY[1] - off <= WAY_Y - y:               # the shorter way out: towards the wall, or forward
+        return 320 + (WAY[1] if x > 320 else -WAY[1]), y
+    return x, WAY_Y
 
 
 def bounds(kind, x=None, behind=True):
@@ -435,7 +446,8 @@ def clamp_piece(p):
     x0, x1, _, _ = bounds(p["kind"])
     x = min(x1, max(x0, p["x"]))
     paint = p.get("paint", 0)
-    return with_turn({"kind": p["kind"], "x": x, "y": settle(p["kind"], x, p["y"]),
+    x, y = keep_way(p["kind"], x, settle(p["kind"], x, p["y"]))
+    return with_turn({"kind": p["kind"], "x": x, "y": y,
                       "paint": paint % PAINTS if isinstance(paint, int) else 0}, p)
 
 
@@ -574,7 +586,7 @@ class Cafe:
             if y != p["y"]:
                 y = base + round((y - base) / GRID) * GRID
         x = int(min(x1, max(x0, x)))
-        p["x"], p["y"] = x, int(settle(p["kind"], x, y, p["y"]))
+        p["x"], p["y"] = keep_way(p["kind"], x, int(settle(p["kind"], x, y, p["y"])))
         if partner is not None:
             self.pieces[partner]["x"], self.pieces[partner]["y"] = 640 - p["x"], p["y"]
 
@@ -587,7 +599,7 @@ class Cafe:
                 if not any(abs(x - q["x"]) < half + ITEMS[q["kind"]][2] and
                            abs(y - q["y"]) < min(height, ITEMS[q["kind"]][3])
                            for q in self.pieces):
-                    return x, y
+                    return keep_way(kind, x, y)
         return max(x0, 192), min(y1, 176)
 
     def add(self, kind):

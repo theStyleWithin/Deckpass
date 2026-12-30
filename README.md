@@ -364,6 +364,8 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty takes a break out on the patio. He likes his own company: go looking down the right arm of the deck, by the furthest table, and expect him to grumble if you bother him. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
 
+**Walkways:** tables can't be placed where they would close the way round either end of the counter, so you can always get to the kitchen.
+
 **Room at the back:** past either end of the counter, tables and furniture can go right up to the back wall. Tall plants and smaller tall ornaments can also go behind the counter, which hides their lower half.
 
 **Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
