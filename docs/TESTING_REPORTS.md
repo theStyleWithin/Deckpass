@@ -10,6 +10,10 @@ See also the [passing diary](PASSING_DIARY.md) and the [VirusTotal history](SCAN
 
 ![Final test results: 37 fixed, 1 reduced, 5 open or left as is](screens/final-results.png)
 
+## Round 2, before release
+
+Started 30 December 2026, while the tester tries the final build. The testers from round 1 go through the game again, and two new agents, an investigator and a planner, research the one virus scanner flag. Results are added here as they come in. There may be no way to clear the flag, and nothing will be hidden or disguised to try.
+
 ## VirusTotal, final build
 
 | Found | State |
