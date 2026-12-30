@@ -19,6 +19,8 @@ result is written down here, flags included, and the source is public.
 | AppImage `d5bc67e8` | Pinned that launcher, with a checksum | 1/65: Microsoft |
 | AppImage `e1a9c49c` | DEBUG slimmed: no system log, no other program | 1/60: Microsoft |
 | AppImage `96a0a7e7` | DEBUG switches itself off after 10 minutes | **0/64** |
+| AppImage `370b5f4e` | Cafe features only: constellations, passport stamps, decorating, the cast's reactions | **Clean** (reported by the tester; count not noted) |
+| AppImage `82234a41` | Cafe features only: the sticker passport, layer order behind the counter | **0/58** |
 
 ## What it shows
 

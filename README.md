@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on.
+**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on, and [a report from you helps](#passing-didnt-work-send-a-report). The history so far is in the [passing diary](docs/PASSING_DIARY.md).
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -216,6 +216,18 @@ Each device logs only itself, into one small compressed file named after it (`de
 
 ![The DEBUG tab](docs/screens/debug.png)
 
+### Passing didn't work? Send a report
+
+Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs the next version:** the 0.1.0 download does not have this DEBUG mode.
+
+1. Put the two devices near each other with Bluetooth on, and start Deckpass on **both**.
+2. On **both**, open **SETTINGS > DEBUG** and switch it on.
+3. Leave them alone for ten minutes. DEBUG switches itself off.
+4. On each device, find the log: a file called `debug-log...txt.gz` in `~/.local/share/deckpass/` (Flatpak: `~/.var/app/io.github.theStyleWithin.Deckpass/data/deckpass/`, Windows: `%LOCALAPPDATA%\Deckpass`). On Linux and Steam Deck it is a hidden folder: in the file manager, press **Ctrl+H** to see it.
+5. [Open a new issue](https://github.com/theStyleWithin/Deckpass/issues/new), attach both logs, and say what the two devices are, whether they passed each other, and anything odd you saw (such as a Bluetooth popup).
+
+Issues are public, so attach only the log files, and nothing else from that folder: the other files there hold your profile and saves. If you only have one device, its log still helps.
+
 ### Controller
 
 The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
@@ -252,7 +264,7 @@ There is no back button while walking about, so a stray press of B cannot throw 
 
 #### The telescope
 
-A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and six constellations to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
+A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and all 88 real constellations, drawn from the real positions of their stars. Aim at one and its lines and name appear; the ones you find stay drawn, are counted and earn a sticker for your passport, and a little arrow at the edge of the view points to the nearest one still to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
 
 ![Finding a constellation](docs/screens/telescope.png)
 
@@ -303,7 +315,7 @@ On your feet, in first or third person, you can jump: **A** or Space. Hold it fo
 
 ### Letting off steam
 
-Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: patio visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go: drag them with the mouse, or click the left stick (Z), carry them with the D-pad and press A. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: patio visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
 
 **Don't like the rough stuff?** **SETTINGS** has a **ROUGH PLAY** switch for punching, lifting, throwing and smashing. Anyone can turn it off.
 
@@ -351,7 +363,7 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Lounge and arcade:** a couch and a lounge chair, and an arcade corner with pinball, a claw machine, air hockey and a racing cabinet, all under DECOR. A new cafe starts with two tables a side.
 
-**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. People you really pass always come first, and only they get the little handheld floating over their heads.
+**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. Put a plant or ornament in front of a chair indoors and they won't sit there: the next one in asks who put it in the way, the cat girl comes over, apologises and bows, and then they either take a spare seat or head home, as their character would (grumpy Otto usually goes, sunny Pip usually stays). People you really pass always come first, and only they get the little handheld floating over their heads.
 
 ![The cafe's own regulars have dropped in](docs/screens/townsfolk.png)
 
@@ -362,7 +374,11 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 ![Looking round the cafe in 3D](docs/screens/look-3d.png)
 ![Looking round the patio in 3D](docs/screens/look-3d-patio.png)
 
-**Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
+**Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty takes a break out on the patio. He likes his own company: go looking down the right arm of the deck, by the furthest table, and expect him to grumble if you bother him. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
+
+**Walkways:** tables can't be placed where they would close the way round either end of the counter, so you can always get to the kitchen.
+
+**Room at the back:** past either end of the counter, tables and furniture can go right up to the back wall. Tall plants and smaller tall ornaments can also go behind the counter, which hides their lower half.
 
 **Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
 
@@ -424,8 +440,8 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
-- **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
-- **Achievements:** 76 to unlock. Twenty for passing people and building your cafe, and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Cafe passport:** a book of blank pages you turn. Every achievement, cafe stamp and constellation you unlock becomes a sticker, and you stick it on any page, wherever you like. Move it or peel it off again any time, by mouse, touch or controller. Your pages stay on your device.
+- **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
@@ -545,3 +561,7 @@ See the [design doc](docs/DESIGN.md). Newer mockups and decisions are in the [de
 ## License
 
 [REE Open Source License 2.0](https://github.com/theStyleWithin/REE-Open-Source-License-REE-1.0-). Third-party software used by Deckpass keeps its own license. The pixel letters are from font8x8_basic by Daniel Hepper, which is in the public domain.
+
+**Star chart:** the constellation data in `app/sky_data.py` comes from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD 3-Clause licence (full text in that file).
+
+**Controller list:** `app/gamecontrollerdb.txt` comes from [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), zlib licence (in that file).
