@@ -179,17 +179,6 @@ def chessboard():
     return _art("chessboard", 48, 22, draw)
 
 
-def crate_and_mug():
-    """What the off-duty doorman rests his drink on."""
-    def draw(s):
-        s.fill(INK, (2, 8, 24, 20)); s.fill((158, 108, 62), (4, 10, 20, 16))
-        for y in (14, 20):
-            s.fill((112, 74, 44), (4, y, 20, 2))
-        s.fill(INK, (9, 0, 10, 10)); s.fill((244, 240, 232), (10, 1, 8, 8)); s.fill(INK, (18, 3, 4, 4))
-        s.fill((96, 60, 40), (11, 2, 6, 2))
-    return _art("break crate", 28, 28, draw)
-
-
 def diary():
     """A fat red journal with a ribbon and a pencil: hard to miss."""
     def draw(s):
@@ -596,7 +585,13 @@ class PorchScreen(roam.RoamScreen):
                 if state.porch_item(p["kind"])[6] == "tables"]
 
     def ledges(self):
-        return [(hop.TABLE_TOP, lambda x, z, at=at: math.hypot((x - at[0]) / 44, (z - at[1]) / 22) < 1) for at in self.tables()]
+        out = [(hop.TABLE_TOP, lambda x, z, at=at: math.hypot((x - at[0]) / 44, (z - at[1]) / 22) < 1) for at in self.tables()]
+        for p in self.plan()["pieces"]:
+            if state.porch_item(p["kind"])[6] != "tables" and p["kind"] in state.ITEMS:
+                found = solid.obstacle(dict(p, plan_y=999))     # no counter out here to keep a way round
+                if found:
+                    out.append(found)
+        return out
 
     def around(self, x, z):
         for tx, tz in self.tables():
@@ -1502,8 +1497,8 @@ class PorchScreen(roam.RoamScreen):
                 self.pestered = None
             image = hd.made(*hd.figure(man, cap=hat, mood="fierce" if near else
                                        "happy" if self.app.tick % 300 < 90 else "", crossed=near))
-            crate = crate_and_mug()
-            out.append((RESTING[0] + 24, RESTING[1] + 8, [part(crate, 20)]))
+            at = RESTING[0] + 24, RESTING[1] + 8
+            out.append((*at, solid.Crate(self, *at, (0, 1))))
             out.append((*RESTING, [part(image, image.get_height() / 27 * roam.UNIT)]))
         cup = self.app.floor.served.get(floor.YOU)
         chair = art.CHAIRS[plan["styles"]["chairs"]]
@@ -1518,7 +1513,7 @@ class PorchScreen(roam.RoamScreen):
                 out.append(self.stood(kind, x, z, part(image, tall), roam.X0 + 20, roam.X1 - 20, p.get("turn")))
                 continue
             n += 1
-            parts = [part(image, tall)]
+            parts = []
             if n == CHESS and not self.guest:
                 parts += [part(chessboard(), 21, 0, 27), sprite(hd.served("COFFEE"), 28, 24, 33)]
             else:
@@ -1542,7 +1537,7 @@ class PorchScreen(roam.RoamScreen):
                 parts.append(sprite(hd.served(person["order"]), 28, -14, 33))
                 if math.dist((self.x, self.z), (seat_x, z)) < 90:
                     says.append((seat_x, z, 68, None, (said := townsfolk.lines(key))[self.app.tick // 150 % len(said)]))
-            out.append((x, z, parts))
+            out.append((x, z, solid.Table(self, x, z, image, kind, parts)))
         out.append((*STEPS, solid.Box(self, *STEPS, signpost(), 56, solid.DEPTH["signpost"], (0, 1))))
         if self.potting():
             out.append((*SHELF, solid.Box(self, *SHELF, pot_shelf(self.shelf_pots()[-6:]), 62, solid.DEPTH["potshelf"], (0, 1))))

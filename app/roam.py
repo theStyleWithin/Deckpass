@@ -45,6 +45,7 @@ X0, X1, Z0, Z1 = 12, 628, 50, 420
 TALL = 180                      # wall height
 FLOOR_DEEP = 454                # where the front wall stands, with the door in it
 COUNTER_Z, COUNTER_X, COUNTER_HIGH = 92, (240, 400), 40
+COUNTER_BACK, COUNTER_FRONT = 76, 110        # its two long faces: a block you walk round
 SIDE_WINDOWS = (110, 340)       # where the two go along a side or front wall, of its 640
 CALENDAR_AT = 262               # and where the calendar hangs on the left one, between them
 TURN = math.radians(1.5)        # the floor is turned in steps this big
@@ -74,7 +75,7 @@ def far(y):
 def unfar(z):
     """The other way: where on the plan a place on the walked floor is."""
     return z if z <= COUNTER_Z else COUNTER_Z + (z - COUNTER_Z) / DEEP
-STAFF_AT = ((250, 76), (390, 76), (320, 70))
+STAFF_AT = ((250, 68), (390, 68), (320, 62))     # behind the counter's back face
 BEHIND, UP = 170, 108           # where the camera follows you from in third person
 SHOULDER = 46                   # and how far to your right, so you do not hide what is ahead
 
@@ -426,10 +427,12 @@ class RoamScreen(View):
     # ---- jumping ----------------------------------------------------------
     def ledges(self):
         """[(height, test)] for everything you can stand on: test(x, z) says whether you are over it."""
-        out = [(hop.COUNTER_TOP, lambda x, z: COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and abs(z - COUNTER_Z) < 14)]
+        out = [(hop.COUNTER_TOP, lambda x, z: COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and COUNTER_BACK <= z <= COUNTER_FRONT)]
         for p in self.cafe()[0]:
             if state.ITEMS[p["kind"]][6] == "tables":
                 out.append((hop.TABLE_TOP, lambda x, z, p=p: math.hypot((x - p["x"]) / 44, (z - p["y"]) / 22) < 1))
+            elif solid.obstacle(dict(p, plan_y=unfar(p["y"]))):
+                out.append(solid.obstacle(dict(p, plan_y=unfar(p["y"]))))
         return out
 
     def jump_about(self, dx, dz):
@@ -544,7 +547,7 @@ class RoamScreen(View):
         """The unbroken window, or the case, that a punch this way would reach."""
         if (not self.mayhem.case and fz < -.5 and 0 < self.z - COUNTER_Z <= 55
                 and COUNTER_X[1] - bakecase.WIDE - 8 <= self.x <= COUNTER_X[1] + 8):
-            at = self.x, COUNTER_Z + 3, COUNTER_HIGH * .6
+            at = self.x, COUNTER_FRONT, COUNTER_HIGH * .6
             return "case", at, (0, 1), bakecase.WIDE, None, None
         best = None
         for name, away, far in (("back", (0, 1), (Z0 - self.z) / fz if fz < -.3 else None),
@@ -731,7 +734,7 @@ class RoamScreen(View):
                         "left": (X0, Z0 + along), "right": (X1, Z0 + along)}[name]
                 targets.append((*spot, high))
         if not self.mayhem.case and self.z > COUNTER_Z:
-            targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_Z, COUNTER_HIGH * .5))
+            targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_FRONT, COUNTER_HIGH * .5))
         what = self.mayhem.held
         self.mayhem.throw(start, yaw, targets)
         self.flung(what)
@@ -1075,8 +1078,9 @@ class RoamScreen(View):
                 if far < 1:
                     nx, nz = (nx / far, nz / far) if far else (0, 1)
                     x, z = p["x"] + nx * 44, p["y"] + nz * 22
-        if COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and COUNTER_Z - 14 < z < COUNTER_Z + 14:
-            z = COUNTER_Z + (14 if z >= COUNTER_Z else -14)     # whichever side you are on
+        back, front = COUNTER_BACK - 4, COUNTER_FRONT + 4        # you have some thickness too
+        if COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and back < z < front:
+            z = front if z >= COUNTER_Z else back                   # whichever side you are on
         return x, z
 
     def cycle(self):
@@ -1343,32 +1347,58 @@ class RoamScreen(View):
             s.blit(pygame.transform.scale(strip, (W, 2)), (0, y))
 
     def counter(self, s):
+        """A solid block you walk round: a top, two long sides and two ends, a column of the view at a time."""
         cx, cz, h, yaw = self.view
         fx, fz = math.sin(yaw), -math.cos(yaw)
+        z0, z1 = COUNTER_BACK, COUNTER_FRONT
+        seen = None                                     # which side the last column showed, to ink the corners
         for u in range(0, W, 2):
             off = (u + 1 - W / 2) / LENS
             dx, dz = fx - fz * off, fz + fx * off
-            if not dz:
+            near, away, face = -1e9, 1e9, None          # where this ray goes into the block and comes out
+            for o, d, low, high, name in ((cx, dx, *COUNTER_X, "end"), (cz, dz, z0, z1, "long")):
+                if abs(d) < 1e-9:
+                    if not low <= o <= high:
+                        away = -1e9
+                    continue
+                a, b = sorted(((low - o) / d, (high - o) / d))
+                if a > near:
+                    near, face = a, name
+                away = min(away, b)
+            if near > away or away <= 4:
+                seen = None
                 continue
-            t = (COUNTER_Z - cz) / dz
-            x = cx + t * dx
-            if t <= 4 or not COUNTER_X[0] <= x <= COUNTER_X[1]:
+            if h > COUNTER_HIGH:                        # its top, from the far edge to the near one
+                back = self.horizon + LENS * (h - COUNTER_HIGH) / away
+                front = self.horizon + LENS * (h - COUNTER_HIGH) / max(near, 4)
+                y0, y1 = int(min(H, max(0, back))), int(min(H, max(0, front)))
+                x = cx + (max(near, 4) + away) / 2 * dx
+                s.fill((202, 148, 88) if x // 34 % 2 else (214, 162, 98), (u, y0, 2, y1 - y0))
+                s.fill(INK, (u, int(max(-2, min(H, back))), 2, 2))
+            if near <= 4:                               # the camera is right in it
                 continue
-            foot = self.horizon + LENS * h / t
+            foot = self.horizon + LENS * h / near
+            top = self.horizon + LENS * (h - COUNTER_HIGH) / near
+            x, z = cx + near * dx, cz + near * dz
             along = int(x - (COUNTER_X[1] - bakecase.WIDE))
-            if 0 <= along < bakecase.WIDE and cz > COUNTER_Z:       # the bakery case, seen from the front
-                top = self.horizon + LENS * (h - COUNTER_HIGH) / t
+            if face == "long" and 0 <= along < bakecase.WIDE and cz > z1:   # the bakery case, seen from the front
                 goods = bakecase.picture(bakecase.FULL if self.shown else self.app.chef.stock)
                 case = smash.broken_case(goods) if self.mayhem.case else goods
                 column = case.subsurface((along, 0, 1, bakecase.HIGH))
                 s.blit(pygame.transform.scale(column, (2, max(1, int(foot) - int(top)))), (u, int(top)))
-                continue
-            for high, deep, colour in ((COUNTER_HIGH, COUNTER_HIGH, (104, 62, 40) if x // 22 % 2 else (90, 52, 34)),
-                                       (COUNTER_HIGH, 8, (176, 122, 72)), (COUNTER_HIGH, 3, (222, 170, 104)),
-                                       (5, 5, (50, 30, 24))):
-                top = self.horizon + LENS * (h - high) / t
-                bottom = foot if deep == COUNTER_HIGH or high == 5 else top + LENS * deep / t
-                s.fill(colour, (u, int(top), 2, max(1, int(bottom) - int(top))))
+            else:
+                if face == "long":
+                    board = (104, 62, 40) if x // 22 % 2 else (90, 52, 34)
+                else:                                   # the ends catch less light
+                    board = (78, 46, 32) if z // 9 % 2 else (68, 40, 28)
+                for high, deep, colour in ((COUNTER_HIGH, COUNTER_HIGH, board), (COUNTER_HIGH, 8, (176, 122, 72)),
+                                           (COUNTER_HIGH, 3, (222, 170, 104)), (5, 5, (50, 30, 24))):
+                    edge = self.horizon + LENS * (h - high) / near
+                    bottom = foot if deep == COUNTER_HIGH or high == 5 else edge + LENS * deep / near
+                    s.fill(colour, (u, int(edge), 2, max(1, int(bottom) - int(edge))))
+            if face != seen:                            # a corner
+                s.fill(INK, (u, int(top), 2, max(1, int(foot) - int(top))))
+            seen = face
 
     def glow(self, s, x, z, up, size, colour):
         at = self.project(x, z, up)
@@ -1475,7 +1505,8 @@ class RoamScreen(View):
                 out.append(self.stood(kind, p["x"], back, part(hd.decor(kind, p["paint"], styles["lights"]), size),
                                       turn=p.get("turn")))
                 continue
-            parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
+            top = hd.made(*hd.table(kind, p["paint"]))
+            parts = [part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]
             mine = bool(self.seat) and abs(self.seat[0] - p["x"]) < 60 and abs(self.seat[1] - p["y"]) < 30
             parts.append(part(hd.bell(), 29, *self.swung(mine, 6)))
             table += 1
@@ -1504,7 +1535,7 @@ class RoamScreen(View):
                 if served:
                     sprite = hd.served(served)
                     parts.append(part(sprite, 28, side * 14, 33))
-            out.append((p["x"], p["y"], parts))
+            out.append((p["x"], p["y"], solid.Table(self, p["x"], p["y"], top, kind, parts)))
 
         # behind the counter
         if self.shown:
@@ -1723,6 +1754,11 @@ class RoamScreen(View):
     def stood(self, kind, x, z, part, left=80, right=560, turn=None):
         """A piece of decor as a thing to draw: boxy ones stand one way, the rest face you."""
         dx, up, image, tall = part
+        if kind in state.ITEMS and state.ITEMS[kind][6] == "plants":
+            return x, z, solid.Potted(self, x, z, image, tall, kind)
+        if kind == "gifts":
+            face = solid.facing(x, left, right) if turn is None else solid.FACES[turn]
+            return x, z, solid.Parcels(self, x, z, face)
         if kind in solid.SOFAS:
             colour = image.get_at((image.get_width() // 2, int(image.get_height() * .66)))[:3]
             face = solid.facing(x, left, right) if turn is None else solid.FACES[turn]
@@ -1733,6 +1769,10 @@ class RoamScreen(View):
             return x, z, [(dx, up, image, tall)]
         face = solid.facing(x, left, right) if turn is None else solid.FACES[turn]
         return x, z, solid.Box(self, x, z, image, tall, solid.DEPTH[kind], face)
+
+    def put_things(self, s, x, z, parts):
+        """What lies on a table, drawn once the table is."""
+        RoamScreen.put(self, s, x, z, parts)
 
     def put(self, s, x, z, parts):
         if callable(parts):
@@ -1858,7 +1898,7 @@ class RoamScreen(View):
             self.raise_up(things, high)
         behind = [t for t in things if (t[1] < COUNTER_Z) == front]
         ahead = [t for t in things if (t[1] < COUNTER_Z) != front]
-        if high and high in behind and COUNTER_X[0] - 10 < self.x < COUNTER_X[1] + 10 and abs(self.z - COUNTER_Z) < 16:
+        if high and high in behind and COUNTER_X[0] - 10 < self.x < COUNTER_X[1] + 10 and COUNTER_BACK - 2 <= self.z <= COUNTER_FRONT + 2:
             behind.remove(high)                 # stood on the counter, so drawn over it
             ahead.insert(0, high)
         for thing in behind:

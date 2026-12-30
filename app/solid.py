@@ -7,6 +7,7 @@ import math
 
 import pygame
 
+import state
 from art import INK
 from turns import FACES, facing, turn_of
 
@@ -201,6 +202,222 @@ class Chair(Piece):
             parts.reverse()
         for part in parts:
             part()
+
+
+class Parcels(Piece):
+    """The gifts: three wrapped boxes with ribbons, one stacked on the other two."""
+
+    def __init__(self, screen, x, z, face):
+        super().__init__(screen, x, z, face)
+
+    def parcel(self, u0, u1, deep, low, high, colour):
+        ribbon, mid = (250, 214, 112), (u0 + u1) / 2
+        self.box(u0, u1, -deep, deep, low, high, colour)
+        self.box(mid - 2.5, mid + 2.5, -deep - .8, deep + .8, low, high + .8, ribbon, False)
+
+    def __call__(self, s):
+        screen = self.screen
+        at = screen.project(self.x, self.z)
+        if not at or at[2] < (46 if screen.mode != "third" else screen.clear_to()):
+            return
+        shade = min(1, max(.5, 1.22 - at[2] / 620))
+        self.quad(((-30, -12, 0), (30, -12, 0), (30, 12, 0), (-30, 12, 0)), (26, 14, 20), False)
+        red = lambda: (self.parcel(-28, 0, 10, 0, 28, tint((206, 58, 74), shade)),
+                       self.parcel(-16, 7, 8, 28, 48, tint((88, 164, 100), shade)))
+        blue = lambda: self.parcel(3, 28, 9, 0, 21, tint((84, 132, 196), shade))
+        cx, cz = screen.view[:2]
+        for draw in sorted((red, blue), key=lambda d: -math.dist(self.at(-14 if d is red else 15, 0), (cx, cz))):
+            draw()
+
+
+class Crate(Piece):
+    """The crate the off-duty doorman rests his mug on."""
+
+    def __call__(self, s):
+        screen = self.screen
+        at = screen.project(self.x, self.z)
+        if not at or at[2] < (46 if screen.mode != "third" else screen.clear_to()):
+            return
+        shade = min(1, max(.5, 1.22 - at[2] / 620))
+        wood, slat = tint((158, 108, 62), shade), tint((112, 74, 44), shade)
+        self.quad(((-11, -10, 0), (11, -10, 0), (11, 10, 0), (-11, 10, 0)), (26, 14, 20), False)
+        for low, high, colour in ((0, 3, wood), (3, 4.5, slat), (4.5, 8, wood), (8, 9.5, slat), (9.5, 13, wood)):
+            self.box(-9, 9, -8, 8, low, high, colour, False)
+        self.box(-3, 3, -3, 3, 13, 20, tint((244, 240, 232), shade))
+        self.box(-2, 2, -2, 2, 20, 20.5, tint((96, 60, 40), shade), False)
+
+
+def ring(rx, rz, square=False):
+    """A flat shape about the middle: an oval of sixteen sides, or a rectangle."""
+    if square:
+        return [(-rx, -rz), (rx, -rz), (rx, rz), (-rx, rz)]
+    return [(rx * math.cos(n * math.pi / 8), rz * math.sin(n * math.pi / 8)) for n in range(16)]
+
+
+class Round(Piece):
+    """Shared by what is built from flat shapes stacked up: tables and pots."""
+
+    def __init__(self, screen, x, z):
+        super().__init__(screen, x, z, (0, 1))
+
+    def near_enough(self):
+        at = self.screen.project(self.x, self.z)
+        if not at or at[2] < (46 if self.screen.mode != "third" else self.screen.clear_to()):
+            return None
+        return min(1, max(.5, 1.22 - at[2] / 620))
+
+    def wall(self, low, high, bottom, top, colour):
+        """The sides between two shapes of the same number of corners, those you can see."""
+        for i in range(len(low)):
+            j = (i + 1) % len(low)
+            (au, av), (bu, bv) = top[i], top[j]
+            mu, mv = (au + bu) / 2, (av + bv) / 2
+            wide, deep = max(abs(u) for u, _ in top), max(abs(v) for _, v in top)
+            out = (mu / (wide * wide), mv / (deep * deep))
+            if not self.seen(mu, mv, out):
+                continue
+            facing_us = out[1] / (math.hypot(*out) or 1)
+            self.quad(((low[i][0], low[i][1], bottom), (low[j][0], low[j][1], bottom), (bu, bv, high), (au, av, high)),
+                      tint(colour, .72 + .22 * facing_us), False)
+
+    def lid(self, shape_, up, colour, edge=True):
+        if self.screen.view[2] > up:
+            self.quad([(u, v, up) for u, v in shape_], colour, edge)
+
+
+SQUARE_TOPS = ("square", "bench", "cloth", "picnic", "gold", "night")
+TOP, THICK = 32, 5          # how high a table stands, and how thick its top is
+_looks = {}
+
+
+class Table(Round):
+    """A table with a real top, rim, stem and foot, wearing its own picture's surface."""
+
+    def __init__(self, screen, x, z, image, kind, items=()):
+        super().__init__(screen, x, z)
+        self.image, self.kind, self.items = image, kind, items
+
+    def look(self):
+        if self.image not in _looks:
+            if len(_looks) > 100:
+                _looks.clear()
+            box = self.image.get_bounding_rect()
+            mid = self.image.get_width() // 2
+            face = self.image.subsurface((box.x + 1, box.y + 1, box.w - 2, int(box.h * .54))).copy()
+            _looks[self.image] = (face, *(self.image.get_at((mid, box.y + int(box.h * k)))[:3]
+                                          for k in (.64, .78, .93)),
+                                  pygame.transform.average_color(face, consider_alpha=True)[:3])
+        return _looks[self.image]
+
+    def __call__(self, s):
+        screen = self.screen
+        shade = self.near_enough()
+        if shade is None:
+            return
+        face, rim, stem, foot, plain = self.look()
+        rim, stem, foot, plain = (tint(c, shade) for c in (rim, stem, foot, plain))
+        square = self.kind in SQUARE_TOPS
+        top = ring(33, 22, square) if square else ring(35, 25)
+        self.lid(ring(26, 17), 0, (26, 14, 20), False)
+        if self.kind == "barrel":
+            body = ring(23, 17)
+            self.wall(body, TOP - THICK, 0, body, stem)
+            for up in (6, 18):
+                self.wall(body, up + 3, up, body, (52, 44, 48))
+        else:
+            base = ring(14, 10)
+            self.wall(base, 3, 0, base, foot)
+            self.lid(base, 3, tint(foot, 1.15))
+            post = ring(5, 4)
+            self.wall(post, TOP - THICK, 3, post, stem)
+        self.wall(top, TOP, TOP - THICK, top, rim)
+        if screen.view[2] > TOP:
+            points = [screen.project(*self.at(u, v), TOP) for u, v in top]
+            if all(p and p[2] > 8 for p in points):
+                self.surface(screen.picture, face, plain, [(p[0], p[1]) for p in points], shade)
+        if self.items:
+            screen.put_things(s, self.x, self.z, self.items)
+
+    def surface(self, s, face, plain, points, shade):
+        """The picture of the table top, laid over its shape."""
+        pygame.draw.polygon(s, plain, points)
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        left, top = int(min(xs)), int(min(ys))
+        wide, high = int(max(xs)) - left + 1, int(max(ys)) - top + 1
+        if 2 <= wide <= 700 and 2 <= high <= 500:
+            skin = pygame.transform.scale(face, (wide, high)).convert_alpha()
+            lit = int(255 * shade)
+            skin.fill((lit, int(lit * .95), int(lit * .9)), special_flags=pygame.BLEND_RGB_MULT)
+            mask = pygame.Surface((wide, high), pygame.SRCALPHA)
+            pygame.draw.polygon(mask, (255, 255, 255, 255), [(x - left, y - top) for x, y in points])
+            skin.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+            s.blit(skin, (left, top))
+        pygame.draw.polygon(s, INK, points, 1)
+
+
+POT_ROWS = {"succulent": 11, "bonsai": 13, "blossom": 12, "palm": 13}
+
+
+class Potted(Round):
+    """A plant: a real pot, with the leaves standing in it and turning to face you."""
+
+    def __init__(self, screen, x, z, image, tall, kind):
+        super().__init__(screen, x, z)
+        self.image, self.tall, self.kind = image, tall, kind
+
+    def __call__(self, s):
+        screen = self.screen
+        shade = self.near_enough()
+        if shade is None:
+            return
+        box = self.image.get_bounding_rect()
+        rows = min(POT_ROWS.get(self.kind, 15), box.h - 4)
+        per = self.tall / self.image.get_height()
+        rim_row = box.bottom - rows + 2
+        wide = self.image.subsurface((0, rim_row, self.image.get_width(), 1)).get_bounding_rect().w
+        radius, high = max(8, wide * per / 2), (rows - 1) * per * .9
+        colour = tint(self.image.get_at((self.image.get_width() // 2, box.bottom - 5))[:3], shade)
+        low, top = ring(radius * .72, radius * .6), ring(radius, radius * .84)
+        lip = ring(radius + 2, radius * .84 + 2)
+        self.lid(ring(radius + 1, radius * .7), 0, (26, 14, 20), False)
+        self.wall(low, high - 4, 0, top, colour)
+        self.wall(lip, high, high - 4, lip, tint(colour, 1.18))
+        self.lid(lip, high, tint(colour, 1.28))
+        self.lid(ring(radius - 3, radius * .84 - 3), high + .1, tint((74, 52, 40), shade), False)
+        where = screen.project(self.x, self.z, high - 1)
+        if where and where[2] > 20:
+            leaves = self.image.subsurface((0, 0, self.image.get_width(), rim_row - 1))
+            size = screen.lens / where[2]
+            h = int((rim_row - 1) * per * size)
+            if 2 <= h <= 1100:
+                big = pygame.transform.scale(leaves, (max(1, leaves.get_width() * h // leaves.get_height()), h))
+                lit = int(255 * shade)
+                big.fill((lit, int(lit * .95), int(lit * .9)), special_flags=pygame.BLEND_RGB_MULT)
+                s.blit(big, big.get_rect(midbottom=(int(where[0]), int(where[1]))))
+
+
+def footing(kind, turn):
+    """(half width, half depth) of floor a piece takes up, for walking round it. None for what you walk over."""
+    name, _, half, *_, category = state.ITEMS[kind]
+    if kind in state.RUGS or kind == "catbed" or category == "tables":
+        return None
+    if category == "plants":
+        return 13, 10
+    if kind in SOFAS:
+        wide, deep = SOFAS[kind][0], 14
+    else:
+        wide, deep = min(half, 18), min(DEPTH.get(kind, 20) / 2, 16)
+    return (deep, wide) if (turn or 0) % 2 else (wide, deep)
+
+
+def obstacle(piece):
+    """A ledge nothing can climb: (height, test), or None. Never in the way round the counter."""
+    x, y = piece["x"], piece.get("plan_y", piece["y"])
+    feet = footing(piece["kind"], piece.get("turn"))
+    if not feet or state.keep_way("oak", x, y) != (x, y):
+        return None
+    rx, rz = feet
+    return 999, lambda px, pz, x=x, z=piece["y"]: ((px - x) / (rx + 5)) ** 2 + ((pz - z) / (rz + 4)) ** 2 < 1
 
 
 # ---- turning ----------------------------------------------------------------
