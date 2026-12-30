@@ -33,7 +33,7 @@ python3 tools/passing_stress.py 500 7
 | The Bluetooth service restarts | Both advertise and pass again |
 | The signal keeps dropping | Each retry waits longer, up to two minutes |
 
-**What this does not show:** anything about real Bluetooth hardware. The game's own side holds up here, so the open problems are most likely in how real devices and their Bluetooth services behave. That is what your logs are for.
+**What this does not show:** anything about real Bluetooth hardware. The pretend Bluetooth behaves the way the game expects a real one to, and that expectation may itself be wrong. So this checks the game's logic, not its assumptions about your hardware. That is what your logs are for.
 
 ## Virus scanner flags
 
