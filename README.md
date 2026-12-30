@@ -242,6 +242,12 @@ What you send to be included comes under the project's [license](LICENSE.md) (se
 
 The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
 
+**Everything works from a controller:**
+- **CUSTOM** (the cafe): **View/Back** steps through the furniture one piece at a time, even where pieces overlap.
+- **Guest book:** **Y** steps through every button, so a sticker can be reached wherever it sits.
+- **Music player:** **-10 SEC** and **+10 SEC** skip within your own songs, on formats that can be skipped (not WAV).
+- **Other pads:** a bundled list covers many pads the game would not otherwise know, and it says so if it still can't read one. A slightly drifting stick is ignored.
+
 ![The controller screen](docs/screens/controller.png)
 ![The button map](docs/screens/button-map.png)
 
@@ -450,7 +456,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
-- **Cafe passport:** a book of blank pages you turn. Every achievement, cafe stamp and constellation you unlock becomes a sticker, and you stick it on any page, wherever you like. Move it or peel it off again any time, by mouse, touch or controller. Your pages stay on your device.
+- **Cafe passport:** a book of blank pages you turn. Every achievement, cafe stamp and constellation you unlock becomes a sticker, and you stick it on any page, wherever you like. Drag it into place with the mouse or a finger (drag it back to the tray to peel it off), or use a controller. Your pages stay on your device.
 - **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
