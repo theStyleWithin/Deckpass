@@ -26,7 +26,7 @@ DOES = {
     "chess": {"start": "LEAVE THE BOARD", "a": "PICK / PUT A PIECE", "b": "LET GO, THEN BACK", "x": "TAKE BACK",
               "ls_move": "MOVE ON THE BOARD", "dpad": "MOVE ON THE BOARD"},
     "arrange": {"a": "PICK UP, PUT DOWN", "b": "CANCEL, THEN DONE", "x": "STORE", "y": "PAINT", "l": "TAB/TURN BACK",
-                "r": "TAB/TURN ON", "start": "DONE", "back": "GRID (CAFE)", "ls": "UNDO", "rs": "MIRROR (CAFE)",
+                "r": "TAB/TURN ON", "start": "DONE", "back": "NEXT PIECE (CAFE)", "ls": "UNDO", "rs": "MIRROR (CAFE)",
                 "ls_move": "MOVE IT", "dpad": "MOVE IT"},
     "kitchen": {"a": "JUMP; CUSTOM: PICK UP", "b": "STOP; CUST: BACK OUT", "x": "USE, HIT; CUST: STORE",
                 "y": "CAMERA; CUSTOM: PAINT", "l": "FIST; CUST: LAST/TURN", "r": "FIST; CUST: NEXT/TURN",

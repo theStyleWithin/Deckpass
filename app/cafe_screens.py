@@ -696,6 +696,10 @@ class CafeScreen(View):
     def move(self, dx, dy):
         antics = self.app.antics
         if not antics.held:
+            here = self.focused()
+            if here and dy > 0 and here[1] in ("polish", "calendar"):     # down from the top row is the cafe sign
+                self.focus = next((i for i, b in enumerate(self.buttons) if b[1] == "me"), self.focus)
+                return
             return super().move(dx, dy)
         x, y = antics.held["at"]
         antics.motion((min(630, max(10, x + dx * 24)), min(390, max(10, y + dy * 24))), self.app.floor, self.app.tick)
@@ -996,8 +1000,12 @@ class ArrangeScreen(View):
         elif button in ("l", "r"):
             step = 1 if button == "r" else -1
             self.category, self.page = (self.category + step) % (len(CATEGORIES) - 1), 0
-        elif button in ("back", "ls", "rs"):
-            self.act({"back": "grid", "ls": "undo", "rs": "mirror"}[button])
+        elif button == "back" and not self.held:     # every piece in turn, however they overlap
+            pieces = [i for i, b in enumerate(self.buttons) if b[1] == "piece"]
+            if pieces:
+                self.focus = next((i for i in pieces if i > self.focus % len(self.buttons)), pieces[0])
+        elif button in ("ls", "rs"):
+            self.act({"ls": "undo", "rs": "mirror"}[button])
 
     def move(self, dx, dy):
         if self.held:
@@ -1578,7 +1586,9 @@ class BookScreen(View):
     def press(self, button):
         if self.holding() and button != "start":
             return self.passport.press(button)
-        if button == "a":
+        if button == "y" and self.buttons:          # every button in turn: stickers can sit anywhere
+            self.focus = (self.focus + 1) % len(self.buttons)
+        elif button == "a":
             View.press(self, button)
         elif button in ("b", "x", "start"):
             self.act("close")
