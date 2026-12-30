@@ -1358,7 +1358,8 @@ class PorchScreen(roam.RoamScreen):
 
     def put(self, s, x, z, parts):
         mine = self.mode == "third" and (x, z) == (self.x, self.z)
-        if not mine and self.hidden(x, z):
+        # the rails trim themselves at the cafe's edge; everything else is in front of it or behind
+        if not mine and not getattr(parts, "trims", False) and self.hidden(x, z):
             return
         if callable(parts):
             parts(s)
@@ -1376,8 +1377,29 @@ class PorchScreen(roam.RoamScreen):
                 pieces = max(1, round(math.dist(a, b) / 60))
             for i in range(pieces):
                 p, q = [(a[0] + (b[0] - a[0]) * k / pieces, a[1] + (b[1] - a[1]) * k / pieces) for k in (i, i + 1)]
-                out.append(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, lambda s, p=p, q=q: self.rail_length(s, p, q)))
+                length = lambda s, p=p, q=q: self.rail_length(s, p, q)
+                length.trims = True
+                out.append(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, length))
         return out
+
+    def in_sight(self, a, b):
+        """(from, to), each 0 to 1: the part of the line a-b that the cafe does not stand in front of. Or None."""
+        def seen(k):
+            return not self.hidden(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+
+        marks = [k / 8 for k in range(9)]
+        shown = [k for k in marks if seen(k)]
+        if not shown:
+            return None
+        ends = []
+        for k, step in ((shown[0], -1 / 8), (shown[-1], 1 / 8)):
+            out = k + step
+            if 0 <= out <= 1:                   # close in on where the wall's edge cuts it
+                for _ in range(7):
+                    half = (k + out) / 2
+                    k, out = (half, out) if seen(half) else (k, half)
+            ends.append(k)
+        return ends
 
     def rail_length(self, s, p, q):
         """Two balusters, a post and the top beam, in true perspective."""
@@ -1393,11 +1415,17 @@ class PorchScreen(roam.RoamScreen):
                 k = (near - far[i]) / (far[1 - i] - far[i])
                 ends[i] = tuple(ends[i][j] + (ends[1 - i][j] - ends[i][j]) * k for j in (0, 1))
         (a, b) = ends
+        span = self.in_sight(a, b)
+        if not span:
+            return
+        first, last = span
 
         def at(k, up):
             return self.project(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, up)
 
         def bar(k, wide, up, colour):
+            if not first <= k <= last:
+                return
             foot, head = at(k, 0), at(k, up)
             if foot and head and -60 < foot[0] < W + 60:
                 half = max(1.0, wide * roam.LENS / foot[2] / 2)
@@ -1408,7 +1436,7 @@ class PorchScreen(roam.RoamScreen):
         for k in (.33, .66):
             bar(k, 4, 32, baluster)
         bar(0, 8, 42, post)
-        beam = [at(0, 38), at(1, 38), at(1, 31), at(0, 31)]
+        beam = [at(first, 38), at(last, 38), at(last, 31), at(first, 31)]
         if all(beam):
             points = [(x, y) for x, y, _ in beam]
             pygame.draw.polygon(s, top, points)
@@ -1569,7 +1597,7 @@ class PorchScreen(roam.RoamScreen):
         if not (self.seat or self.guest) and tables:       # a little tag, so it is not mistaken for a menu
             jx, jz = tables[JOURNAL]
             at = self.project(jx + 22, jz, 62 + 3 * math.sin(tick / 12))
-            if at and 40 < at[2] < 420:
+            if at and 40 < at[2] < 420 and not self.hidden(jx + 22, jz):
                 says = says + [(jx + 22, jz, 60 + 3 * math.sin(tick / 12), None, "JOURNAL")]
         dark = {"night": 1.0, "sunset": .55, "sunrise": .4}.get(clock.phase(), .12)
         for x, z in tables:

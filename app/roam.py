@@ -1980,6 +1980,11 @@ class RoamScreen(View):
                 hint = f"SHE HEARD YOUR BELL   {self.app.button_name('b')}: STAND UP"
             else:
                 hint = f"PICK AND PRESS {self.app.button_name('a')}, OR CLICK   {self.app.button_name('b')}: STAND UP"
+        # long button names (PlayStation's) can run off both ends: say it in fewer words
+        for long, short in (("STICK OR ARROWS", "STICK"), ("   ", "  "), ("MOVE: STICK  ", "")):
+            if art.width(hint) <= 624:
+                break
+            hint = hint.replace(long, short)
         for label, colour, name, arg, x, y, w in self.seat_buttons():
             self.button(x, y, w, label, colour, name, arg, ink=INK if colour == GOLD else WHITE)
         if self.holding_card():
