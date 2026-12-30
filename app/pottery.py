@@ -59,7 +59,7 @@ SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring 
 
 
 def default():
-    return {"draft": None, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {}}
+    return {"draft": None, "two_hands": False, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {}}
 
 
 def needed(made, kind, key):
@@ -136,6 +136,7 @@ def cleaned(saved):
             if len(data["pots"]) >= MOST:
                 break
     data["draft"] = _pot(saved.get("draft"), used)
+    data["two_hands"] = saved.get("two_hands") is True      # shaping: one hand on the clay unless asked
     day, last = saved.get("day"), saved.get("last_auction")
     if type(day) is int and 0 <= day < len(DAYS):
         data["day"] = day

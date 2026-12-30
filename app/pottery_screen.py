@@ -28,6 +28,8 @@ SLOW, FAST = .12, .6                # widths a second: as a hold starts, and at 
 SPEED_UP = 1.2                      # seconds from SLOW to FAST
 EASE = 16.0                         # how quickly the drawn pot catches up with the clay
 BRUSH_PACE = (.25, .07)             # a held direction moves the brush sooner and faster than a menu
+MIDDLE, MOVED = 14, 6               # one hand: a press this near the middle waits for this much pull to pick a side
+DEAD = 10                           # and the hovering hand keeps its side this near the middle
 ARM = .4                            # seconds before FIRE IT takes a press, so a double one cannot fire
 LIMITS = ("AS WIDE AS IT GOES THERE", "AS NARROW AS IT GOES THERE", "AS TALL AS IT GOES", "AS SHORT AS IT GOES")
 KEYS = {"a": (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE), "l": (pygame.K_q,), "r": (pygame.K_e,)}
@@ -273,6 +275,8 @@ class PotteryScreen(View):
         self.on_buttons = False                         # painting: are the arrows on the buttons?
         self.more = False                               # shaping: the panel of ready shapes and trimmings
         self.undos, self.drag, self.page, self.shown = [], None, 0, None
+        self.side = 1                                   # which side of the pot a single hand works on
+        self.aim = None                                 # where it was pressed, while the side is still open
         self.flow = None                                # a button held down, still shaping
         self.held_box = None                            # the on-screen button the mouse holds
         self.stroke = None                              # A held down, still painting: the pot before it
@@ -382,6 +386,8 @@ class PotteryScreen(View):
 
     def tilt(self):
         """How far the stick is pushed, 1 for a D-pad or key: a light touch shapes slowly."""
+        if not self.app.stick_way:                      # a resting stick must not slow the D-pad or keys
+            return 1.0
         far = max((abs(pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)) / 32767 for pad in self.app.pads.values()),
                   default=0)
         return .4 + .6 * min(1.0, max(0.0, (far - .5) / .45)) if far > .4 else 1.0
@@ -514,6 +520,11 @@ class PotteryScreen(View):
     def touch_clay(self, pos):
         if self.view == "shape" and CLAY_AREA.collidepoint(pos):
             self.ring = self.ring_at(pos[1])
+            self.aim = None
+            if not self.data["two_hands"] and abs(pos[0] - CX) < MIDDLE:
+                self.aim = pos[0]                       # too near to say: the pull will
+            else:
+                self.side = 1 if pos[0] >= CX else -1
             self.drag = (abs(pos[0] - CX), self.snapshot())
         elif self.view == "paint" and self.brush_to(pos):
             self.drag = (tuple(pos), self.snapshot())
@@ -543,6 +554,8 @@ class PotteryScreen(View):
         if self.drag is None:
             if self.view == "shape" and not self.more and CLAY_AREA.collidepoint(pos):
                 self.ring = self.ring_at(pos[1])        # the hands show where a click or the wheel will push
+                if abs(pos[0] - CX) > DEAD:
+                    self.side = 1 if pos[0] > CX else -1
             if self.view == "paint":
                 if self.at(pos) is not None:
                     self.on_buttons = True
@@ -553,7 +566,13 @@ class PotteryScreen(View):
         last, before = self.drag
         if self.view == "shape":
             self.ring = self.ring_at(pos[1])
-            now = abs(pos[0] - CX)
+            if self.aim is not None:
+                if abs(pos[0] - self.aim) < MOVED:
+                    return
+                self.side = 1 if pos[0] > self.aim else -1
+                last, self.aim = max(0, self.side * (self.aim - CX)), None
+            # one hand keeps its side: carried past the middle it stops there, rather than widening again
+            now = abs(pos[0] - CX) if self.data["two_hands"] else max(0, self.side * (pos[0] - CX))
             if now != last:                             # pull outwards to widen, push in to narrow
                 pottery.push(self.draft(), self.ring, (now - last) / (TALL * WIDE))
                 self.limit("wider", now - last)
@@ -605,6 +624,7 @@ class PotteryScreen(View):
     # ---- buttons --------------------------------------------------------------
     def move(self, dx, dy):
         if self.view == "shape" and not self.more:
+            self.side = 1                               # arrows: right is out, so the hand is on the right
             if dy:
                 self.flow = None
                 self.hands(-dy)
@@ -740,6 +760,9 @@ class PotteryScreen(View):
             self.undo()
         elif name == "wider":
             self.widen(NUDGE * arg)
+        elif name == "grip":
+            self.data["two_hands"] = not self.data["two_hands"]
+            app.save()
         elif name == "hands":
             self.hands(arg)
         elif name == "colour":
@@ -976,8 +999,10 @@ class PotteryScreen(View):
         up = ((self.soft[1][-1] if self.soft else self.ring) + .5) * form.tall / pottery.RINGS
         y = int(form.base - up)
         w = form.half[min(form.tall - 1, int(up))]
-        for side in (-1, 1):                            # two hands on the clay
-            x = CX + side * (w + 2)
+        two = self.data["two_hands"]
+        self.big(8, 56, 92, "HANDS: TWO" if two else "HANDS: ONE", BTN, "grip", h=22)
+        for side in ((-1, 1) if two else (self.side,)):
+            x = CX + form.shift[min(form.tall - 1, int(up))] + side * (w + 2)      # on the pot, lean and all
             left = x if side > 0 else x - 20
             rect(s, left, y - 7, 20, 14, SKIN, INK)
             rect(s, left + (2 if side > 0 else 8), y - 11, 10, 5, SKIN, INK)

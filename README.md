@@ -104,7 +104,7 @@ Play time is recorded **on your device only**, for parents to check on their chi
 A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the wheel, or stroll to it on the left front patio.
 
 - **A view while you work.** You throw pots out on the patio, facing the valley. Start from a bowl, vase, jug, mug or plate, add rims, feet and handles, and paint with 24 colours and brushes.
-- **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. No timer, no score, and the clay cannot be spoiled.
+- **Shape, paint, fire.** Hold a mouse button on the clay and move, scroll the wheel, or use the big buttons, stick or arrows. One hand works the side of the pot you point at; **HANDS: ONE / TWO** brings in the other. The wheel keeps the pot round either way. No timer, no score, and the clay cannot be spoiled.
 - **On a controller.** Shaping: the D-pad or stick moulds (a light push shapes slowly), **L** and **R** change the height, **LT** smooths, **A** or **RT** goes to painting, **Y** opens the ready shapes and trimmings. Painting: hold **A** and move to paint a line, **L** and **R** change the colour, **Y** the brush, **RT** moves on to firing (only **A** on **FIRE IT** lights the kiln). **X** or a left stick click undoes.
 - **Made by hand.** Every push leaves the clay a little uneven, so no two pots match. **SMOOTH** settles it.
 - **A cupboard that fills.** Stripe and dots brushes, more colours, wavy and spouted rims, paw feet, a stand and a second handle open as you fire pots. The free and infinite cheats open everything.
