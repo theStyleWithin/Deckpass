@@ -877,7 +877,8 @@ class RoamScreen(View):
     # ---- the kitchen -------------------------------------------------------------
     def near_kitchen(self):
         """By the doorway behind the counter, in your own cafe. Staff only."""
-        if self.seat or self.leaving or self.hopper.up or not self.floor():
+        airborne = self.hopper.up and self.mode != "free"     # a flying camera has no feet to be off the ground
+        if self.seat or self.leaving or airborne or not self.floor():
             return False
         third = self.mode == "third"
         if third and self.z >= COUNTER_Z:
