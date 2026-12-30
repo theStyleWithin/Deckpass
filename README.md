@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on.
+**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on, and [a report from you helps](#passing-didnt-work-send-a-report).
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -216,6 +216,18 @@ Each device logs only itself, into one small compressed file named after it (`de
 
 ![The DEBUG tab](docs/screens/debug.png)
 
+### Passing didn't work? Send a report
+
+Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass.
+
+1. Put the two devices near each other with Bluetooth on, and start Deckpass on **both**.
+2. On **both**, open **SETTINGS > DEBUG** and switch it on.
+3. Leave them alone for ten minutes. DEBUG switches itself off.
+4. On each device, find the log: a file called `debug-log...txt.gz` in `~/.local/share/deckpass/` (Flatpak: `~/.var/app/io.github.theStyleWithin.Deckpass/data/deckpass/`, Windows: `%LOCALAPPDATA%\Deckpass`). On Linux and Steam Deck it is a hidden folder: in the file manager, press **Ctrl+H** to see it.
+5. [Open a new issue](https://github.com/theStyleWithin/Deckpass/issues/new), attach both logs, and say what the two devices are, whether they passed each other, and anything odd you saw (such as a Bluetooth popup).
+
+Issues are public, so attach only the log files, and nothing else from that folder: the other files there hold your profile and saves. If you only have one device, its log still helps.
+
 ### Controller
 
 The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you set two things separately: what you are holding (so the hints name the buttons printed on it) and how its buttons act. Hold an Xbox pad but like the Nintendo way? Set **BUTTONS ACT** to **NINTENDO** and confirm moves to the right hand button. Below that you can move any of the seven main buttons: pick the line, press the button. Keyboard keys are not changed. The layout is the same all through the game: **A** presses what is lit (and jumps on your feet), **B** goes back, **X** uses or removes, **Y** is the camera (paint while customizing), **L** and **R** go to the previous or next thing, and **START** opens **CUSTOM** and finishes it. **BUTTON MAP** draws each controller (Xbox, PlayStation, Nintendo, Steam Deck, and the keyboard) with what every button does, following your settings, with a tab for each part of the game: main screen, on foot, seated, chess, custom, kitchen, the telescope, the guest book, journal and dates, music, closet and the other menus.
@@ -303,7 +315,7 @@ On your feet, in first or third person, you can jump: **A** or Space. Hold it fo
 
 ### Letting off steam
 
-Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: patio visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
+Press X to punch whoever is in front of you (or click, or use L1/R1). Left and right take turns; L1/R1 (Q/E) pick a hand, and holding the punch button keeps them coming. They stagger, see stars if you keep going, tell you what they think and walk back to what they were doing. It is cartoon slapstick: no blood, nobody stays hurt. On the main screen you can also pick anyone up and let go: drag them with the mouse, or click the left stick (Z), carry them with the D-pad and press A. The guest book's **ACTIVITY** page keeps score. Its **MOMENTS** view counts the rest: patio visits, minutes outside and views enjoyed, stargazing and constellations found, chess games and results, windows and cases broken (by fist or by cup), cups thrown, head pats, cat pets and catnip, head bounces and kitchen bakes. All of it stays on your device.
 
 **Don't like the rough stuff?** **SETTINGS** has a **ROUGH PLAY** switch for punching, lifting, throwing and smashing. Anyone can turn it off.
 
@@ -551,3 +563,5 @@ See the [design doc](docs/DESIGN.md). Newer mockups and decisions are in the [de
 [REE Open Source License 2.0](https://github.com/theStyleWithin/REE-Open-Source-License-REE-1.0-). Third-party software used by Deckpass keeps its own license. The pixel letters are from font8x8_basic by Daniel Hepper, which is in the public domain.
 
 **Star chart:** the constellation data in `app/sky_data.py` comes from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD 3-Clause licence (full text in that file).
+
+**Controller list:** `app/gamecontrollerdb.txt` comes from [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), zlib licence (in that file).
