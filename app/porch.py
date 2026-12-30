@@ -1119,6 +1119,7 @@ class PorchScreen(roam.RoamScreen):
         elif name == "cafe" and self.near(CAFE_DOOR):
             self.brawl.clear()
             self.back.hush = roam.SETTLE
+            self.back.arrive(0.0)                   # in at the front door, facing up the room
             self.app.screen = self.back
         elif name == "home" and self.near(STEPS):
             self.asking, self.picking, self.drag, self.focus = True, False, None, 0

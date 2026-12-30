@@ -24,7 +24,7 @@ from ui import View
 DOOR_AT = (254.0, roam.Z0)              # the doorway on the cafe's back wall, behind the barista
 DOOR_REACH, DOOR_FAR = 62, 130          # on your feet, and with the camera
 BACK_AT = (545.0, roam.Z0 + 14.0)       # the way back, on the kitchen's back wall
-START = (470.0, 230.0)
+START = (510.0, 140.0)
 
 CHEF_KEY = chef.KEY
 CHEF = {"skin": 3, "hair": 0, "colour": 0, "eyes": 0, "top": 0, "legs": 6, "hat": 0}
@@ -202,6 +202,8 @@ class KitchenScreen(roam.RoamScreen):
         app.floor.visiting = visiting
         self.mode = back.mode
         self.x, self.z = START[0], self.depth(START[1])
+        # in through the doorway on the back wall, so look on into the kitchen, towards its middle
+        self.yaw = math.atan2(320.0 - self.x, self.z - self.depth(300.0)) % math.tau
         self.horizon = {"third": 112.0, "first": 180.0, "free": 150.0}[self.mode]
         self.room = None
         self.arranging = None           # {"pick": which thing, "held": bool, "item": catalogue place}
@@ -528,6 +530,7 @@ class KitchenScreen(roam.RoamScreen):
         elif name == "cafe" and self.near_way_back():
             self.brawl.clear()
             self.back.hush = roam.SETTLE
+            self.back.arrive(math.pi)               # out of the back doorway, facing the cafe floor
             self.app.screen = self.back
         elif name == "view":
             super().act(name, arg)

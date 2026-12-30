@@ -915,6 +915,14 @@ class RoamScreen(View):
         self.app.screen.hush = SETTLE
 
     # ---- the door out ----------------------------------------------------------
+    def arrive(self, yaw):
+        """Back through a door into this room: facing on into it, not back at the door you used."""
+        self.yaw, self.toward, self.moving = yaw % math.tau, False, False
+        self.z = min(self.z, FLOOR_DEEP - 60)               # a step inside, so the view is not against the wall
+        if self.z < COUNTER_Z + 70:                         # from the kitchen: out round the counter, onto the floor
+            self.x, self.z = self.around(self.x, COUNTER_Z + 70)
+        self.glide = [0.0] * 5
+
     def near_door(self):
         if self.seat or self.leaving or self.hopper.up:
             return False
