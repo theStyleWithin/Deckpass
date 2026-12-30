@@ -1840,7 +1840,7 @@ class RoamScreen(View):
         self.weather(s)
         self.ground(s)
         self.shards(s, True)
-        dim = 0 if self.shown else dimmer.level(self.app.cafe.data)
+        dim = 0 if self.shown or self.lit else dimmer.level(self.app.cafe.data)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
@@ -1885,6 +1885,8 @@ class RoamScreen(View):
             small = pygame.transform.smoothscale(piece, (band.width // 3, band.height // 3))
             piece.blit(pygame.transform.smoothscale(small, band.size), (0, 0))
         return says
+
+    lit = False         # BUILD keeps the lamps up, so the grid can be seen
 
     def backdrop(self, scene):
         """Whatever lies beyond the room. Indoors, nothing does."""

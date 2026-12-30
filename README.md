@@ -388,6 +388,10 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Look in 3D:** press **3D** in CUSTOM (cafe or patio) to fly round what you are arranging. Y flips through ready-made angles (front, the sides, from above, eye level), and B carries on arranging.
 
+**Build in 3D** (the cafe): in that view press **BUILD** (**X**). A grid appears on the floor, the lamps come up, and the camera follows what you move. The left stick or D-pad steps one square the way you are looking, the right stick goes round, **A** picks up and puts down, **L1/R1** turn, **X** puts away, **Y** brings something out of storage, and **B** cancels or finishes. With a mouse, click or drag a piece. The same rules as CUSTOM apply; buying and painting stay there.
+
+![Building in 3D](docs/screens/build-3d.png)
+
 ![Looking round the cafe in 3D](docs/screens/look-3d.png)
 ![Looking round the patio in 3D](docs/screens/look-3d-patio.png)
 
