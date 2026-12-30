@@ -14,7 +14,7 @@ See also the [passing diary](PASSING_DIARY.md) and the [VirusTotal history](SCAN
 
 | Found | State |
 |---|---|
-| 1 of 64 scanners (Microsoft, `Trojan:Script/Wacatac.B!ml`) flags the final AppImage | Open: thought to be a false positive, not proved ([details](SCANNING.md)) |
+| 1 of 64 scanners (Microsoft, `Trojan:Script/Wacatac.B!ml`) flags the final AppImage | Investigated: code parts scan clean on their own. Likely a false positive, not proved ([details](SCANNING.md)) |
 
 ## 30 December 2026
 
