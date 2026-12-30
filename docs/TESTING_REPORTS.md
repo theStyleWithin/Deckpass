@@ -57,12 +57,12 @@ No crash found in normal play. These needed a damaged file, a wrong clock or a p
 | Painting took one press per dab | Hold A and move to paint a line |
 | Pressing A twice could fire a pot by accident | Fixed |
 | One hold made a dozen undo steps | One hold is one undo |
-| The game's button map has no pottery page | Being worked on |
-| The porch hint is wrong while holding a pot | Being worked on |
-| The README's auction day sentence is wrong | Being worked on |
-| A long hold leaves the pot heavily lopsided | Being worked on |
-| The JUG shape gives a spout rim before it is unlocked | Being worked on |
-| Pressing B during the auction show skips the rest (coins are already paid) | Open |
+| The game's button map has no pottery page | Fixed: a POTTERY page with the triggers |
+| The porch hint is wrong while holding a pot | Fixed |
+| The README's auction day sentence is wrong | Fixed |
+| A long hold leaves the pot heavily lopsided | Reduced by half, not gone; needs a person to feel it |
+| The JUG shape gives a spout rim before it is unlocked | Fixed: a plain rim until unlocked |
+| Pressing B during the auction show skips the rest (coins are already paid) | Not changed: coins are already paid and skipping is intended |
 | No sounds for shaping or painting | Open |
 
 ### Patio and extras playtest
@@ -71,11 +71,11 @@ No crash or blocker found.
 
 | Found | State |
 |---|---|
-| The telescope shows a blank blue circle by day | Being worked on |
-| The button map is wrong for the guest book | Being worked on |
-| One music switch has two names | Being worked on |
-| A deer can look perched on the sleeping cat | Being worked on |
-| README slips: missing pottery and TIME tabs, the patio button path, the ladder count, star map pay | Being worked on |
+| The telescope shows a blank blue circle by day | Fixed: it opens on the moon |
+| The button map is wrong for the guest book | Fixed |
+| One music switch has two names | Fixed |
+| A deer can look perched on the sleeping cat | Not changed: cosmetic |
+| README slips: missing pottery and TIME tabs, the patio button path, the ladder count, star map pay | Fixed |
 
 ### Button mapping check
 
@@ -83,22 +83,35 @@ No screen traps the player.
 
 | Found | State |
 |---|---|
-| The button map has no pottery page, so the triggers are shown nowhere | Being worked on |
-| The map says some buttons do nothing when they do (main screen, guest book) | Being worked on |
-| The README says the layout is the same everywhere; pottery differs | Being worked on |
-| The auction and shelf are only reached through MORE with a pad | Open |
+| The button map has no pottery page, so the triggers are shown nowhere | Fixed |
+| The map says some buttons do nothing when they do (main screen, guest book) | Fixed |
+| The README says the layout is the same everywhere; pottery differs | Fixed |
+| The auction and shelf are only reached through MORE with a pad | Open: needs a control design choice |
 
 ### Indoor cafe playtest
 
 | Found | State |
 |---|---|
-| Messages cover the buttons on a visitor's cafe | Being worked on |
-| Old "someone is at the gate" messages linger | Being worked on |
-| Wrong way-out hint in the kitchen | Being worked on |
-| Simulated visitors at tables open no card and are not labelled there | Being worked on |
-| An unblock hint can point to a hidden button | Being worked on |
-| README counts and claims that are wrong (throwing, menu, decorations, headwear, borders, child blocking) | Being worked on |
+| Messages cover the buttons on a visitor's cafe | Fixed |
+| Old "someone is at the gate" messages linger | Fixed |
+| Wrong way-out hint in the kitchen | Fixed |
+| Simulated visitors at tables open no card and are not labelled there | Open: more than polish |
+| An unblock hint can point to a hidden button | Fixed |
+| README counts and claims that are wrong (throwing, menu, decorations, headwear, borders, child blocking) | Fixed |
 
-### Still working
+### Final finetuning
 
-A whole-game finetuner is going through the items above. Nothing marked "being worked on" is in the game yet.
+The fixes above were reviewed, then all the headless tests and the sharing rules check passed.
+
+### Speed and size
+
+Measured in a cloud container, **not on a Steam Deck**.
+
+| Measure | Result |
+|---|---|
+| Download (AppImage) | 66 MB |
+| Memory while running | about 91 MB |
+| Main screen at rest | about 18% of one core |
+| Slowest screen (patio) | about 10 ms a frame, against 33 ms available at 30 frames a second |
+
+Stronger packing was tried and saved only 1 MB, so it was left alone.
