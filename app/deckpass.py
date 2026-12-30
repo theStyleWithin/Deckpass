@@ -1298,12 +1298,16 @@ class App:
             elif self.screens and isinstance(self.screens, Screens) and self.screens.typing:
                 self.last_used = "keyboard"
                 self.screens.outside_text(event.text)
+            elif not self.screens and getattr(self.screen, "typing", False):
+                self.last_used = "keyboard"
+                self.screen.outside_text(event.text)        # naming a pot
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
             typing = getattr(self.screens, "typing", None)
+            naming = not self.screens and getattr(self.screen, "typing", False)
             what = self.ARROWS.get(event.key) or self.KEYS.get(event.key)
             aimed = typing and self.screens.aimed and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
-            if event.key == pygame.K_SPACE and (aimed or not typing):
+            if event.key == pygame.K_SPACE and (aimed or not (typing or naming)):
                 self.eat_space = time.monotonic()       # its letter follows: it was a press, not a space
             if what and not self.first_report(what, "keys"):
                 pass
@@ -1312,6 +1316,11 @@ class App:
                 self.screens.press("a")
             elif event.key in self.ARROWS:
                 self.direction(*self.ARROWS[event.key])
+            elif naming:
+                edit = {pygame.K_BACKSPACE: "delete", pygame.K_RETURN: "typed",
+                        pygame.K_KP_ENTER: "typed", pygame.K_ESCAPE: "cancel"}.get(event.key)
+                if edit:
+                    self.screen.type_key(edit)
             elif typing:
                 # letters arrive as TEXTINPUT; only editing keys are handled here
                 edit = {pygame.K_BACKSPACE: "delete", pygame.K_RETURN: "typed",

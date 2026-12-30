@@ -145,6 +145,10 @@ def fond(kept, today):
         out = [f"I FOUND A SPOT FOR THE {pot}.", f"THE {pot} LOOKS LOVELY AT HOME."]
     else:
         out = [f"I FILL THE {pot} WITH FLOWERS.", f"THE {pot} FEELS LIKE PART OF HOME."]
+    stars = kept.get("stars", 0)
+    if stars:
+        out.append({5: f"FIVE STARS FOR THE {pot}!", 4: f"THE {pot} EARNED ITS FOUR STARS."}
+                   .get(stars, f"THE {pot} HAS SUCH CHARACTER."))
     if n > 1:
         out += [f"I'M YOUR BIGGEST FAN! {n} POTS!", "YOUR POTS ARE LOVELY!"]
     return out
@@ -154,7 +158,11 @@ def lines(key, fans=None, today=None):
     """What they have to say: their own lines, and what your pots mean to them if they have any."""
     fans, today = fans if fans is not None else _known[0] or {}, today or _known[1]
     own = list(PEOPLE[key]["lines"])
-    return own + fond(fans[key], today) * 2 if key in fans else own      # they bring it up often
+    if key not in fans:
+        return own
+    kept = fans[key]
+    often = 3 if kept.get("total", 0) >= 4 * kept["n"] else 2        # the better they rate, the more often
+    return own + fond(kept, today) * often
 
 
 def remember(fans, today):

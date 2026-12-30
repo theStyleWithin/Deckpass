@@ -128,6 +128,16 @@ def draw_pot(surface, pot, cx, base_y, height, keep=True):
     surface.blit(image, (cx - image.get_width() // 2, base_y - image.get_height() + 4))
 
 
+def draw_stars(s, cx, cy, n):
+    """A row of n little gold stars about (cx, cy)."""
+    for i in range(n):
+        x = cx + (i - (n - 1) / 2) * 17
+        points = [(x + math.sin(k * math.pi / 5) * (8 if k % 2 == 0 else 3.6),
+                   cy - math.cos(k * math.pi / 5) * (8 if k % 2 == 0 else 3.6)) for k in range(10)]
+        pygame.draw.polygon(s, GOLD, points)
+        pygame.draw.polygon(s, INK, points, 1)
+
+
 def _tone(colour, nx, ny, nz):
     """A colour under the lamp, in a few clear steps, with the glaze's shine."""
     k = .56 + .66 * max(0, nx * LAMP[0] + ny * LAMP[1] + nz * LAMP[2])
@@ -679,6 +689,13 @@ class PotteryScreen(View):
         elif button == "lt":
             if view == "shape":
                 self.act("smooth")
+        elif view == "name" and button in ("x", "y", "start"):
+            if button == "x":
+                self.act("rub")
+            elif button == "y":
+                self.act("letter", " ")
+            else:
+                self.act("named")
         elif button == "start":
             self.leave()
         elif button == "b":
@@ -719,6 +736,34 @@ class PotteryScreen(View):
         else:
             View.press(self, button)
 
+    # -- naming: a keyboard for pads and mouse, and a real one types straight in ----
+    @property
+    def typing(self):
+        return self.view == "name"
+
+    def outside_text(self, words):
+        self.entry = (self.entry + pottery.clean_name(f".{words}.")[1:-1])[:pottery.NAME_MOST]
+
+    def type_key(self, edit):
+        self.act({"delete": "rub", "typed": "named", "cancel": "back"}[edit])
+
+    def draw_name(self, s):
+        from setup_screens import LETTERS
+        self.sheet(s, "NAME YOUR POT")
+        pot = self.find(self.shown)
+        if pot:
+            draw_pot(s, pot, 320, 150, 90)
+        rect(s, 170, 158, 300, 30, WHITE, INK)
+        cursor = "_" if int(time.monotonic() * 2) % 2 else " "
+        center(s, 320, 166, self.entry + cursor, INK, 3 if len(self.entry) < 16 else 2)
+        for row, keys in enumerate(LETTERS):
+            for n, key in enumerate(keys):
+                self.big(113 + n * 42, 196 + row * 32, 36, key.upper(), BTN, "letter", key, h=28)
+        self.big(113, 328, 120, "SPACE", BTN, "letter", " ", h=30)
+        self.big(239, 328, 120, "RUB OUT", WOOD, "rub", h=30)
+        self.big(405, 328, 122, "DONE", GREEN, "named", h=30)
+        center(s, 320, 370, "LEAVE IT EMPTY FOR NO NAME.", WOOD)
+
     def neighbour(self, step):
         """The pot before or after the one you are looking at."""
         keys = [p["id"] for p in self.data["pots"]]
@@ -731,7 +776,9 @@ class PotteryScreen(View):
         self.release()                                  # a drag cut short can still be undone
         self.note = ""
         if name == "back":
-            if view == "shape" and self.more:
+            if view == "name":
+                self.go(self.came_from, "name")         # left as it was
+            elif view == "shape" and self.more:
                 self.more = False
             elif view == "paint":
                 self.go("shape")
@@ -828,6 +875,27 @@ class PotteryScreen(View):
             app.save()
         elif name == "start":
             self.auction()
+        elif name == "star":
+            pottery.toggle_star(self.data, self.shown)
+            app.save()
+            self.want = "star"
+        elif name == "name":
+            pot = self.find(self.shown)
+            if pot:
+                came = self.view
+                self.entry, self.came_from = pot.get("name", ""), came
+                self.go("name", ("letter", "q"))
+                pygame.key.start_text_input()
+        elif name == "letter":
+            self.entry = (self.entry + arg.upper())[:pottery.NAME_MOST]
+            self.want = ("letter", arg)
+        elif name == "rub":
+            self.entry = self.entry[:-1]
+            self.want = "rub"
+        elif name == "named":
+            pottery.set_name(self.data, self.shown, self.entry)
+            app.save()
+            self.go(self.came_from, "name")
         elif name == "photo":
             if pottery.keep_photo(self.data, arg):
                 app.save()
@@ -854,8 +922,10 @@ class PotteryScreen(View):
         self.data["last_sold"] = []
         for pot, price in sold:                         # whoever wins it remembers you for it
             winner = auction.bidding(pot, f"{year:04d}-W{week:02d}", price)[1][-1][0]
-            pottery.took_home(self.data, winner, auction.nickname(pot), self.today())
-            self.data["last_sold"].append(dict(pot, price=price, winner=winner, day=self.today().isoformat()))
+            stars = auction.rating(pot, f"{year:04d}-W{week:02d}", winner)
+            pottery.took_home(self.data, winner, auction.nickname(pot), self.today(), stars)
+            self.data["last_sold"].append(dict(pot, price=price, winner=winner, stars=stars,
+                                               day=self.today().isoformat()))
         self.photos = 0
         self.app.save()
         self.sold, self.turn = sold, 0
@@ -1137,6 +1207,13 @@ class PotteryScreen(View):
         pot = self.find(self.shown)
         if pot:
             draw_pot(s, pot, 320, 300, 200)
+            if pot.get("name"):
+                self.plate(320, 50, pot["name"], CREAM)
+            self.big(40, 262, 150, "RENAME" if pot.get("name") else "NAME IT", WOOD, "name", h=30)
+            self.big(450, 262, 150, "STARRED" if pot.get("star") else "STAR IT", GOLD if pot.get("star") else BTN,
+                     "star", h=30)
+            if pot.get("star"):
+                draw_stars(s, 525, 248, 1)
         self.big(40, 310, 250, "KEEP IT", GREEN, "keep", h=38)
         self.big(350, 310, 250, "SELL AT AUCTION", WOOD, "sell", h=38)
         self.big(186, 356, 268, "MAKE ANOTHER POT", TEAL, "new", h=34)
@@ -1157,7 +1234,10 @@ class PotteryScreen(View):
             rect(s, x, y, 123, 108, WHITE, INK)
             rect(s, x + 4, y + 84, 115, 5, WOOD_L, INK)
             draw_pot(s, pot, x + 61, y + 84, 70)
-            center(s, x + 61, y + 94, "TO SELL" if crated else "KEEPING", ROSE if crated else TEAL)
+            label = pot.get("name", "")[:14] or ("TO SELL" if crated else "KEEPING")
+            center(s, x + 61, y + 94, label, ROSE if crated else TEAL)
+            if pot.get("star"):
+                draw_stars(s, x + 110, y + 14, 1)
             self.spot((x, y, 123, 108), "look", pot["id"])
         self.arrows(pages, 308)
         self.big(62, 346, 166, "< THE WHEEL", BTN, "back")
@@ -1175,8 +1255,15 @@ class PotteryScreen(View):
                  "IT IS ON DISPLAY INDOORS. YOU ARE KEEPING IT." if "wall" in pot or "floor" in pot else
                  "IT IS ON YOUR SHELF. YOU ARE KEEPING IT.")
         center(s, 320, 58, where)
+        if pot.get("name"):
+            center(s, 320, 76, pot["name"], TEAL, 3)
         rect(s, 190, 278, 260, 10, WOOD_L, INK)
-        draw_pot(s, pot, 320, 278, 184)
+        draw_pot(s, pot, 320, 278, 170)
+        self.big(62, 100, 110, "RENAME" if pot.get("name") else "NAME IT", WOOD, "name", h=30)
+        self.big(468, 100, 110, "STARRED" if pot.get("star") else "STAR IT", GOLD if pot.get("star") else BTN,
+                 "star", h=30)
+        if pot.get("star"):
+            draw_stars(s, 523, 148, 1)
         self.big(62, 334, 150, "< BACK", BTN, "back", h=44)
         self.big(250, 334, 328, "KEEP IT INSTEAD" if crated else "PUT IT UP FOR AUCTION",
                  GREEN if crated else WOOD, "move", h=44)
@@ -1237,7 +1324,8 @@ class PotteryScreen(View):
                 x = 70 + n * 127
                 rect(s, x, 134, 119, 150, WHITE, INK)
                 draw_pot(s, pot, x + 59, 228, 76)
-                center(s, x + 59, 240, f"{pot['price']} COINS", WOOD)
+                draw_stars(s, x + 59, 234, pot["stars"])
+                center(s, x + 59, 244, f"{pot['price']} COINS", WOOD)
                 if pottery.in_album(self.data, pot["id"]):
                     center(s, x + 59, 265, "IN ALBUM", TEAL)
                 else:
@@ -1284,6 +1372,10 @@ class PotteryScreen(View):
                 rect(s, x + 17, y - 2, 30, 18, CREAM, INK)
                 center(s, x + 32, y + 3, str(coins), INK)
         if stage == "sold":
+            shot = next((p for p in self.data["last_sold"] if p["id"] == pot["id"]), None)
+            if shot and shot["stars"]:
+                self.plate(320, 50, f"{townsfolk.PEOPLE[who]['name']}: {auction.REVIEWS[shot['stars']]}", CREAM)
+                draw_stars(s, 320, 80, shot["stars"])
             last = self.turn + 1 == len(self.sold)
             self.big(196, 360, 248, "SEE THE TOTAL" if last else "NEXT POT", GREEN, "sold", h=32)
         else:

@@ -1608,6 +1608,9 @@ class BookScreen(View):
             self.passport.act(name, arg)
         elif name == "album_page":
             self.album_page = getattr(self, "album_page", 0) + arg
+        elif name == "album_star":
+            pottery.toggle_star(self.app.cafe.data["pottery"], arg)
+            self.app.save()
         elif name == "album_add":
             for shot in self.app.cafe.data["pottery"]["last_sold"]:
                 pottery.keep_photo(self.app.cafe.data["pottery"], shot["id"])
@@ -1691,7 +1694,7 @@ class BookScreen(View):
         """A scrapbook of pots that went to new homes: four snapshots a page, stuck in by their corners."""
         import auction
         import townsfolk
-        from pottery_screen import draw_pot
+        from pottery_screen import draw_pot, draw_stars
         data = self.app.cafe.data["pottery"]
         shots = list(reversed(data["album"]))
         rect(s, 112, 58, 416, 278, (150, 112, 80), INK)
@@ -1711,6 +1714,10 @@ class BookScreen(View):
             person = townsfolk.PEOPLE.get(shot["winner"])
             center(s, x + 96, y + 90, auction.nickname(shot), INK)
             center(s, x + 96, y + 102, f"{shot['price']} COINS" + (f" - {person['name']}" if person else ""), WOOD)
+            draw_stars(s, x + 96, y + 16, shot["stars"])
+            if shot.get("star"):
+                draw_stars(s, x + 164, y + 36, 1)
+            self.spot((x, y, 192, 128), "album_star", shot["id"])
             day = shot["day"]
             center(s, x + 96, y + 114, f"{day[8:]}/{day[5:7]}/{day[:4]}" if day else "", ROSE)
         if pages > 1:
@@ -1829,13 +1836,19 @@ class BookScreen(View):
 
 def pottery_table(s, data):
     deeds, pots = data["deeds"], data["pottery"]["pots"]
+    kept = data["pottery"]
+    fans = kept["fans"].values()
     for n, (name, value) in enumerate((("POTS MADE", deeds.get("pots_made", 0)), ("POTS YOU HAVE", len(pots)),
+                                       ("FAVOURITES", sum(bool(p.get("star")) for p in pots)),
+                                       ("ON DISPLAY INDOORS", sum("wall" in p or "floor" in p for p in pots)),
+                                       ("IN YOUR ALBUM", len(kept["album"])),
+                                       ("FIVE STAR OWNERS", sum(f.get("stars") == 5 for f in fans)),
                                        ("WAITING FOR AUCTION", sum(p["where"] == "crate" for p in pots)),
                                        ("POTS SOLD", deeds.get("pots_sold", 0)), ("COINS FROM POTS", deeds.get("pot_coins", 0)),
                                        ("POTS SMASHED", deeds.get("pots_smashed", 0)))):
-        rect(s, 116, 92 + n * 28, 408, 22, WHITE, INK)
-        text(s, 124, 98 + n * 28, name, INK)
-        text(s, 516 - art.width(str(value)), 98 + n * 28, str(value), TEAL)
+        rect(s, 116, 90 + n * 23, 408, 19, WHITE, INK)
+        text(s, 124, 95 + n * 23, name, INK)
+        text(s, 516 - art.width(str(value)), 95 + n * 23, str(value), TEAL)
 
 
 def moments_table(s, deeds, mapped):

@@ -43,8 +43,20 @@ def moment(bids, seconds):
     return (("once", "twice", "sold")[min(2, calls)], *bids[-1])
 
 
+def rating(pot, week, who):
+    """The stars its new owner gives it, 2 to 5: kind, a little their own taste, always the same answer."""
+    stars = 3 + (len(set(pottery.used(pot))) >= 3) + bool(pot.get("handles") or pot.get("foot") or pot.get("lip"))
+    stars += random.Random(f"{pot['id']}|{week}|{who}").choice((-1, -1, 0, 0, 1))
+    return max(2, min(5, stars))
+
+
+REVIEWS = {2: "IT HAS CHARACTER.", 3: "A NICE HONEST POT.", 4: "REALLY LOVELY WORK.", 5: "IT IS PERFECT!"}
+
+
 def nickname(pot):
-    """What its new owner calls it: "TALL TEAL POT"."""
+    """What its new owner calls it: your name for it, or else "TALL TEAL POT"."""
+    if pot.get("name"):
+        return pot["name"]
     colour = pottery.COLOURS[pottery.used(pot)[0]][0]
     height = pot.get("height", 1.0)
     return ("TALL " if height > .85 else "LITTLE " if height < .45 else "") + colour + " POT"
@@ -56,7 +68,8 @@ def described(pot):
     height = pot.get("height", 1.0)
     size = "TALL " if height > .85 else "LITTLE " if height < .45 else ""
     extra = {1: " WITH A HANDLE", 2: " WITH TWO HANDLES"}.get(pot.get("handles", 0), "")
-    return f"A {size}{colour} POT{extra}"
+    called = f' CALLED {pot["name"]}' if pot.get("name") else ""
+    return f"A {size}{colour} POT{extra}{called}"
 
 
 def words(stage, who, coins, pot, first):

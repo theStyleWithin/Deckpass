@@ -94,6 +94,40 @@ def _height(value):
     return float(min(TALLEST, max(SHORT, value)))
 
 
+NAME_MOST = 16
+NAME_LETTERS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '.,!?-")
+
+
+def clean_name(value):
+    """A pot's name as it may be kept: capitals the pixel font has, and not too long. "" for none."""
+    if not isinstance(value, str):
+        return ""
+    return "".join(c for c in value.upper() if c in NAME_LETTERS)[:NAME_MOST].strip()
+
+
+def set_name(data, pot_id, name):
+    pot = _find(data, pot_id)
+    if pot is None:
+        return False
+    if clean_name(name):
+        pot["name"] = clean_name(name)
+    else:
+        pot.pop("name", None)
+    return True
+
+
+def toggle_star(data, pot_id):
+    """Mark or unmark a favourite, wherever its picture is kept."""
+    found = [p for key in ("pots", "album", "last_sold") for p in data[key] if p["id"] == pot_id]
+    on = not (found and found[0].get("star"))
+    for pot in found:
+        if on:
+            pot["star"] = True
+        else:
+            pot.pop("star", None)
+    return bool(found) and on
+
+
 def _pot(saved, used):
     """A good copy of one saved pot, or None if there is no shape to save."""
     if not isinstance(saved, dict) or not isinstance(saved.get("shape"), list) or not saved["shape"]:
@@ -112,6 +146,10 @@ def _pot(saved, used):
         paint = ""
     pot = {"id": key, "shape": shape, "height": _height(saved.get("height")), "bands": bands, "paint": paint,
            "where": "crate" if saved.get("where") == "crate" else "shelf"}
+    if clean_name(saved.get("name")):
+        pot["name"] = clean_name(saved.get("name"))
+    if saved.get("star") is True:
+        pot["star"] = True
     wobble, seed = saved.get("wobble"), saved.get("seed")
     pot["wobble"] = float(min(1.0, max(0.0, wobble))) if type(wobble) in (int, float) and wobble == wobble else 0.0
     pot["seed"] = seed if type(seed) is int and 0 <= seed < 1000 else 0
@@ -143,6 +181,8 @@ def _photo(saved):
     price_, winner, day = saved.get("price"), saved.get("winner"), saved.get("day")
     pot["price"] = price_ if type(price_) is int and 0 <= price_ < 10 ** 6 else 0
     pot["winner"] = winner[:16] if isinstance(winner, str) else ""
+    stars = saved.get("stars")
+    pot["stars"] = stars if type(stars) is int and 1 <= stars <= 5 else 0
     pot["day"] = day if isinstance(day, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) else ""
     return pot
 
@@ -195,6 +235,9 @@ def cleaned(saved):
             if type(n) is int and 0 < n < 10 ** 6 and isinstance(pot, str) and len(pot) <= 30 and isinstance(day, str) \
                     and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
                 data["fans"][who] = {"n": n, "pot": pot, "day": day}
+                stars, total = kept.get("stars"), kept.get("total")
+                if type(stars) is int and 1 <= stars <= 5 and type(total) is int and 0 < total < 10 ** 7:
+                    data["fans"][who].update(stars=stars, total=total)
     return data
 
 
@@ -370,10 +413,14 @@ def _week(date):
     return f"{year:04d}-W{week:02d}"
 
 
-def took_home(data, who, name, date):
+def took_home(data, who, name, date, stars=None):
     """Someone won a pot of yours: how many they have now, what the newest is, and when."""
     n = data["fans"].get(who, {}).get("n", 0)
+    before = data["fans"].get(who, {})
     data["fans"][who] = {"n": n + 1, "pot": name, "day": date.isoformat()}
+    if stars:           # their ratings add up: the higher they run, the more they bring your pots up
+        total = before.get("total", 4 * n) + stars
+        data["fans"][who].update(stars=stars, total=total)
 
 
 def set_day(data, step, date):
@@ -471,9 +518,10 @@ def packed(value):
 
 
 def pack(data):
-    """Your newest three from the shelf."""
+    """Your favourites and newest, three at most. Shapes and paint only: names stay with you."""
     out = []
-    for p in [p for p in data["pots"] if p["where"] != "crate"][-3:]:
+    kept = [p for p in data["pots"] if p["where"] != "crate"]
+    for p in sorted(kept, key=lambda p: bool(p.get("star")))[-3:]:      # favourites first, then the newest
         item = [round(w * 100) for w in p["shape"]] + list(p["bands"])
         item += [_form(p)] if _form(p) else []
         out.append(item + ([_shorten(p["paint"])] if p.get("paint") else []))

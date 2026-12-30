@@ -70,7 +70,8 @@ def waiting(data, held=None):
     up = {p["id"] for room in PLACES for p in [*placed(data, room).values(), *on_floor(data, room)]}
     if held:
         up.add(held["id"])
-    return [p for p in reversed(pots(data)) if p.get("where", "shelf") == "shelf" and p["id"] not in up]
+    spare = [p for p in reversed(pots(data)) if p.get("where", "shelf") == "shelf" and p["id"] not in up]
+    return sorted(spare, key=lambda p: not p.get("star"))           # favourites come to hand first
 
 
 # ---- the look of them ----------------------------------------------------------
@@ -378,7 +379,9 @@ def draw_grid(screen, s):
     center(s, 320, 267, "IN YOUR HANDS" if carrying else "NEXT TO PLACE", GOLD)
     if pot:
         from pottery_screen import draw_pot
-        draw_pot(s, pot, 320, 340, 46)
+        draw_pot(s, pot, 320, 332 if pot.get("name") else 340, 46)
+        if pot.get("name"):
+            center(s, 320, 336, pot["name"][:16], CREAM, 1)
     else:
         center(s, 320, 306, "NONE LEFT", WHITE)
     app = screen.app
