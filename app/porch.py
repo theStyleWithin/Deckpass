@@ -1305,6 +1305,7 @@ class PorchScreen(roam.RoamScreen):
         cx, cz, h, yaw = self.view
         fx, fz = math.sin(yaw), -math.cos(yaw)
         walls = [wall for wall in WALLS if self.outside(cx, cz, wall)]
+        self.walled = []                    # (screen column, how far) wherever the cafe was drawn
         if not walls:
             return
         columns = []
@@ -1316,6 +1317,7 @@ class PorchScreen(roam.RoamScreen):
                 columns.append((u, *min(hits)))
         if not columns:
             return
+        self.walled = [(u, t) for u, t, _, _ in columns]
         tick = self.app.tick
         for n in (0, 1):
             if self.peeked[n] is None or tick - self.peeked[n] >= 8 and (tick // 4) % 2 == n:
@@ -1347,6 +1349,9 @@ class PorchScreen(roam.RoamScreen):
                 column.fill((200, 196, 206), special_flags=pygame.BLEND_RGB_MULT)
             s.blit(column, (u, int(y0)))
 
+    def unseen(self, x, z):
+        return self.hidden(x, z)
+
     def hidden(self, x, z):
         """Is the cafe itself between the camera and that place?"""
         cx, cz = self.view[:2]
@@ -1358,13 +1363,38 @@ class PorchScreen(roam.RoamScreen):
 
     def put(self, s, x, z, parts):
         mine = self.mode == "third" and (x, z) == (self.x, self.z)
-        # the rails trim themselves at the cafe's edge; everything else is in front of it or behind
-        if not mine and not getattr(parts, "trims", False) and self.hidden(x, z):
-            return
-        if callable(parts):
-            parts(s)
-        else:
-            super().put(s, x, z, parts)
+        def show():
+            if callable(parts):
+                parts(s)
+            else:
+                super(PorchScreen, self).put(s, x, z, parts)
+
+        # the rails trim themselves; you are never cut in half; everything else is cut at the cafe's edge
+        if mine or getattr(parts, "trims", False):
+            return show()
+        for left, wide in self.clear_of_wall(x, z):
+            if wide == W:
+                show()
+            else:
+                s.set_clip((left, 0, wide, H))
+                show()
+                s.set_clip(None)
+
+    def clear_of_wall(self, x, z):
+        """[(left, wide)]: the columns of the view where the cafe does not stand in front of that place."""
+        cx, cz, _, yaw = self.view
+        far = (x - cx) * math.sin(yaw) - (z - cz) * math.cos(yaw)
+        covered = [u for u, t in self.walled if t < far * .98]
+        if not covered:
+            return [(0, W)]
+        spans, left = [], 0
+        for u in covered:
+            if u > left:
+                spans.append((left, u - left))
+            left = u + 2
+        if left < W:
+            spans.append((left, W - left))
+        return spans
 
     def rails(self):
         """The railing all the way round, in short lengths so each sorts among the things by distance."""
@@ -1597,7 +1627,7 @@ class PorchScreen(roam.RoamScreen):
         if not (self.seat or self.guest) and tables:       # a little tag, so it is not mistaken for a menu
             jx, jz = tables[JOURNAL]
             at = self.project(jx + 22, jz, 62 + 3 * math.sin(tick / 12))
-            if at and 40 < at[2] < 420 and not self.hidden(jx + 22, jz):
+            if at and 40 < at[2] < 420:
                 says = says + [(jx + 22, jz, 60 + 3 * math.sin(tick / 12), None, "JOURNAL")]
         dark = {"night": 1.0, "sunset": .55, "sunrise": .4}.get(clock.phase(), .12)
         for x, z in tables:

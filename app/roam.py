@@ -1888,6 +1888,10 @@ class RoamScreen(View):
 
     lit = False         # BUILD keeps the lamps up, so the grid can be seen
 
+    def unseen(self, x, z):
+        """Is that place behind something solid enough to hide what is said there?"""
+        return False
+
     def backdrop(self, scene):
         """Whatever lies beyond the room. Indoors, nothing does."""
 
@@ -1920,6 +1924,8 @@ class RoamScreen(View):
             says = sorted(cries, key=lambda c: c[1] != self.folk.get("waitress", {}).get("z")) or says
         placed = []                             # so that nobody's words cover anybody else's
         for x, z, up, emote, words in says[:4]:
+            if self.unseen(x, z):               # no words through a wall
+                continue
             up = max([up] + [high for mx, mz, high in self.marked if abs(mx - x) < 2 and abs(mz - z) < 2])
             at = self.project(x, z, up)
             if at and 24 < at[2] < 520 and -20 < at[0] < W + 20:
