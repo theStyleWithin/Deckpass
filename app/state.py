@@ -13,6 +13,7 @@ import looks
 import pottery
 import turns
 from recipes import INGREDIENTS, NAMES, STAMPS
+from store import write_json
 
 # kind: (title, price, half width, height, y lowest, y highest, category)
 ITEMS = {
@@ -478,6 +479,9 @@ def cleaned(saved):
                 data["layouts"][n] = [clamp_piece(p) for p in layout[:200] if valid_piece(p)]
     data["porch"] = porch_cleaned(saved.get("porch"))
     data["pottery"] = pottery.cleaned(saved.get("pottery"))
+    if data["kitchen"]:                 # empty until the kitchen is first visited
+        import kitchen_layout
+        data["kitchen"] = kitchen_layout.cleaned(data["kitchen"])
     old = saved.get("version")
     was = old if type(old) is int else 0
     for before, start, spare in ((3, OLD_START, 8), (4, FOUR_A_SIDE, 4)):
@@ -549,9 +553,7 @@ class Cafe:
     def save(self):
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.data))
-            os.replace(tmp, self.path)
+            write_json(self.path, self.data)     # flushed to disk, so a power cut cannot empty it
             return True
         except OSError:
             return False

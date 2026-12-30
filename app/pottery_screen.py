@@ -21,8 +21,16 @@ CLAY_AREA = pygame.Rect(100, 84, 300, 250)
 SIDE = 486                          # the slim panel of buttons on the right
 VIEW, HORIZON = .35, 180            # out on the patio, looking at the falls
 SETTLE = .8                         # seconds after the last change before the pot is saved
-NUDGE = .04                         # one press of WIDER or NARROWER
-LIFT = .07                          # one press of TALLER or SHORTER
+NUDGE = .02                         # one press of WIDER or NARROWER
+LIFT = .03                          # one press of TALLER or SHORTER
+HOLD = .25                          # seconds held before the clay keeps moving by itself
+SLOW, FAST = .12, .6                # widths a second: as a hold starts, and at full speed
+SPEED_UP = 1.2                      # seconds from SLOW to FAST
+EASE = 16.0                         # how quickly the drawn pot catches up with the clay
+BRUSH_PACE = (.25, .07)             # a held direction moves the brush sooner and faster than a menu
+ARM = .4                            # seconds before FIRE IT takes a press, so a double one cannot fire
+LIMITS = ("AS WIDE AS IT GOES THERE", "AS NARROW AS IT GOES THERE", "AS TALL AS IT GOES", "AS SHORT AS IT GOES")
+KEYS = {"a": (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE), "l": (pygame.K_q,), "r": (pygame.K_e,)}
 UNDOS = 200
 PAGE = 8                            # pots to a page of the shelf
 BRUSHES = (("small", "SMALL"), ("big", "BIG"), ("ring", "RING"), ("stripe", "STRIPE"),
@@ -102,7 +110,7 @@ class Form:
         return up, u
 
 
-def draw_pot(surface, pot, cx, base_y, height):
+def draw_pot(surface, pot, cx, base_y, height, keep=True):
     """A pot standing on (cx, base_y). `height` is the room a biggest pot takes, so any size keeps its shape."""
     key = (tuple(pot["shape"]), pot.get("height", 1.0), pot.get("lip", 0), pot.get("foot", 0),
            pot.get("handles", 0), tuple(pot["bands"]), pot.get("paint") or "", height,
@@ -111,8 +119,10 @@ def draw_pot(surface, pot, cx, base_y, height):
     if image is None:                                   # drawn once, then copied
         if len(_pots) > 150:
             _pots.clear()
-        image = _pots[key] = pygame.Surface((int(height * 1.3) + 8, int(height * 1.3) + 8), pygame.SRCALPHA)
+        image = pygame.Surface((int(height * 1.3) + 8, int(height * 1.3) + 8), pygame.SRCALPHA)
         _render(image, pot, Form(pot, image.get_width() // 2, image.get_height() - 4, height))
+        if keep:                                        # not the in-between shapes while it moves
+            _pots[key] = image
     surface.blit(image, (cx - image.get_width() // 2, base_y - image.get_height() + 4))
 
 
@@ -263,6 +273,12 @@ class PotteryScreen(View):
         self.on_buttons = False                         # painting: are the arrows on the buttons?
         self.more = False                               # shaping: the panel of ready shapes and trimmings
         self.undos, self.drag, self.page, self.shown = [], None, 0, None
+        self.flow = None                                # a button held down, still shaping
+        self.held_box = None                            # the on-screen button the mouse holds
+        self.stroke = None                              # A held down, still painting: the pot before it
+        self.rolled = (0.0, None, None)                 # the last notch of the scroll wheel
+        self.soft, self.beat = None, 0.0                # the pot as drawn, easing toward the clay
+        self.entered = 0.0                              # when this step of the pot began
         self.sold, self.turn, self.since = [], 0, 0.0
         self.want = None                                # the button to outline next draw
         self.yaw, self.z = VIEW, 200.0                  # where you sit, for the sound of the falls
@@ -288,6 +304,8 @@ class PotteryScreen(View):
 
     def go(self, view, want=None):
         self.view, self.want, self.drag, self.note = view, want, None, ""
+        self.flow = self.stroke = None
+        self.more, self.entered = False, time.monotonic()
         self.focus = 0
 
     def leave(self):
@@ -313,10 +331,110 @@ class PotteryScreen(View):
         """Do something to the pot, so that UNDO can take it back."""
         before = self.snapshot()
         how(self.draft(), *args)
+        if before != self.snapshot():
+            self.note = ""
         self.remember(before)
 
+    def limit(self, kind, sign):
+        """True, and says so, if the clay will not go any further that way."""
+        pot = self.draft()
+        if kind == "wider":
+            value, low, high, first = pot["shape"][self.ring], pottery.LOW, pottery.HIGH, 0
+        else:
+            value, low, high, first = pot["height"], pottery.SHORT, pottery.TALLEST, 2
+        stuck = value >= high if sign > 0 else value <= low
+        if stuck:
+            self.note = LIMITS[first + (sign < 0)]
+        elif self.note in LIMITS:
+            self.note = ""
+        return stuck
+
     def widen(self, amount):
-        self.change(pottery.push, self.ring, amount)
+        pot = self.draft()
+        trial = dict(pot, shape=list(pot["shape"]))
+        pottery.push(trial, self.ring, amount)
+        if trial["shape"] != pot["shape"]:              # nothing moves: no rougher, and no UNDO step
+            self.change(pottery.push, self.ring, amount)
+        self.limit("wider", amount)
+
+    def raise_up(self, sign):
+        height = self.draft()["height"]
+        if height < pottery.TALLEST if sign > 0 else height > pottery.SHORT:
+            self.change(pottery.stretch, LIFT * sign)
+        self.limit("taller", sign)
+
+    # ---- holding a button ---------------------------------------------------
+    def down(self, action):
+        """Is a button or key that does this still held?"""
+        keys = pygame.key.get_pressed()
+        return self.app.held(action) or any(keys[k] for k in KEYS[action])
+
+    def hold(self, kind, sign, source):
+        """The press has been made; keep going while `source` stays down. One UNDO takes it all back."""
+        self.flow = [kind, sign, source, 0.0]
+
+    def still(self, source):
+        if source == "mouse":
+            return True                                 # until release, or the pointer leaves the button
+        if source in KEYS:
+            return self.down(source)
+        return self.app.held_way == source              # a stick, D-pad or arrow key
+
+    def tilt(self):
+        """How far the stick is pushed, 1 for a D-pad or key: a light touch shapes slowly."""
+        far = max((abs(pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX)) / 32767 for pad in self.app.pads.values()),
+                  default=0)
+        return .4 + .6 * min(1.0, max(0.0, (far - .5) / .45)) if far > .4 else 1.0
+
+    def flow_on(self, dt):
+        if not self.flow:
+            return
+        kind, sign, source, held = self.flow
+        if self.view != "shape" or self.more or not self.still(source):
+            self.flow = None
+            return
+        self.flow[3] = held = held + dt
+        if held < HOLD or self.limit(kind, sign):
+            return
+        speed = SLOW + (FAST - SLOW) * min(1.0, (held - HOLD) / SPEED_UP) ** 2
+        if isinstance(source, tuple):
+            speed *= self.tilt()
+        if kind == "wider":
+            pottery.push(self.draft(), self.ring, sign * speed * dt)
+        else:
+            pottery.stretch(self.draft(), sign * speed * dt)
+
+    @property
+    def repeat_pace(self):
+        """(wait, every) for a held direction, or None for the usual."""
+        return BRUSH_PACE if self.view == "paint" and not self.on_buttons else None
+
+    @property
+    def handling(self):
+        """Something is being held: worth drawing at full speed."""
+        return self.drag is not None or self.flow is not None
+
+    # ---- the pot as drawn ---------------------------------------------------
+    def ease(self, dt):
+        """Let the drawn pot and hands glide after the clay instead of jumping to it."""
+        pot = self.draft()
+        goal = list(pot["shape"]) + [pot["height"], pot.get("wobble", 0.0), float(self.ring)]
+        if self.soft is None or self.soft[0] != pot["id"] or dt > .5:       # another pot, or back after a while
+            self.soft = (pot["id"], goal)
+            return
+        k = 1 - math.exp(-EASE * min(dt, .05))
+        self.soft = (pot["id"], [g if abs(g - v) < .004 else v + (g - v) * k for v, g in zip(self.soft[1], goal)])
+
+    def pose(self):
+        """(the pot as drawn, whether it has arrived)."""
+        pot = self.draft()
+        if self.soft is None or self.soft[0] != pot["id"]:
+            return pot, True
+        now = self.soft[1]
+        shape, height, wobble = now[:pottery.RINGS], now[pottery.RINGS], now[pottery.RINGS + 1]
+        if shape == pot["shape"] and height == pot["height"] and wobble == pot.get("wobble", 0.0):
+            return pot, True
+        return dict(pot, shape=shape, height=height, wobble=wobble), False
 
     def hands(self, up):
         self.ring = min(pottery.RINGS - 1, max(0, self.ring + up))
@@ -402,8 +520,15 @@ class PotteryScreen(View):
             self.dab()
 
     def tap(self, pos):
-        if self.at(pos) is not None:
+        i = self.at(pos)
+        if i is not None and self.buttons[i][1] == "fire" and time.monotonic() - self.entered < ARM:
+            return
+        if i is not None:
+            box, name, arg = self.buttons[i]
             View.tap(self, pos)
+            if name in ("wider", "taller") and self.view == "shape" and not self.more:
+                self.hold(name, arg, "mouse")
+                self.held_box = box
         else:
             self.touch_clay(pos)
 
@@ -413,7 +538,11 @@ class PotteryScreen(View):
             self.touch_clay(pos)
 
     def hover(self, pos):
+        if self.flow and self.flow[2] == "mouse" and not self.held_box.collidepoint(pos):
+            self.flow = None                            # slid off the button
         if self.drag is None:
+            if self.view == "shape" and not self.more and CLAY_AREA.collidepoint(pos):
+                self.ring = self.ring_at(pos[1])        # the hands show where a click or the wheel will push
             if self.view == "paint":
                 if self.at(pos) is not None:
                     self.on_buttons = True
@@ -427,6 +556,7 @@ class PotteryScreen(View):
             now = abs(pos[0] - CX)
             if now != last:                             # pull outwards to widen, push in to narrow
                 pottery.push(self.draft(), self.ring, (now - last) / (TALL * WIDE))
+                self.limit("wider", now - last)
         else:                                           # a quick drag still leaves an unbroken line
             steps = max(1, int(max(abs(pos[0] - last[0]), abs(pos[1] - last[1])) // 4))
             for n in range(1, steps + 1):
@@ -436,7 +566,14 @@ class PotteryScreen(View):
             now = tuple(pos)
         self.drag = (now, before)
 
+    def end_stroke(self):
+        if self.stroke is not None:
+            self.remember(self.stroke)
+            self.stroke = None
+
     def release(self):
+        self.flow = None
+        self.end_stroke()
         if self.drag is not None:
             self.remember(self.drag[1])
             self.drag = None
@@ -447,19 +584,34 @@ class PotteryScreen(View):
             return
         step = 1 if dy > 0 else -1
         if self.view == "shape":
-            self.widen(NUDGE * step)
+            self.roll(step)
         elif self.view == "paint":
             self.next_colour(step)
         elif self.view in ("shelf", "auction"):
             self.page -= step
 
+    def roll(self, step):
+        """The scroll wheel: fine a notch at a time, further when spun, and one UNDO for the whole spin."""
+        now, (then, last, entry) = time.monotonic(), self.rolled
+        this = (self.ring, step, self.draft()["id"])
+        if last == this and self.undos and self.undos[-1] is entry and now - then < .5:
+            if not self.limit("wider", step):
+                pottery.push(self.draft(), self.ring, NUDGE * step * (2 if now - then < .06 else 1))
+                self.limit("wider", step)
+        else:
+            self.widen(NUDGE * step)
+        self.rolled = (now, this, self.undos[-1] if self.undos else None)
+
     # ---- buttons --------------------------------------------------------------
     def move(self, dx, dy):
         if self.view == "shape" and not self.more:
             if dy:
+                self.flow = None
                 self.hands(-dy)
-            else:
-                self.widen(NUDGE * dx)
+            elif not (self.flow and (self.flow[:3] == ["wider", dx, (dx, 0)]
+                                     or self.flow[0] == "taller" and self.app.held_way == (dx, 0))):
+                self.widen(NUDGE * dx)                  # a repeat is ignored: flow_on is already at it
+                self.hold("wider", dx, (dx, 0))
         elif self.view == "paint":
             self.move_brush(dx, dy)
         else:
@@ -468,6 +620,12 @@ class PotteryScreen(View):
     def move_brush(self, dx, dy):
         """Arrows move the brush over the pot. Off its right side or foot they reach the buttons."""
         if not self.on_buttons:
+            if self.stroke is not None and self.down("a"):             # painting a line: stay on the pot
+                self.col = min(pottery.COLS - 1, max(0, self.col + dx))
+                self.row = min(pottery.ROWS - 1, max(0, self.row - dy))
+                self.dab()
+                return
+            self.end_stroke()
             if dx > 0 and self.col == pottery.COLS - 1:
                 self.on_buttons, self.want = True, ("brush", self.brush)
             elif dy > 0 and self.row == 0:
@@ -481,13 +639,27 @@ class PotteryScreen(View):
         was, here = self.focus, self.focused()
         View.move(self, dx, dy)
         now = self.focused()[0]
-        if (dx < 0 and now.centerx >= here[0].centerx) or (dy < 0 and here[1] in ("back", "next")
+        if dx < 0 and SIDE <= here[0].x <= SIDE + 2:    # off the panel's left column is the pot
+            self.focus, self.on_buttons = was, False
+        elif (dx < 0 and now.centerx >= here[0].centerx) or (dy < 0 and here[1] in ("back", "next")
                                                           and now.centery >= here[0].centery):
             self.focus, self.on_buttons = was, False
 
     def press(self, button):
         view = self.view
-        if button == "start":
+        if button == "a" and view == "fire" and time.monotonic() - self.entered < ARM:
+            return
+        if button == "ls" and view in ("shape", "paint"):
+            button = "x"                                # the stick click undoes too
+        if view == "look" and button in ("l", "r"):
+            self.neighbour(1 if button == "r" else -1)
+        elif button == "rt":
+            if view == "shape" or view == "paint":
+                self.act("next")                        # never fires the kiln
+        elif button == "lt":
+            if view == "shape":
+                self.act("smooth")
+        elif button == "start":
             self.leave()
         elif button == "b":
             self.act("back")
@@ -497,7 +669,10 @@ class PotteryScreen(View):
             elif button == "y":
                 self.act("more")
             elif button in ("l", "r"):
-                self.act("taller", 1 if button == "r" else -1)
+                sign = 1 if button == "r" else -1
+                self.act("taller", sign)
+                if not self.more:
+                    self.hold("taller", sign, button)
             elif button == "a":
                 if self.more:
                     View.press(self, button)
@@ -509,7 +684,10 @@ class PotteryScreen(View):
                     View.press(self, button)
                 else:
                     self.release()
-                    self.change(pottery.dab, self.brush, self.row, self.col, self.colour)
+                    self.stroke = self.snapshot()      # held A paints on as the brush moves
+                    self.dab()
+                    if not self.down("a"):
+                        self.end_stroke()
             elif button == "x":
                 self.act("undo")
             elif button == "y":
@@ -520,6 +698,13 @@ class PotteryScreen(View):
             self.act("page", 1 if button == "r" else -1)
         else:
             View.press(self, button)
+
+    def neighbour(self, step):
+        """The pot before or after the one you are looking at."""
+        keys = [p["id"] for p in self.data["pots"]]
+        if self.shown in keys:
+            at = (keys.index(self.shown) + step) % len(keys)
+            self.shown, self.page, self.note = keys[at], at // PAGE, ""
 
     def act(self, name, arg=None):
         app, view = self.app, self.view
@@ -532,6 +717,9 @@ class PotteryScreen(View):
                 self.go("shape")
             elif view == "fire":
                 self.go("paint")
+            elif view == "done":
+                self.act("new")                     # to the wheel, not out of the pottery
+                return
             elif view == "firing":
                 self.go("done", "keep")
             elif view == "look":
@@ -565,7 +753,7 @@ class PotteryScreen(View):
             self.more = not self.more
             self.want = ("preset", "BOWL") if self.more else None
         elif name == "taller":
-            self.change(pottery.stretch, LIFT * arg)
+            self.raise_up(arg)
         elif name == "smooth":
             self.change(pottery.smooth)
         elif name == "preset":
@@ -652,6 +840,13 @@ class PotteryScreen(View):
             self.app.save()
 
     def step(self):
+        now = time.monotonic()
+        gap, self.beat = now - self.beat, now
+        if self.stroke is not None and not self.down("a"):
+            self.end_stroke()
+        self.flow_on(min(gap, .05))
+        if self.view in ("shape", "paint", "fire"):
+            self.ease(gap)
         self.keep_draft()
         if self.view == "firing" and time.monotonic() - self.since >= FIRING:
             self.go("done", "keep")
@@ -728,8 +923,10 @@ class PotteryScreen(View):
                     break
             self.want = None
         arrows_on_clay = self.view == "shape" and not self.more or self.view == "paint" and not self.on_buttons
-        if not arrows_on_clay and self.view != "firing":
-            self.outline(INK if self.view == "paint" else GOLD if self.view == "shape" else TEAL)
+        if self.view == "shape" and not self.more:
+            self.focus = next((i for i, (_, name, _) in enumerate(self.buttons) if name == "next"), self.focus)
+        if (not arrows_on_clay or self.view == "shape" and not self.more) and self.view != "firing":
+            self.outline(GOLD if self.view == "paint" else GOLD if self.view == "shape" else TEAL)
 
     def stage(self, s, now, words):
         """Out on the patio, with the step you are on along the top."""
@@ -755,13 +952,18 @@ class PotteryScreen(View):
         pygame.draw.ellipse(s, (120, 110, 112), (CX - 112, BASE - 10, 224, 30))
         pygame.draw.ellipse(s, (158, 148, 146), (CX - 112, BASE - 14, 224, 30))
         pygame.draw.ellipse(s, INK, (CX - 112, BASE - 14, 224, 30), 1)
-        if turning:                                     # a slow mark goes round with the wheel
+        if turning:                                     # a slow mark goes round with the wheel, with a soft tail
             a = time.monotonic() * 2.0
-            x, y = CX + int(104 * math.cos(a)), BASE + 1 + int(12 * math.sin(a))
-            s.fill(CREAM, (x - 3, y - 1, 7, 3))
-        draw_pot(s, self.draft(), CX, BASE, TALL)
+            for back, colour in ((3, (176, 166, 160)), (2, (196, 186, 174)), (1, (218, 208, 190)), (0, CREAM)):
+                b = a - back * .055
+                x, y = round(CX + 104 * math.cos(b)), round(BASE + 1 + 12 * math.sin(b))
+                s.fill(colour, (x - 3, y - 1, 7, 3))
+        pot, arrived = self.pose()
+        draw_pot(s, pot, CX, BASE, TALL, keep=arrived)
 
     def hint(self, s, words):
+        if art.width(words) + 16 > 636:                 # long button names: the plate above says how to move
+            words = words.split("  ", 1)[1]
         self.plate(320, 382, words)
 
     def draw_shape(self, s):
@@ -770,8 +972,8 @@ class PotteryScreen(View):
         way = "D-PAD" if pad else "ARROWS"
         self.stage(s, 0, "PUSH THE D-PAD TO SHAPE THE CLAY" if pad else "HOLD THE MOUSE BUTTON ON THE CLAY AND MOVE")
         self.wheel_and_pot(s, True)
-        form = self.form()
-        up = (self.ring + .5) * form.tall / pottery.RINGS
+        form = Form(self.pose()[0], CX, BASE, TALL)
+        up = ((self.soft[1][-1] if self.soft else self.ring) + .5) * form.tall / pottery.RINGS
         y = int(form.base - up)
         w = form.half[min(form.tall - 1, int(up))]
         for side in (-1, 1):                            # two hands on the clay
@@ -796,11 +998,12 @@ class PotteryScreen(View):
         self.big(96, 350, 112, "MY SHELF", WOOD, "shelf", h=28)
         self.big(216, 350, 112, "AUCTION", WOOD, "auction", h=28)
         self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
+        nxt = f"{key('a')}/{key('rt')}: NEXT" if pad else f"{key('a')}: NEXT"
         if self.more:
             self.hint(s, f"{way}: CHOOSE  {key('a')}: PRESS  {key('x')}: UNDO  {key('b')}: MOULD")
         else:
             self.hint(s, f"{way}: MOULD  {key('l')}/{key('r')}: HEIGHT  {key('y')}: MORE  "
-                         f"{key('x')}: UNDO  {key('a')}: NEXT")
+                         f"{key('x')}: UNDO  {nxt}" + (f"  {key('lt')}: SMOOTH" if pad else ""))
 
     def draw_more(self, s):
         pot = self.draft()
@@ -832,7 +1035,7 @@ class PotteryScreen(View):
     def draw_paint(self, s):
         key = self.app.button_name
         pad = self.app.pad_kind() != "keyboard"
-        self.stage(s, 1, f"MOVE THE BRUSH AND PRESS {key('a')}" if pad else "HOLD THE MOUSE BUTTON AND PAINT")
+        self.stage(s, 1, f"PRESS OR HOLD {key('a')} AND MOVE THE BRUSH" if pad else "HOLD THE MOUSE BUTTON AND PAINT")
         self.wheel_and_pot(s, False)
         if not self.on_buttons:
             self.draw_brush(s)
@@ -858,7 +1061,7 @@ class PotteryScreen(View):
         self.big(8, 350, 112, "< BACK", BTN, "back", h=28)
         self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
         self.hint(s, f"{'D-PAD' if pad else 'ARROWS'}: MOVE  {key('a')}: PAINT  {key('l')}/{key('r')}: COLOUR  "
-                     f"{key('y')}: BRUSH  {key('x')}: UNDO")
+                     f"{key('y')}: BRUSH  {key('x')}: UNDO" + (f"  {key('rt')}: NEXT" if pad else ""))
 
     def kiln(self, s, glow):
         rect(s, 372, 150, 178, 170, (166, 94, 68), INK)
@@ -933,7 +1136,10 @@ class PotteryScreen(View):
             return self.draw_shelf(s)
         crated = pot["where"] == "crate"
         self.sheet(s, "YOUR POT")
-        center(s, 320, 58, "IT IS IN THE CRATE, TO BE SOLD." if crated else "IT IS ON YOUR SHELF. YOU ARE KEEPING IT.")
+        where = ("IT IS IN THE CRATE, TO BE SOLD." if crated else
+                 "IT IS OUT ON THE PATIO. SELLING IT BRINGS IT IN." if pot["where"] in pottery.OUT else
+                 "IT IS ON YOUR SHELF. YOU ARE KEEPING IT.")
+        center(s, 320, 58, where)
         rect(s, 190, 278, 260, 10, WOOD_L, INK)
         draw_pot(s, pot, 320, 278, 184)
         self.big(62, 334, 150, "< BACK", BTN, "back", h=44)

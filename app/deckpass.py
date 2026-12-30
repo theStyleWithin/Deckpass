@@ -171,6 +171,7 @@ class App:
         self.tick = 0
         self.running = True
         self.held_way, self.repeat = None, 0.0
+        self.pulled = set()                     # triggers that are in
         self.stick_way, self.stick_pad, self.heard = None, None, {}
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
@@ -1188,6 +1189,9 @@ class App:
     def button_name(self, action):
         """What is printed on the button, on the controller you hold, that does this."""
         kind = self.pad_kind()
+        if action in ("lt", "rt"):              # the triggers: a keyboard has none
+            names = {"xbox": ("LT", "RT"), "nintendo": ("ZL", "ZR")}.get(kind, ("L2", "R2"))
+            return names[action == "rt"]
         if kind == "keyboard":
             return {"a": "ENTER", "b": "ESC", "x": "X", "y": "Y", "l": "Q", "r": "E", "start": "TAB"}[action]
         place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
@@ -1198,6 +1202,19 @@ class App:
         place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
         raw = next((raw for raw, name in self.BUTTONS.items() if name == place), None)
         return raw is not None and any(pad.get_button(raw) for pad in self.pads.values())
+
+    def trigger(self, event):
+        """One press for each pull of a trigger, on the screens that use them: the pottery."""
+        name = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "lt", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "rt"}.get(event.axis)
+        if not name:
+            return
+        which = (event.instance_id, name)
+        if event.value < 8000:
+            self.pulled.discard(which)          # let well back before it counts again
+        elif event.value > 16000 and which not in self.pulled:
+            self.pulled.add(which)
+            if type(self.target()).__name__ == "PotteryScreen" and self.first_report(name, event.instance_id):
+                self.target().press(name)
 
     def direction(self, dx, dy):
         self.target().move(dx, dy)
@@ -1250,9 +1267,11 @@ class App:
             self.pads.pop(event.instance_id, None)
             self.last_used = None
             self.is_docked = pads.docked()
-        elif event.type == pygame.CONTROLLERAXISMOTION and abs(event.value) > 16000:
-            pad = self.pads.get(event.instance_id)          # either stick or a trigger: show this pad's names
-            self.last_used = pad.name if pad else self.last_used
+        elif event.type == pygame.CONTROLLERAXISMOTION:
+            if abs(event.value) > 16000:
+                pad = self.pads.get(event.instance_id)      # either stick or a trigger: show this pad's names
+                self.last_used = pad.name if pad else self.last_used
+            self.trigger(event)
         elif event.type == pygame.CONTROLLERBUTTONDOWN:
             pad = self.pads.get(event.instance_id)
             self.last_used = pad.name if pad else self.last_used
@@ -1365,14 +1384,15 @@ class App:
 
     def repeat_held(self, dt):
         way, stick = self.held_direction()
+        wait, every = getattr(self.target(), "repeat_pace", None) or (REPEAT_WAIT, REPEAT_EVERY)
         if way != self.held_way:
-            self.held_way, self.repeat = way, REPEAT_WAIT
+            self.held_way, self.repeat = way, wait
             if way and stick and self.first_report(way, "stick"):     # D-pad and keys already sent a press
                 self.direction(*way)
         elif way:
             self.repeat -= min(dt, 0.05)          # a slow frame must not bring a repeat early
             if self.repeat <= 0:
-                self.repeat = REPEAT_EVERY
+                self.repeat = every
                 self.direction(*way)
 
     # ---- running ------------------------------------------------------------
@@ -1550,6 +1570,8 @@ class App:
         """Full speed for someone looking; less for a window in the background; little for one unseen."""
         if self.hidden or self.in_tray:
             return 5
+        if getattr(self.screen, "handling", False) and not self.behind_another:
+            return 60                       # and so should clay under the hands
         if getattr(getattr(self.screen, "passport", None), "dragging", False):
             return 60                       # a sticker under the mouse should follow it smoothly
         return 15 if self.behind_another else 30

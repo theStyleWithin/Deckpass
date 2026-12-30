@@ -4,6 +4,7 @@ The first profile lives in the data folder itself, so a save from before
 profiles carries straight on. Others live under profiles/. Everything here
 stays on this device.
 """
+import json
 import shutil
 from pathlib import Path
 
@@ -153,5 +154,20 @@ def remove(root, pid):
 def tidy(root):
     """Drop profiles whose setup was never finished."""
     for pid, me in members(root):
-        if pid != MAIN and not me.data["done"]:
+        if pid != MAIN and not me.data["done"] and never_set_up(folder_of(root, pid)):
             remove(root, pid)
+
+
+def never_set_up(folder):
+    """Nothing to lose: no profile at all, or one that plainly says setup was not finished.
+    A file that cannot be read, or is from a newer version, is kept."""
+    folder = Path(folder)
+    if any((folder / name).exists() for name in ("cafe.json", "guests.json", "journal.json")):
+        return False
+    try:
+        saved = json.loads((folder / "profile.json").read_text())
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, RecursionError):
+        return False
+    return isinstance(saved, dict) and saved.get("version") == 1 and saved.get("done") is False

@@ -25,6 +25,9 @@ def price(item, special=None):
 def payday(data, now=None):
     """Settle up if a new week has begun. Returns the payslip, or None."""
     this = week(now)
+    soon = time.strftime("%G-W%V", time.localtime(time.mktime(now or clock.now()) + 14 * 86400))
+    if data["payday"] > soon:           # the clock was far ahead once: count from today again
+        data["payday"] = this
     if not data["payday"]:                  # the first week: nothing to pay out yet
         data["payday"] = this
         return None

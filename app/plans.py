@@ -10,7 +10,7 @@ import datetime
 from contextlib import contextmanager
 from pathlib import Path
 
-from store import lock_file, read_json, write_json
+from store import lock_file, read_kept, write_json
 
 WHEN = "%Y-%m-%d %H:%M"
 MOST, LONGEST = 100, 34
@@ -26,7 +26,7 @@ def moment(text):
 
 def load(folder):
     """Plans in time order. Anything that does not look like one is left out."""
-    saved = read_json(Path(folder) / "plans.json", [])
+    saved = read_kept(Path(folder) / "plans.json", [])
     good = [{"at": p["at"], "text": p["text"][:LONGEST], "told": p.get("told") is True}
             for p in (saved if isinstance(saved, list) else [])
             if isinstance(p, dict) and isinstance(p.get("text"), str) and moment(p.get("at"))]

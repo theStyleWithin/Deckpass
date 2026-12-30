@@ -22,6 +22,25 @@ def read_json(path, default):
         return default
 
 
+def read_kept(path, default):
+    """read_json for things the player wrote or earned: a damaged file is set aside as .broken,
+    so the next save does not write over it."""
+    path = Path(path)
+    try:
+        value = json.loads(path.read_text())
+        if isinstance(value, type(default)):
+            return value
+    except OSError:
+        return default                  # missing, or busy for a moment: leave it be
+    except (ValueError, RecursionError):
+        pass
+    try:
+        os.replace(path, path.with_suffix(".broken"))
+    except OSError:
+        pass
+    return default
+
+
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
