@@ -201,13 +201,11 @@ The other patio table has your game journal on it, by one of its chairs: sit the
 
 ### Debug mode (for testers)
 
-On Linux, if the system's Bluetooth service drops while DEBUG is on, the report also keeps the lines of its log that tell of the failure, where your account may read them.
+Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and what it records changes with what each version needs. It is off until you switch it on, and keeps only what finding a passing bug takes.
 
-Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and it gains detail as each version needs it.
+The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see, written only when that changes (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version and, unless you say no to either, the kind of device (Steam Deck, PC and so on) and the system with its versions (on Linux also Game Mode or desktop mode). Saying no to one starts the log over, so none of it stays behind. DEBUG runs no other program and reads none of the system's own logs. It keeps logging from the background while passing runs, until you switch it off again.
 
-The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see once a minute (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version, the kind of device (Steam Deck, PC and so on), the system and its version, the Bluetooth software version and, on Linux, Game Mode or desktop mode. It keeps logging from the background while passing runs, until you switch it off again.
-
-Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
+Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`, or plain `debug-log.txt.gz` if you leave the device type out), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
 
 ![The DEBUG tab](docs/screens/debug.png)
 

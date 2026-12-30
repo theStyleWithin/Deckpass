@@ -178,14 +178,17 @@ class Helper(passcore.Passer):
             return False
 
     scanned = -1e9
+    reported = None
 
     async def look(self):
         found = await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)), service_uuids=[SERVICE])
         if debuglog.on() and time.monotonic() - self.scanned >= 60:     # once a minute, for DEBUG MODE
             self.scanned = time.monotonic()
-            self.note(f"scan: {len(found)} running Deckpass in range", False)
-            if not found:
-                self.note("PASS = FALSE: no other Deckpass seen", False)
+            if len(found) != self.reported:     # written down only when it has changed
+                self.reported = len(found)
+                self.note(f"scan: {len(found)} running Deckpass in range", False)
+                if not found:
+                    self.note("PASS = FALSE: no other Deckpass seen", False)
         for device in found:
             if self.due_again(device.address):
                 self.note("found another Deckpass nearby, connecting")

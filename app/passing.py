@@ -25,9 +25,6 @@ APP = "/org/deckpass/app"
 ADVERT = APP + "/advert"
 
 
-TROUBLE = re.compile(r"(?i)segfault|core.?dump|sig(segv|abrt)|abort|assert|fail|error|advertis|"
-                     r"bluetooth daemon|stopp|start(ed|ing) bluetooth|terminat")
-
 class Service(ServiceInterface):
     def __init__(self):
         super().__init__("org.bluez.GattService1")
@@ -248,18 +245,6 @@ class Helper(passcore.Passer):
             return "no signal is going out"
         return ""
 
-    async def why_dropped(self):
-        def read():
-            try:
-                ran = subprocess.run(["journalctl", "-u", "bluetooth", "-o", "cat", "--no-pager", "--since", "-90s"],
-                                     capture_output=True, text=True, timeout=8)
-            except (OSError, subprocess.SubprocessError) as e:
-                return f"could not be read: {type(e).__name__}"
-            # only what tells of a failure: other devices' names stay out of the report
-            told = [line[:200] for line in ran.stdout.splitlines() if TROUBLE.search(line)]
-            return "\n".join(told[-12:]) or "nothing about a failure that this user may read"
-        return await asyncio.to_thread(read)
-
     async def characteristics(self, device):
         for _ in range(40):
             found = {}
@@ -302,16 +287,25 @@ class Helper(passcore.Passer):
     silent = 0                  # checks running with no signal going out
     scanned = -1e9
     started = None
+    reported = None             # what DEBUG MODE last wrote about the radio
     heard, ours_heard = (), ()  # everything picked up since starting, and which were Deckpass
 
     def summary(self, objects):
-        """Once a minute, for DEBUG MODE: what the radio can see."""
+        """For DEBUG MODE: what the radio can see, looked at once a minute, written down when it has changed."""
         adapter = objects.get(self.adapter, {})
         value = lambda face, name: getattr(adapter.get(face, {}).get(name), "value", "?")
         near = [f["org.bluez.Device1"] for f in objects.values()
                 if "org.bluez.Device1" in f and "RSSI" in f["org.bluez.Device1"]]
         ours = sum(1 for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value)
         signals = [d["RSSI"].value for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value]
+        # how many strangers' gadgets are about comes and goes all day: that alone is no news
+        news = (bool(ours), len(self.ours_heard), self.drops,
+                value("org.bluez.LEAdvertisingManager1", "ActiveInstances"),
+                value("org.bluez.Adapter1", "Discovering"), value("org.bluez.Adapter1", "Powered"),
+                value("org.bluez.Adapter1", "Discoverable"))
+        if news == self.reported:
+            return
+        self.reported = news
         self.note(f"since starting {round((time.monotonic() - self.started) / 60)} min ago: "
                   f"{len(self.heard)} devices heard, {len(self.ours_heard)} running Deckpass; "
                   f"signal lost {self.drops} times lately"

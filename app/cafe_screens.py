@@ -1919,6 +1919,8 @@ class OptionsScreen(View):
             self.app.shift = shifts.Shifts()        # by the new clock, with no handover for the jump
         elif name == "debug":
             debuglog.switch(not debuglog.on())
+        elif name == "record":
+            debuglog.choose(arg, not debuglog.records(arg))
         elif name == "steam" and steam.offered() and not backup.is_child(self.app.me):
             self.back.back.add_to_steam()                # it keeps count, so as not to add two copies
         elif name == "demo" and self.app.demo:
@@ -2005,10 +2007,14 @@ class OptionsScreen(View):
         self.button(430, 110, 60, "ON" if on else "OFF", TEAL if on else BTN, "debug", h=26)
         for n, line in enumerate(("FOR TESTERS. KEEPS A LOG OF WHAT PASSING",
                                   "DOES, SO A BUG CAN BE FOUND. NO NAMES OR",
-                                  "GAMES ARE IN IT, AND NOTHING IS SENT.",
-                                  "", "THE FILE IS IN DECKPASS'S DATA FOLDER:")):
-            text(s, 136, 150 + n * 18, line, WOOD)
-        text(s, 136, 240, debuglog.path().name, TEAL)
+                                  "GAMES ARE IN IT, AND NOTHING IS SENT.")):
+            text(s, 136, 140 + n * 16, line, WOOD)
+        for n, (what, label) in enumerate((("hardware", "RECORD DEVICE TYPE"), ("os", "RECORD SYSTEM AND VERSIONS"))):
+            kept = debuglog.records(what)
+            text(s, 136, 198 + n * 24, label, INK)
+            self.button(430, 192 + n * 24, 60, "YES" if kept else "NO", TEAL if kept else BTN, "record", what, h=20)
+        text(s, 136, 246, "SAYING NO STARTS THE LOG OVER.", WOOD)
+        text(s, 136, 266, debuglog.path().name, TEAL)
         self.button(278, 288, 84, "BACK", WOOD, "close")
         self.outline()
 

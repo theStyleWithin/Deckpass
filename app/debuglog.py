@@ -1,14 +1,14 @@
 """DEBUG MODE: a small compressed record of what passing does, for bug reports.
 
 Off unless you switch it on. It stays on this device, in the data folder, as debug-log-DEVICE.txt.gz; delete it
-whenever you like. No names, games, plans or journal go in it, and Bluetooth addresses are blanked.
+whenever you like. No names, games, plans or journal go in it, and Bluetooth addresses are blanked. You can also leave out what
+kind of device this is, and which system it runs. It runs no other program and reads no system log.
 The cafe and the passing helper both write here.
 """
 import gzip
 import os
 import platform
 import re
-import subprocess
 import time
 import traceback
 from pathlib import Path
@@ -21,8 +21,35 @@ KEEP = 3000                     # lines: it never grows past this
 ADDRESS = re.compile(r"(?:dev_)?(?:[0-9A-Fa-f]{2}[:_-]){5}[0-9A-Fa-f]{2}")
 
 
+CHOICES = ("hardware", "os")     # what you may leave out of the record
+
+
+def records(what):
+    return not (data_dir() / f"debug-no-{what}").exists()
+
+
 def path():
+    if not records("hardware"):
+        return data_dir() / "debug-log.txt.gz"
     return data_dir() / f"debug-log-{hardware.device().lower().replace(' ', '-')}.txt.gz"
+
+
+def choose(what, wanted):
+    """Record this or leave it out. Leaving it out starts the log over, so none of it stays behind."""
+    note = data_dir() / f"debug-no-{what}"
+    if wanted:
+        note.unlink(missing_ok=True)
+    else:
+        data_dir().mkdir(parents=True, exist_ok=True)
+        note.touch()
+    old = list(data_dir().glob("debug-log*.txt.gz"))
+    if not wanted:
+        for file in old:
+            file.unlink(missing_ok=True)
+    elif what == "hardware":            # the file goes back to being named after the device
+        for file in old:
+            os.replace(file, path())
+    log("game", header())
 
 
 def on():
@@ -42,11 +69,6 @@ def versions():
     except OSError:
         pass
     out.append(f"kernel {platform.release()}")
-    try:
-        ran = subprocess.run(["bluetoothctl", "--version"], capture_output=True, text=True, timeout=5)
-        out.append(f"BlueZ {ran.stdout.split()[-1]}")
-    except (OSError, IndexError, subprocess.SubprocessError):
-        out.append("BlueZ unknown")
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "")
     if desktop:
         out.append("Game Mode" if "gamescope" in desktop.lower() else "desktop mode")
@@ -55,9 +77,12 @@ def versions():
 
 def header():
     built = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(__file__)))
-    return (f"DECKPASS {version()}, build of {built}\n"
-            f"GAME ACTIVE ON: {hardware.device().upper()}\n"
-            f"SYSTEM: {hardware.system()}, {versions()}")
+    out = [f"DECKPASS {version()}, build of {built}"]
+    if records("hardware"):
+        out.append(f"GAME ACTIVE ON: {hardware.device().upper()}")
+    if records("os"):
+        out.append(f"SYSTEM: {hardware.system()}, {versions()}")
+    return "\n".join(out)
 
 
 def clean(text):

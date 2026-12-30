@@ -196,7 +196,7 @@ class Passer:
         debugging = debuglog.on()
         if debugging and not self.debugging:
             self.note(debuglog.header(), False)
-            self.said_state = None
+            self.said_state = self.reported = None
         self.debugging = debugging
         said = state, self.radio
         if debugging and said != self.said_state:
@@ -256,10 +256,6 @@ class Passer:
         self.resume = now + wait
         return wait
 
-    async def why_dropped(self):
-        """What the system says about a Bluetooth failure, for DEBUG MODE."""
-        return ""
-
     def due_again(self, device):
         return time.monotonic() - self.tried.get(device, -1e9) >= AGAIN_AFTER
 
@@ -281,9 +277,6 @@ class Passer:
                 why = f"passing paused: {type(e).__name__}: {e}"
                 if why != said:     # once is enough: the log must not grow all day
                     self.note(f"PASS = FALSE: {why}")
-                    system = debuglog.on() and await self.why_dropped()
-                    if system:
-                        self.note(f"the system's Bluetooth log:\n{system}", False)
                 self.back_off()
                 said = why
                 await self.stop()
