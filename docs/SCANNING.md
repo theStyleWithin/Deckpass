@@ -2,6 +2,12 @@
 
 Kept so that DEBUG mode and passing can keep improving without repeating this work.
 
+## Our intent
+
+We are not trying to disguise anything. That would not be ethical. We want Deckpass to be safe and feasible
+without destroying the utility we need for its vision, reviving StreetPass, to see itself fulfilled. Every
+result is written down here, flags included, and the source is public.
+
 ## What happened (VirusTotal, December 2026)
 
 | File (start of SHA-256) | What changed since the row above | Result |
