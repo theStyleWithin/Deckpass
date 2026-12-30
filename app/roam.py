@@ -1934,7 +1934,7 @@ class RoamScreen(View):
 
     def shelves(self, s):
         if not self.shown:                              # someone else's cafe has its own
-            wallshelf.draw(self, s, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0], wallshelf.CAFE_BOARDS)
+            wallshelf.draw(self, s, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0], wallshelf.CAFE_BOARD)
 
     lit = False         # BUILD keeps the lamps up, so the grid can be seen
 

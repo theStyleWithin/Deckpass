@@ -109,7 +109,7 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 - **Made by hand.** Every push leaves the clay a little uneven, so no two pots match. **SMOOTH** settles it.
 - **A cupboard that fills.** Stripe and dots brushes, more colours, wavy and spouted rims, paw feet, a stand and a second handle open as you fire pots. The free and infinite cheats open everything.
 - **Keep or sell.** Kept pots sit on your patio shelf, or pick one up and set it on the rail or the deck as decoration. Pots you put in the auction crate sell on the auction day you pick, for pretend coins that go to your wallet. Skip a week and the crate waits. Auction day is an event on the calendar: the cat girl volunteers to call it and the cafe's visitors outbid each other. Picking today's weekday never makes today an auction day: the first one is the following week. Whoever wins a pot grows fond of it: once the auction is over they talk about it, more warmly as the days pass.
-- **On the walls.** Kept pots also go up on display shelves along the cafe's side and front walls and on the kitchen walls, newest first.
+- **On the walls.** Kept pots also go up on display shelves, one a wall in the cafe and the kitchen, newest first. An empty shelf stays bare.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
 - **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
 

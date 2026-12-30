@@ -226,7 +226,7 @@ class KitchenScreen(roam.RoamScreen):
         self.room = KitchenRoom(plan["walls"], plan["floor"], self.end)
 
     def shelves(self, s):
-        wallshelf.draw(self, s, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], wallshelf.KITCHEN_BOARDS)
+        wallshelf.draw(self, s, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], wallshelf.KITCHEN_BOARD)
 
     def stands(self, what):
         """Where a station or decoration is on the walked floor, which is deeper than the plan."""
