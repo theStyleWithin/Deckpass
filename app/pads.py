@@ -101,12 +101,14 @@ def kind_from_name(name):
 def choose(setting, is_deck, is_docked, pad_names, last_used, handheld=False):
     """The controller type whose button names are shown.
 
-    On a Steam Deck that is not docked it is always the Deck. Other handhelds
+    On a Steam Deck that is not docked it is the Deck, unless a PlayStation or Nintendo pad was used. Other handhelds
     (handheld=True) not docked have Xbox-style names. Otherwise it is the
     controller used last (an external one when docked).
     """
     if setting != "auto":
         return setting
+    if is_deck and last_used and last_used != "keyboard" and kind_from_name(last_used) in ("playstation", "nintendo"):
+        return kind_from_name(last_used)        # a paired pad that could not be Steam's own gets its own names
     if is_deck and not is_docked:
         return "deck"
     if handheld and not is_docked:

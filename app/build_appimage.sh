@@ -79,7 +79,7 @@ rm -rf "$lib"/python3.12/venv "$lib"/python3.12/ctypes/macholib/fetch_macholib* 
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 mkdir -p AppDir/app/music
-cp "$repo"/app/*.py AppDir/app/
+cp "$repo"/app/*.py "$repo"/app/gamecontrollerdb.txt AppDir/app/
 git -C "$repo" describe --tags > AppDir/app/RELEASE 2>/dev/null || rm -f AppDir/app/RELEASE   # for DEBUG MODE
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
 mkdir -p AppDir/app/hd

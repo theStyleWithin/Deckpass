@@ -21,6 +21,9 @@ os.environ.setdefault("SDL_ENABLE_SCREEN_KEYBOARD", "0")
 os.environ.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
 # Windows handhelds scale their screens by 150% or more: draw real pixels, or everything is blurred
 os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
+# mappings for pads SDL does not know by itself, so any pad's buttons sit in the same places
+os.environ.setdefault("SDL_GAMECONTROLLERCONFIG_FILE",
+                      os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamecontrollerdb.txt"))
 import pygame  # noqa: E402
 from pygame._sdl2 import controller  # noqa: E402
 
@@ -81,7 +84,7 @@ SALE_EVERY = 45      # seconds between purchases by each seated visitor
 SCENE = 120          # frames the doorman takes to see someone off
 SMOOTH_LIMIT = 0.02  # seconds; a device slower than this at smoothing gets plain scaling
 REPEAT_WAIT, REPEAT_EVERY = 0.45, 0.13
-STICK_ON, STICK_OFF = 0.6, 0.35      # how far to push, and how far to let go
+STICK_ON, STICK_OFF = 0.6, 0.5       # how far to push, and how far to let go
 SAME_PRESS = 0.15                    # one press reported twice arrives within this many seconds
 DEMO_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET",
               "LOW BATTERY", "SIDE QUEST", "HALF HEART", "SAVE POINT", "COZY CRAB", "LATE TRAIN"]
@@ -168,7 +171,7 @@ class App:
         self.tick = 0
         self.running = True
         self.held_way, self.repeat = None, 0.0
-        self.stick_way, self.heard = None, {}
+        self.stick_way, self.stick_pad, self.heard = None, None, {}
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
         if self.sound_ok:
@@ -1239,12 +1242,17 @@ class App:
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.CONTROLLERDEVICEADDED:
+            if not controller.is_controller(event.device_index):
+                self.say("THAT CONTROLLER IS NOT RECOGNISED")
             self.open_pad(event.device_index)
             self.is_docked = pads.docked()
         elif event.type == pygame.CONTROLLERDEVICEREMOVED:
             self.pads.pop(event.instance_id, None)
             self.last_used = None
             self.is_docked = pads.docked()
+        elif event.type == pygame.CONTROLLERAXISMOTION and abs(event.value) > 16000:
+            pad = self.pads.get(event.instance_id)          # either stick or a trigger: show this pad's names
+            self.last_used = pad.name if pad else self.last_used
         elif event.type == pygame.CONTROLLERBUTTONDOWN:
             pad = self.pads.get(event.instance_id)
             self.last_used = pad.name if pad else self.last_used
@@ -1329,10 +1337,11 @@ class App:
         and near a diagonal it stays with the way it was already going."""
         ax = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX) / 32767
         ay = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTY) / 32767
-        if max(abs(ax), abs(ay)) < (STICK_OFF if self.stick_way else STICK_ON):
+        pushed = self.stick_way and self.stick_pad is pad       # one pad's push never arms another's drift
+        if max(abs(ax), abs(ay)) < (STICK_OFF if pushed else STICK_ON):
             return None
         sideways = abs(ax) > abs(ay)
-        if self.stick_way and abs(abs(ax) - abs(ay)) < 0.2:
+        if pushed and abs(abs(ax) - abs(ay)) < 0.2:
             sideways = self.stick_way[0] != 0
         return (1 if ax > 0 else -1, 0) if sideways else (0, 1 if ay > 0 else -1)
 
@@ -1341,7 +1350,7 @@ class App:
         for pad in self.pads.values():
             way = self.stick_direction(pad)
             if way:
-                self.stick_way, self.last_used = way, pad.name
+                self.stick_way, self.stick_pad, self.last_used = way, pad, pad.name
                 return way, True
         self.stick_way = None
         for pad in self.pads.values():

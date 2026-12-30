@@ -677,8 +677,37 @@ class CafeScreen(View):
             return
         self.app.action(name, arg)
 
+    # picking people up without a mouse: the left stick's click lifts, the D-pad carries, A sets down
+    def grab_someone(self):
+        antics = self.app.antics
+        people = [k for k in antics.people if not antics.out(k)]
+        if not people:
+            return
+        here = self.focused()
+        key = here and antics.who(here[0].center)         # whoever is outlined, else each in turn
+        if not key:
+            self.grabbed = getattr(self, "grabbed", -1) + 1
+            key = people[self.grabbed % len(people)]
+        person = antics.people[key]
+        antics.press = key, antics.box(person, person["home"]).center, self.app.tick
+        antics.lift(self.app.floor, self.app.tick)
+        antics.press = None
+
+    def move(self, dx, dy):
+        antics = self.app.antics
+        if not antics.held:
+            return super().move(dx, dy)
+        x, y = antics.held["at"]
+        antics.motion((min(630, max(10, x + dx * 24)), min(390, max(10, y + dy * 24))), self.app.floor, self.app.tick)
+
     def press(self, button):
-        if button == "a":
+        if self.app.antics.held:
+            if button in ("a", "b", "ls"):
+                self.app.antics.up(self.app.tick)
+            return
+        if button == "ls" and art.HD:
+            self.grab_someone()
+        elif button == "a":
             super().press(button)
         elif button == "start":
             self.act("arrange")

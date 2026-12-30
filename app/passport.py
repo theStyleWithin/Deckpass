@@ -249,7 +249,8 @@ class Passport:
             s.blit(picture(self.held), box)
             aimed = self.held
             screen.button(112, 344, 110, "PUT BACK", ROSE, "put_back", h=20)
-            text(s, 230, 350, "A: STICK   B: CANCEL", WOOD)
+            key = screen.app.button_name
+            text(s, 230, 350, f"{key('a')}: STICK   {key('b')}: CANCEL", WOOD)
         elif here and here[1] == "peel":
             aimed = here[2]
         if aimed:                           # what you are pointing at takes the count's line

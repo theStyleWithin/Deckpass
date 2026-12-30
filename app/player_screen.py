@@ -77,6 +77,8 @@ class PlayerScreen(Screens):
             player.lofi(arg)
         elif name == "seasonal":
             player.follow(not self.data["seasonal"])
+        elif name == "skip":
+            self.skip(arg)
         elif name == "trackpage":
             self.track_page = (self.track_page + arg) % ((len(TRACKS) + ROWS - 1) // ROWS)
         elif name == "song":
@@ -193,6 +195,11 @@ class PlayerScreen(Screens):
                     self.act("remove")
         elif button in ("l", "r"):                  # previous and next, on whichever list is showing
             self.act("trackpage" if self.tab == "lofi" else "page", 1 if button == "r" else -1)
+
+    def skip(self, by):
+        """Ten seconds back or on, for a controller, which cannot tap the bar."""
+        if self.bar:
+            self.player.seek(min(max(0, self.player.position() + by), max(0, self.bar[1] - 1)))
 
     def tap(self, pos):
         if self.bar and self.bar[0].collidepoint(pos):
@@ -330,4 +337,7 @@ class PlayerScreen(Screens):
             for i in range(8):
                 rect(s, x + 72 + i * 17, 323, 13, 16, TEAL if i < d[key] else WHITE, INK)
             self.button(x + 212, 322, 20, "+", WOOD, "volume", (key, 1), h=18)
+        if self.bar:            # the bar can be tapped; these do the same job from a controller
+            self.button(62, 346, 76, "-10 SEC", WOOD, "skip", -10, h=20)
+            self.button(498, 346, 76, "+10 SEC", WOOD, "skip", 10, h=20)
         self.button(278, 346, 84, "CLOSE", WOOD, "close_player", h=20)

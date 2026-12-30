@@ -766,7 +766,9 @@ class PotteryScreen(View):
 
     def draw_shape(self, s):
         key = self.app.button_name
-        self.stage(s, 0, "HOLD THE MOUSE BUTTON ON THE CLAY AND MOVE")
+        pad = self.app.pad_kind() != "keyboard"
+        way = "D-PAD" if pad else "ARROWS"
+        self.stage(s, 0, "PUSH THE D-PAD TO SHAPE THE CLAY" if pad else "HOLD THE MOUSE BUTTON ON THE CLAY AND MOVE")
         self.wheel_and_pot(s, True)
         form = self.form()
         up = (self.ring + .5) * form.tall / pottery.RINGS
@@ -795,9 +797,9 @@ class PotteryScreen(View):
         self.big(216, 350, 112, "AUCTION", WOOD, "auction", h=28)
         self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
         if self.more:
-            self.hint(s, f"ARROWS: CHOOSE  {key('a')}: PRESS  {key('x')}: UNDO  {key('b')}: MOULD")
+            self.hint(s, f"{way}: CHOOSE  {key('a')}: PRESS  {key('x')}: UNDO  {key('b')}: MOULD")
         else:
-            self.hint(s, f"ARROWS: MOULD  {key('l')}/{key('r')}: HEIGHT  {key('y')}: MORE  "
+            self.hint(s, f"{way}: MOULD  {key('l')}/{key('r')}: HEIGHT  {key('y')}: MORE  "
                          f"{key('x')}: UNDO  {key('a')}: NEXT")
 
     def draw_more(self, s):
@@ -829,7 +831,8 @@ class PotteryScreen(View):
 
     def draw_paint(self, s):
         key = self.app.button_name
-        self.stage(s, 1, "HOLD THE MOUSE BUTTON AND PAINT")
+        pad = self.app.pad_kind() != "keyboard"
+        self.stage(s, 1, f"MOVE THE BRUSH AND PRESS {key('a')}" if pad else "HOLD THE MOUSE BUTTON AND PAINT")
         self.wheel_and_pot(s, False)
         if not self.on_buttons:
             self.draw_brush(s)
@@ -854,7 +857,7 @@ class PotteryScreen(View):
         self.big(SIDE + 76, 312, 72, "UNDO", BTN, "undo", h=29)
         self.big(8, 350, 112, "< BACK", BTN, "back", h=28)
         self.big(SIDE, 350, 148, "NEXT >", GREEN, "next", h=28)
-        self.hint(s, f"ARROWS: MOVE  {key('a')}: PAINT  {key('l')}/{key('r')}: COLOUR  "
+        self.hint(s, f"{'D-PAD' if pad else 'ARROWS'}: MOVE  {key('a')}: PAINT  {key('l')}/{key('r')}: COLOUR  "
                      f"{key('y')}: BRUSH  {key('x')}: UNDO")
 
     def kiln(self, s, glow):
