@@ -65,6 +65,40 @@ No crash found in normal play. These needed a damaged file, a wrong clock or a p
 | Pressing B during the auction show skips the rest (coins are already paid) | Open |
 | No sounds for shaping or painting | Open |
 
-### Still testing
+### Patio and extras playtest
 
-Two whole-game playtesters (indoors, and patio and extras) checking the game against the README, a button-mapping checker for every screen, and a whole-game finetuner.
+No crash or blocker found.
+
+| Found | State |
+|---|---|
+| The telescope shows a blank blue circle by day | Being worked on |
+| The button map is wrong for the guest book | Being worked on |
+| One music switch has two names | Being worked on |
+| A deer can look perched on the sleeping cat | Being worked on |
+| README slips: missing pottery and TIME tabs, the patio button path, the ladder count, star map pay | Being worked on |
+
+### Button mapping check
+
+No screen traps the player.
+
+| Found | State |
+|---|---|
+| The button map has no pottery page, so the triggers are shown nowhere | Being worked on |
+| The map says some buttons do nothing when they do (main screen, guest book) | Being worked on |
+| The README says the layout is the same everywhere; pottery differs | Being worked on |
+| The auction and shelf are only reached through MORE with a pad | Open |
+
+### Indoor cafe playtest
+
+| Found | State |
+|---|---|
+| Messages cover the buttons on a visitor's cafe | Being worked on |
+| Old "someone is at the gate" messages linger | Being worked on |
+| Wrong way-out hint in the kitchen | Being worked on |
+| Simulated visitors at tables open no card and are not labelled there | Being worked on |
+| An unblock hint can point to a hidden button | Being worked on |
+| README counts and claims that are wrong (throwing, menu, decorations, headwear, borders, child blocking) | Being worked on |
+
+### Still working
+
+A whole-game finetuner is going through the items above. Nothing marked "being worked on" is in the game yet.
