@@ -14,6 +14,8 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
+>
+> **See for yourself:** [the passing diary](docs/PASSING_DIARY.md) (what has gone wrong and what was fixed) and the [VirusTotal history](docs/SCANNING.md) (every scan result, flags included).
 
 **Virus scans:** see [the scan results and how builds are kept clean](docs/SCANNING.md), flags included.
 
