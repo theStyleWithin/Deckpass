@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test release, 0.1.0. [Downloads are on the Releases page](https://github.com/theStyleWithin/Deckpass/releases).** The game is playable and the Linux build has been tried on a PC and a Steam Deck. The Windows build is new and has only been run under Wine, not yet on real Windows. The newest features and fixes have not been checked on a Steam Deck yet. Passing has only been tested against a simulated Bluetooth, never between two real devices.
+**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on.
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -118,6 +118,9 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 ![The auction crate](docs/screens/pottery-auction.png)
 ![The wheel, coffee table and pots on the patio rail](docs/screens/pottery-porch.png)
 
+![Auction day on the calendar](docs/screens/auction-calendar.png)
+![The cat girl calls the auction while visitors bid](docs/screens/auction-bidding.png)
+
 ## See it before you download it
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
@@ -181,6 +184,8 @@ The right-hand end of the counter is a glass case of cakes, cupcakes, donuts, br
 
 **LIGHTS**, under **CUSTOM** at the top right, opens a slider: **FULL**, **SOFT**, **LOW**, **DUSK** and **CANDLES**, where only the candles on the tables light the room. Drag it, use the minus and plus buttons, or press left and right (or L1/R1). It applies to the main screen and while walking about, and is remembered.
 
+![The light slider at dusk](docs/screens/lights.png)
+
 ### The kitchen
 
 Behind the counter is a doorway marked **KITCHEN**. Walk round the end of the counter to it (the free camera can just fly up) and press **KITCHEN**. In there a **pastry chef** works a round: gathering at the fridge, kneading, baking, cooking and plating, then carrying a tray out through the doorway to stack the bakery case, which fills up as they go (you can watch it from the main screen too). You can **BAKE** at the oven (scone, cake, brownie, cookie) or **COOK** a breakfast sandwich at the stove; what you make is set out on the prep island. It is for the fun of it: nothing is charged or sold. **CUSTOM** (top right) lets you move the fridge, oven, stove, sink and prep island (the chef follows them), add decorations bought with the cafe's coins, recolour or store them, and buy new wall tiles and floors. The door marked **CAFE** takes you back. Staff only, so customers stay out. The breakfast **SANDWICH** is on the menu too.
@@ -236,6 +241,7 @@ You can hear the falls in the distance, and nature by the hour and season: a daw
 
 ![The patio wrapping round the cafe](docs/screens/porch-around.png)
 ![The patio in spring](docs/screens/porch.png)
+![The bell at the chess table](docs/screens/porch-bell.png)
 ![Summer](docs/screens/porch-summer.png)
 ![A summer night](docs/screens/porch-night.png)
 ![Autumn, in the rain](docs/screens/porch-autumn.png)
@@ -347,9 +353,14 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. People you really pass always come first, and only they get the little handheld floating over their heads.
 
+![The cafe's own regulars have dropped in](docs/screens/townsfolk.png)
+
 **Solid ground:** past the patio rails the cafe stands on a wooded shore that runs out to the lake, and changes with the season and hour. A few deer graze out there.
 
 **Look in 3D:** press **3D** in CUSTOM (cafe or patio) to fly round what you are arranging. Y flips through ready-made angles (front, the sides, from above, eye level), and B carries on arranging.
+
+![Looking round the cafe in 3D](docs/screens/look-3d.png)
+![Looking round the patio in 3D](docs/screens/look-3d-patio.png)
 
 **Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
 
@@ -385,7 +396,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 
 - **Show off a little, if you like:** `ON MY CARD` on the ACTIVITY page puts five totals on your card (achievements, glass broken, chess games and wins, patio visits). Off until you turn it on, and never from a child's profile.
 
-- **Light on your device:** the download is about 49 MB, and the cafe draws at half rate while another window has your attention.
+- **Light on your device:** the Linux download is about 64 MB, and the cafe draws at half rate while another window has your attention.
 - **A living calendar:** day and night, seasons and holidays by your computer's date, each switchable, plus game-night reminders that are never shared.
 - **A game journal** with PNG screenshots, tagged by game, for the moments you want to keep and the places you got stuck.
 - **Sit, order and let off steam** in the camera views.
