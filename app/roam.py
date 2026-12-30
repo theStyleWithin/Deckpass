@@ -35,6 +35,7 @@ import smash
 import solid
 import state
 import wallshelf
+import wind
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect
 from ui import View
 
@@ -111,9 +112,11 @@ class Room:
         self.phase, self.season = clock.phase(), clock.season()
         image, offset = daylight.wall(hd, styles["walls"], self.phase, self.season)
         wall = image.copy()
+        self.cloth, self.gust, self.still, self.blown = None, None, None, {}
         if styles.get("curtains", "none") != "none":
             cloth, at = hd.layer(f"curtain_{styles['curtains']}")
             wall.blit(cloth, at)
+            self.cloth, self.bare = (cloth, at), image
         high = wall.get_height()
         while high > 100 and sum(pygame.transform.average_color(wall, (0, high - 4, wall.get_width(), 4))[:3]) < 75:
             high -= 4                   # leave off the dark foot the counter normally hides
@@ -123,15 +126,70 @@ class Room:
             span = [X0 + (px - offset[0]) / wall.get_width() * (X1 - X0) for px in (a.x, b.right)]
             rise = [TALL * (1 - (py - offset[1]) / high) for py in (a.y, b.bottom)]
             self.windows.append((*span, *rise))
+        self.cut = high
         wall = pygame.transform.smoothscale(wall.subsurface((0, 0, wall.get_width(), high)), (640, 200))
         self.walls, self.glass = {}, {"back": self.windows}     # the windows on each wall
         glazed = self._glazed(wall)
         for name, shade in (("back", 255), ("left", 180), ("right", 160), ("front", 110)):
             self.walls[name] = (wall if name == "back" else glazed).copy()
             self.walls[name].fill((shade, shade, shade), special_flags=pygame.BLEND_RGB_MULT)
+        self.plain = {name: wall.copy() for name, wall in self.walls.items()}     # before anything is put up
         self.styles = styles
         self.floor = self._floor(styles, pieces)
         self.turned = {}
+
+    def _panes(self, name):
+        """The stretches of a wall's picture that hold a window and its curtains."""
+        spare = 24 if name == "back" else 12            # the doors and calendar hang just clear of these
+        out = []
+        for left, right, *_ in self.glass[name]:
+            a = max(0, int((left - X0) / (X1 - X0) * 640) - spare)
+            b = min(640, int((right - X0) / (X1 - X0) * 640) + spare)
+            out.append(pygame.Rect(a, 0, b - a, 200))
+        return out
+
+    def _windy(self, step):
+        """The window stretches of all four walls, with the curtains as they are at one step of a gust."""
+        cloth, at = self.cloth
+        moved, spare = wind.blown(cloth, step)
+        wall = self.bare.copy()
+        wall.blit(moved, (at[0] - spare, at[1]))
+        wall = pygame.transform.smoothscale(wall.subsurface((0, 0, wall.get_width(), self.cut)), (640, 200))
+        glazed = self._glazed(wall)
+        out = []
+        for name, shade in (("back", 255), ("left", 180), ("right", 160), ("front", 110)):
+            for pane in self._panes(name):
+                patch = (wall if name == "back" else glazed).subsurface(pane).copy()
+                patch.fill((shade, shade, shade), special_flags=pygame.BLEND_RGB_MULT)
+                out.append((name, pane, patch))
+        return out
+
+    def _hung(self, name, pane):
+        """What has been put up on that stretch since it was painted (a sign, the calendar), and nothing else."""
+        now = self.walls[name].subsurface(pane)
+        same = pygame.mask.from_threshold(now, (0, 0, 0, 0), (1, 1, 1, 255), self.plain[name].subsurface(pane))
+        hung = pygame.Surface(pane.size, pygame.SRCALPHA)
+        hung.blit(now, (0, 0))
+        hung.blit(same.to_surface(setcolor=(255, 255, 255, 0), unsetcolor=(255, 255, 255, 255)), (0, 0),
+                  special_flags=pygame.BLEND_RGBA_MIN)
+        return hung
+
+    def blow(self, step):
+        """Stir the curtains to this step of a gust, or let them hang (None)."""
+        if not self.cloth or step == self.gust:
+            return
+        if self.still is None:      # the walls as they hang, with everything that was put up on them
+            self.still = [(name, pane, self.walls[name].subsurface(pane).copy())
+                          for name in self.walls for pane in self._panes(name)]
+            self.hung = {(name, pane.x): self._hung(name, pane) for name, pane, _ in self.still}
+        self.gust = step
+        if step is not None and step not in self.blown:
+            self.blown[step] = self._windy(step)
+        for name, pane, patch in self.still if step is None else self.blown[step]:
+            self.walls[name].fill((0, 0, 0, 0), pane)       # replace what was there, do not lay over it
+            self.walls[name].blit(patch, pane)
+            if step is not None:
+                self.walls[name].blit(self.hung[name, pane.x], pane)
 
     middle = (320.0, FLOOR_DEEP / 2)        # the place the floor's picture is centred on
     kept = 60                               # turned copies of it held at once
@@ -1881,6 +1939,7 @@ class RoamScreen(View):
         if self.deep:                   # floor colour under everything, so no crack shows the dark through
             boards = pygame.transform.average_color(self.room.floor, (X0 + 2, Z0 + 20, 40, 200))[:3]
             s.fill(tuple(c * 3 // 5 for c in boards), (0, max(0, int(self.horizon) + 2), W, H))
+        self.room.blow(wind.step())
         self.walls(s)
         self.weather(s)
         self.ground(s)

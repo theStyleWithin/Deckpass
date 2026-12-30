@@ -15,6 +15,7 @@ import art
 import avatar
 import clock
 import daylight
+import wind
 import furniture
 from state import ITEMS, RUGS
 
@@ -511,7 +512,13 @@ def sign_box():
 def curtains(s, styles):
     """Hung over the windows, after the rain."""
     if styles.get("curtains", "red") != "none":
-        s.blit(*layer(f"curtain_{styles.get('curtains', 'red')}"))
+        cloth, at = layer(f"curtain_{styles.get('curtains', 'red')}")
+        gust = wind.step()
+        if gust is None:
+            s.blit(cloth, at)
+        else:
+            moved, spare = wind.latest(cloth, gust)
+            s.blit(moved, (at[0] - spare, at[1]))
 
 
 def room(s, tick, styles):
