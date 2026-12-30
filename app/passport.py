@@ -19,6 +19,7 @@ PAPER = pygame.Rect(112, 80, 416, 206)
 WIDE, HIGH = 56, 44             # a sticker
 TRAY, TRAY_Y = 6, 299           # how many wait in view, and where
 NUDGE, TURN = 8, 10             # pixels a press moves a held sticker; frames a page takes to turn
+GLIDE = 0.55                    # how much of the way to the pointer a held sticker comes each frame
 PAPER_WHITE, RULE = (250, 242, 224), (226, 212, 184)
 
 # the word on each sticker
@@ -99,6 +100,8 @@ class Passport:
         self.screen, self.page, self.shelf = screen, 0, 0
         self.held, self.where, self.pulled = None, PAPER.center, None
         self.turned = None          # (tick it started, which way)
+        self.shown = PAPER.center   # where the held sticker is drawn: it glides after `where`
+        self.grip, self.dragged = (0, 0), False      # pointer to sticker middle; has the mouse moved it?
 
     # ---- what there is -----------------------------------------------------
     @property
@@ -118,7 +121,15 @@ class Passport:
         self.held = key
         spot = self.data["stickers"].get(key)
         self.where = at or (spot and spot[0] == self.page and (PAPER.x + spot[1], PAPER.y + spot[2])) or PAPER.center
-        self.pulled = None
+        self.shown, self.pulled, self.grip, self.dragged = self.where, None, (0, 0), False
+
+    def under(self, pos):
+        """The middle of the held sticker when the pointer is here."""
+        return pos[0] + self.grip[0], pos[1] + self.grip[1]
+
+    @property
+    def dragging(self):
+        return bool(self.held and self.pulled)
 
     def place(self, at=None):
         if not self.held:
@@ -176,8 +187,8 @@ class Passport:
 
     def tap(self, pos):
         i = self.screen.at(pos)
-        if PAPER.collidepoint(pos):
-            self.place(pos)
+        if PAPER.collidepoint(self.under(pos)):
+            self.place(self.under(pos))
         elif i is not None:
             _, name, arg = self.screen.buttons[i]
             if name in ("tab", "close"):
@@ -187,18 +198,28 @@ class Passport:
                 self.act(name, arg)
 
     def hover(self, pos):
-        if self.pulled and math.dist(pos, self.pulled) > 6:
-            self.pulled = pos
+        if self.pulled and math.dist(pos, self.pulled) > 3:
             self.dragged = True
-        self.where = pos
+        self.where = self.under(pos)
 
-    def grab(self, pos):
-        """The mouse or a finger took hold: letting go after moving puts it down there."""
-        self.pulled, self.dragged, self.where = pos, False, pos
+    def grab(self, pos, middle=None):
+        """The mouse or a finger took hold, at pos, of a sticker whose middle is at `middle`."""
+        middle = middle or pos
+        self.grip = middle[0] - pos[0], middle[1] - pos[1]        # it does not jump to the pointer
+        self.pulled, self.dragged = pos, False
+        self.where = self.shown = middle
 
     def release(self):
-        if self.held and self.pulled and self.dragged and PAPER.collidepoint(self.where):
-            self.place(self.where)
+        """Letting go of a drag: on the page it sticks, on the tray it goes back, elsewhere nothing changes.
+        A click that never moved leaves it in hand, to be clicked into place."""
+        if self.held and self.pulled and self.dragged:
+            x, y = self.where
+            if PAPER.collidepoint(x, y):
+                self.place(self.where)
+            elif y >= TRAY_Y - 6:
+                self.put_back()
+            else:
+                self.cancel()
         self.pulled = None
 
     # ---- drawing -----------------------------------------------------------
@@ -244,8 +265,12 @@ class Passport:
 
         here = screen.focused()
         if self.held:
-            box = picture(self.held).get_rect(center=(round(self.where[0]), round(self.where[1])))
-            s.fill((0, 0, 0, 60), box.move(3, 4).inflate(-6, -6))
+            self.shown = tuple(a + (b - a) * GLIDE for a, b in zip(self.shown, self.where))
+            box = picture(self.held).get_rect(center=(round(self.shown[0]), round(self.shown[1])))
+            lift = 6 if self.dragging else 3                  # it casts a longer shadow while carried
+            shade = pygame.Surface((box.w - 6, box.h - 6), pygame.SRCALPHA)
+            pygame.draw.rect(shade, (0, 0, 0, 60), shade.get_rect(), border_radius=8)
+            s.blit(shade, (box.x + 3 + lift, box.y + 3 + lift))
             s.blit(picture(self.held), box)
             aimed = self.held
             screen.button(112, 344, 110, "PUT BACK", ROSE, "put_back", h=20)

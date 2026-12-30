@@ -1543,9 +1543,11 @@ class BookScreen(View):
     def tap(self, pos):
         if self.holding():
             return self.passport.tap(pos)
+        hit = self.at(pos)
+        middle = self.buttons[hit][0].center if hit is not None else None
         View.tap(self, pos)
         if self.holding():
-            self.passport.grab(pos)
+            self.passport.grab(pos, middle)
 
     def release(self):
         if self.holding():

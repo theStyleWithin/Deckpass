@@ -1548,7 +1548,11 @@ class App:
 
     def frame_rate(self):
         """Full speed for someone looking; less for a window in the background; little for one unseen."""
-        return 5 if self.hidden or self.in_tray else 15 if self.behind_another else 30
+        if self.hidden or self.in_tray:
+            return 5
+        if getattr(getattr(self.screen, "passport", None), "dragging", False):
+            return 60                       # a sticker under the mouse should follow it smoothly
+        return 15 if self.behind_another else 30
 
     def run(self, frames=None):
         clock = pygame.time.Clock()
