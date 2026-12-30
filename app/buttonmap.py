@@ -17,7 +17,7 @@ PARTS = (("main", "MAIN"), ("foot", "ON FOOT"), ("seat", "SEATED"), ("chess", "C
 # what each thing does in each part of the game; anything not named is not used there
 DOES = {
     "main": {"a": "PRESS WHAT IS LIT", "x": "GUEST BOOK", "y": "CAMERA", "start": "CUSTOM",
-             "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT", "ls": "PICK SOMEONE UP"},
+             "ls_move": "MOVE THE HIGHLIGHT", "dpad": "MOVE THE HIGHLIGHT", "ls": "PICK SOMEONE UP", "back": "HIDE OR SHOW MENU"},
     "foot": {"a": "JUMP", "b": "STOP PICKING", "start": "CUSTOM", "x": "USE, PUNCH; HOLD: RUN", "y": "CHANGE THE CAMERA",
              "l": "LEFT FIST (FREE:DOWN)", "r": "RIGHT FIST (FREE: UP)", "ls_move": "WALK", "rs_move": "LOOK AROUND",
              "dpad": "PICK ANOTHER OFFER", "rs": "LEVEL THE FREE VIEW"},

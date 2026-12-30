@@ -618,6 +618,7 @@ class CafeScreen(View):
         self.pressed = None         # where a press on a person began
 
     steam_sent = False
+    hidden = False          # the menu put away to see the cafe; every launch starts with it showing
 
     def add_to_steam(self):
         """Steam cannot tell us it worked, so a second press warns about a second copy."""
@@ -652,6 +653,9 @@ class CafeScreen(View):
                 View.tap(self, self.pressed)
 
     def act(self, name, arg=None):
+        if name == "menu":
+            self.hidden = not self.hidden
+            return
         if name == "customer":
             from roam import RoamScreen     # here, as it draws with this file's speech bubbles
             self.app.screen = RoamScreen(self.app, self, customer=True)
@@ -720,6 +724,8 @@ class CafeScreen(View):
                 self.act("roam")
         elif button == "x":
             self.act("book")
+        elif button == "back":
+            self.act("menu")
 
     def draw(self, s):
         app = self.app
@@ -745,9 +751,10 @@ class CafeScreen(View):
                 box = hd.waiting_box(n) if art.HD else (262 - n * 26, 358, 22, 40)
                 if box[0] >= 0:         # never outline somebody standing off the screen
                     self.spot(box, "greet", n)
-            label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
-            rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
-            text(s, 556 - art.width(label) - 6, 384, label, GOLD)
+            if not self.hidden:
+                label = f"{here} WAITING" + (f" +{len(waiting) - here} BEHIND" if len(waiting) > here else "")
+                rect(s, 556 - art.width(label) - 12, 379, art.width(label) + 12, 19, INK, GOLD)
+                text(s, 556 - art.width(label) - 6, 384, label, GOLD)
             if (not app.scene and app.screen is app.home and not app.floor.entering     # not behind a menu, mid-nod
                     and not app.antics.out("doorman") and not app.hail.saying(app.tick)):                             # or in mid-air
                 if art.HD:          # beside the doorman, clear of the people waiting
@@ -755,6 +762,29 @@ class CafeScreen(View):
                     says(s, int(sx / 2) + 22, int(sy / 2) - 30, "HEY. WE GOT COMPANY.", (sx / 2 + 10, sy / 2 + 2), "DOORMAN")
                 else:
                     art.bubble(s, 200, 326, "SOMEONE'S HERE!", 270)
+        if not self.hidden:
+            self.spot(wall_clock(app, s, 508, 3, right=True), "calendar")
+        if app.cafe.polished():
+            sparkle(s, app.tick)
+        self.button(565, 370, 72, "QUIT", BTN, "quit")
+        self.button(78, 374, 76, "SHOW MENU" if self.hidden else "HIDE MENU", BTN, "menu", h=20)
+        if not self.hidden:
+            self.menu(s, sitting, waiting)
+        self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
+        if not self.hidden and app.cafe.gift_waiting():     # these two come and go, so they are listed last
+            self.button(82, 4, 58, "GIFT", ROSE, "gift", h=16)
+        if not self.hidden and not app.cafe.polished():
+            self.button(146, 4, 78, f"POLISH {state.POLISH}", WOOD, "polish", h=16)
+        if was:                                      # keep the outline on the same thing
+            for i, b in enumerate(self.buttons):
+                if b[1:] == was:
+                    self.focus = i
+        self.outline(WHITE)
+
+    def menu(self, s, sitting, waiting):
+        """Everything HIDE MENU puts away."""
+        app = self.app
+        if waiting:
             # under GUESTS; the classic look has its key guide there, so they stay on the left
             x, y, w = (565, 188, 72) if art.HD else (4, 258, 70)
             self.button(x, y, w, "GREET", TEAL, "greet", "all")
@@ -765,9 +795,6 @@ class CafeScreen(View):
             rect(s, 4, 3, 70, 22, (36, 20, 30), INK)
             rect(s, 4, 345, 70, 34, (36, 20, 30), INK)
         coins(app, s, 9 if art.HD else 8, 9 if art.HD else 8)
-        self.spot(wall_clock(app, s, 508, 3, right=True), "calendar")
-        if app.cafe.polished():
-            sparkle(s, app.tick)
         self.button(4, 58, 72, "DISPLAY", BTN, "display")
         stack = []                          # under HD, closing up over anything not offered
         if app.plugins.allowed():
@@ -794,7 +821,6 @@ class CafeScreen(View):
             self.button(565, 38 + top, 72, "LIGHTS", GOLD, "dim", ink=INK)
         for n, (label, name) in enumerate((("CUSTOM", "arrange"), ("MUSIC", "music"), ("POTTERY", "pottery"), ("GUESTS", "book"))):
             self.button(565, 8 + top + n * 30 + (under if n else 0), 72, label, BTN, name)
-        self.button(565, 370, 72, "QUIT", BTN, "quit")
         a, x, y, menu = (app.button_name(n) for n in ("a", "x", "y", "start"))
         if art.HD:      # small key tags on the buttons, so nothing covers the guests
             rect(s, 80, 322, art.width(y) + 8, 14, (36, 20, 30), INK)       # beside CAMERA
@@ -814,16 +840,6 @@ class CafeScreen(View):
             center(s, 39, 350 + n * 14, line, WOOD_L if n == 0 else CREAM)
         if not sitting and not waiting and time.monotonic() >= app.message_until:
             center(s, 320, 385, "NO VISITORS YET. THEY COME WHEN YOU PASS PEOPLE.", CREAM)
-        self.spot(hd.sign_box() if art.HD else (232, 4, 176, 21), "me", "sign")   # select the sign to rename the cafe
-        if app.cafe.gift_waiting():     # these two come and go, so they are listed last
-            self.button(82, 4, 58, "GIFT", ROSE, "gift", h=16)
-        if not app.cafe.polished():
-            self.button(146, 4, 78, f"POLISH {state.POLISH}", WOOD, "polish", h=16)
-        if was:                                      # keep the outline on the same thing
-            for i, b in enumerate(self.buttons):
-                if b[1:] == was:
-                    self.focus = i
-        self.outline(WHITE)
 
 class ArrangeScreen(View):
     def __init__(self, app):

@@ -303,7 +303,7 @@ If you share your cafe on your profile card, your patio goes with it: **THEIR CA
 
 ### Settings
 
-**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER**, **TIME** (real time or a fast day cycle) and **DEBUG** (plus **DEMO** in a demo run). Every tab also has the **ROUGH PLAY** switch, and **ADD TO STEAM** when it is offered. On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps.
+**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER**, **TIME** (real time or a fast day cycle) and **DEBUG** (plus **DEMO** in a demo run). Every tab also has the **ROUGH PLAY** switch, and **ADD TO STEAM** when it is offered. On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps. **HIDE MENU** at the bottom left (or **View/Back**, **G** on a keyboard) puts the menu away so you can look at the cafe; **SHOW MENU** brings it back.
 
 ![Behind the SETTINGS button](docs/screens/settings.png)
 ![The sound switches](docs/screens/sound.png)
