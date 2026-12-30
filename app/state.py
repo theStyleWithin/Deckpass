@@ -395,6 +395,14 @@ BEHIND = ("plant", "palm", "flowers", "cactus", "bonsai", "fern", "sunflower", "
           "lamp", "clock", "globe", "easel", "bear", "records", "telescope", "aquarium",
           "snowman", "pine", "birdhouse", "scarecrow", "surfboard")
 WAY, WAY_Y = (58, 166), 131          # no table this far off the middle and this far back: the walkways
+# who goes in front where two overlap at the back: big things, then lamps and ornaments, then plants
+ORNAMENTS = ("lamp", "clock", "globe", "easel", "birdhouse")
+
+
+def layer(kind):
+    return 2 if ITEMS[kind][6] == "plants" else 1 if kind in ORNAMENTS else 0
+
+
 BEHIND_Y = 40                       # this far back, or further, is behind the counter
 
 

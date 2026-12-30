@@ -1461,7 +1461,8 @@ class RoamScreen(View):
                 size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
                         "telescope": 16, "pine": 15, "parasol": 16, "scarecrow": 15, "surfboard": 17,
                         "gelato": 16}.get(kind, 17)
-                out.append(self.stood(kind, p["x"], p["y"], part(hd.decor(kind, p["paint"], styles["lights"]), size),
+                back = p["y"] + state.layer(kind) * .5 if p["y"] < COUNTER_Z else p["y"]     # plants in front
+                out.append(self.stood(kind, p["x"], back, part(hd.decor(kind, p["paint"], styles["lights"]), size),
                                       turn=p.get("turn")))
                 continue
             parts = [part(hd.table(kind, p["paint"]), 31), part(hd.candle(), 30, up=33), part(hd.treat(i % 3), 28, 14, 31)]

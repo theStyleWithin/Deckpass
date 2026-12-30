@@ -37,7 +37,7 @@ import pads
 import buttonmap
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
-from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES, tucked
+from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES, layer, tucked
 from me import game_key
 from ui import View
 
@@ -177,7 +177,7 @@ def draw_room_hd(app, s, spread, show=None):
         if kind in ("lamp", "jukebox"):
             hd.glow(scene, sx, hd.project(0, 1.9, z)[1], 70, hd.LAMPS[styles["lights"]], .7)
 
-    for p in sorted((p for p in pieces if tucked(p["kind"], p["x"], p["y"])), key=lambda p: p["y"]):
+    for p in sorted((p for p in pieces if tucked(p["kind"], p["x"], p["y"])), key=lambda p: (layer(p["kind"]), p["y"])):
         z = hd.depth_of(p["y"])                     # behind the counter: drawn first, so it hides their feet
         stand_up(p, hd.across(p["x"], spread), z, hd.per_unit(0, z))
     hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()),
@@ -279,7 +279,8 @@ def draw_room_hd(app, s, spread, show=None):
             up.add(g["id"])
     movers.sort(key=lambda m: m[0])
 
-    order = sorted(range(len(pieces)), key=lambda n: (pieces[n]["kind"] not in RUGS, pieces[n]["y"]))
+    order = sorted(range(len(pieces)), key=lambda n: (pieces[n]["kind"] not in RUGS, pieces[n]["y"],
+                                                     layer(pieces[n]["kind"]) if pieces[n]["kind"] in ITEMS else 0))
     for i in order:
         p = pieces[i]
         while movers and p["kind"] not in RUGS and p["y"] > movers[0][0]:
