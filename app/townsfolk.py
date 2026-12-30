@@ -8,6 +8,7 @@ import datetime
 import random
 
 import life
+from state import ITEMS
 
 FPS = 30
 QUIET = 45 * FPS            # this long with nobody real arriving, and one of them drops in
@@ -45,6 +46,19 @@ for key, person in PEOPLE.items():
     life.OWN[key] = (person["lines"], ["heart", "note", "dots", "spark"])
 
 
+# what they call a thing when it is in their way, where the catalogue's short name would sound odd
+THINGS = {"plant": "THIS BUSH", "flowers": "THESE FLOWERS", "tulips": "THESE TULIPS", "sunflower": "THIS SUNFLOWER",
+          "succulent": "THIS SUCCULENT", "blossom": "THIS TREE", "catbed": "THIS CAT BED", "aquarium": "THIS FISH TANK",
+          "fireplace": "THIS FIREPLACE", "telescope": "THIS TELESCOPE", "records": "THIS RECORD PLAYER",
+          "bear": "THIS BEAR", "shelf": "THIS BOOKSHELF", "gifts": "THESE GIFTS", "eggs": "THESE EGGS",
+          "pumpkins": "THESE PUMPKINS", "birdhouse": "THIS BIRDHOUSE", "scarecrow": "THIS SCARECROW",
+          "surfboard": "THIS SURFBOARD", "clock": "THIS CLOCK", "haybale": "THIS HAY"}
+
+
+def complaint(kind):
+    return f"HEY, WHO PUT {THINGS.get(kind, 'THIS ' + ITEMS[kind][0])} IN THE WAY?"
+
+
 class Town:
     def __init__(self):
         self.clear()
@@ -55,12 +69,13 @@ class Town:
         self.quiet = 0          # the tick someone real last turned up, or was waiting
         self.next = 0
 
-    def seated(self, taken, seats, mine):
+    def seated(self, taken, seats, mine, blocked=()):
         """{seat: them}, on chairs no real guest or the player has."""
         out = {}
         free = [n for n in range(seats) if n not in taken and n != mine]
         for key, visit in self.inside.items():
-            seat = visit["seat"] if visit["seat"] in free else free[0] if free else None
+            open_ = [n for n in free if n not in blocked]      # someone already sat there stays put
+            seat = visit["seat"] if visit["seat"] in free else open_[0] if open_ else None
             if seat is None:
                 continue
             free.remove(seat)
@@ -68,7 +83,7 @@ class Town:
             out[seat] = {"id": key, "town": True, "count": 1, "look": PEOPLE[key]["look"]}
         return out
 
-    def step(self, tick, floor, free, waiting, chairs):
+    def step(self, tick, floor, free, waiting, chairs, in_the_way=None):
         """free: chairs nobody has. waiting: real people at the gate. chairs: a call giving {id: where}."""
         if waiting:
             self.quiet = tick
@@ -100,6 +115,9 @@ class Town:
             self.next = tick + BETWEEN
             floor.arrive(key, 1, tick)
             floor.wants[key] = PEOPLE[key]["order"]
+            if in_the_way:                  # they noticed on the way to another chair
+                floor.byes[key] = (None, complaint(in_the_way))
+                floor.cross.add(key)
 
 
 _known = None, None             # (who has which of your pots, today)

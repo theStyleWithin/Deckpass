@@ -351,7 +351,7 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Lounge and arcade:** a couch and a lounge chair, and an arcade corner with pinball, a claw machine, air hockey and a racing cabinet, all under DECOR. A new cafe starts with two tables a side.
 
-**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. People you really pass always come first, and only they get the little handheld floating over their heads.
+**Townsfolk:** when it has been quiet for a while, the cafe's own regulars drop in: Pip, Otto, Juniper, Marlow, Beatrix and Felix, each with their own way of talking and a usual order. Some sit out on the patio afterwards. Put a plant or ornament in front of a chair indoors and they won't sit there: the next one in asks who put it in the way, and takes another seat. People you really pass always come first, and only they get the little handheld floating over their heads.
 
 ![The cafe's own regulars have dropped in](docs/screens/townsfolk.png)
 
@@ -364,7 +364,7 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
 
-**Room at the back:** past either end of the counter, tables and furniture can go right up to the back wall.
+**Room at the back:** past either end of the counter, tables and furniture can go right up to the back wall. Tall plants and smaller tall ornaments can also go behind the counter, which hides their lower half.
 
 **Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
 

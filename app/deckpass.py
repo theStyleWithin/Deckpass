@@ -688,7 +688,7 @@ class App:
             if free is not None:
                 there[free] = moved
         if self.hd_on():                    # townsfolk take only what is left
-            there.update(self.town.seated(there, seats, mine))
+            there.update(self.town.seated(there, seats, mine, {n for n in range(seats) if self.cafe.blocker(n)}))
         return there
 
     # ---- the gate -------------------------------------------------------------
@@ -850,10 +850,13 @@ class App:
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
             seats = len(self.cafe.seats())
-            free = seats - len(self.sitting(seats)) - (self.my_seat is not None)
+            taken = set(self.sitting(seats)) | ({self.my_seat} - {None})
+            blocked = {n: self.cafe.blocker(n) for n in range(seats) if n not in taken}
+            in_the_way = next((kind for kind in blocked.values() if kind), None)
+            free = sum(1 for kind in blocked.values() if not kind)
             townsfolk.remember(self.cafe.data["pottery"]["fans"], datetime.date(*clock.now()[:3]))
             self.town.step(self.floor_clock, self.floor, free,
-                           [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs)
+                           [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs, in_the_way)
             self.floor.step(self.floor_clock, self.chairs())
             self.shift.step()
             roam = self.screen if isinstance(self.screen, RoamScreen) else None

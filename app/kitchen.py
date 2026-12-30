@@ -293,7 +293,7 @@ class KitchenScreen(roam.RoamScreen):
         return [piece["x"], piece["y"]]
 
     def put_at(self, what, x, z):
-        x, z = layout.clamp(x, z)
+        x, z = layout.clamp(x, z, not isinstance(what, str))
         if isinstance(what, str):
             self.plan()["spots"][what] = [x, z]
         else:

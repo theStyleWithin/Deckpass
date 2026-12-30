@@ -144,7 +144,8 @@ class Floor:
         self.held = set()       # picked up by the player
         self.going = set()      # on their way out
         self.departed = []      # gone through the door since last asked
-        self.byes = {}          # what they call out as they go
+        self.byes = {}          # what they call out as they walk
+        self.cross = set()      # who is put out about something
         self.returning = set()  # walking back after being put down (not newcomers)
 
     def lift(self, key):
@@ -405,9 +406,10 @@ class Floor:
     def _arrivals(self, tick, chairs, serving=True):
         for person in [p for p in self.entering if p in self.walkers and self.walkers[p].done]:
             del self.entering[person], self.walkers[person]     # sat down, or gone
+            self.byes.pop(person, None)
+            self.cross.discard(person)
             if person in self.going:
                 self.going.discard(person)
-                self.byes.pop(person, None)
                 self.departed.append(person)
             self.returning.discard(person)
         t = self.trip

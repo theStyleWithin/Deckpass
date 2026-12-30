@@ -13,11 +13,12 @@ FLOORS = (("TERRACOTTA CHECK", 0, (222, 204, 180), (150, 92, 80)), ("BLACK AND W
           ("BLUE CHECK", 60, (220, 226, 240), (96, 120, 170)))
 MOST_PIECES = 24
 STEP = 10
-BOUNDS = (60, 580, 72, 400)             # left, right, back, front
+BOUNDS = (60, 580, 72, 400)             # left, right, back, front: for the five stations
+NOOKS = (26, 614, 60, 436)              # and for decorations, which fit right up to the walls
 
 
-def clamp(x, z):
-    left, right, back, front = BOUNDS
+def clamp(x, z, small=False):
+    left, right, back, front = NOOKS if small else BOUNDS
     return int(min(right, max(left, x))), int(min(front, max(back, z)))
 
 
@@ -43,7 +44,7 @@ def cleaned(value):
     for p in pieces[:MOST_PIECES]:
         if isinstance(p, dict) and isinstance(p.get("kind"), str) and p["kind"] in ITEMS and p["kind"] not in RUGS \
                 and ITEMS[p["kind"]][6] != "tables" and number(p.get("x")) and number(p.get("y")):
-            x, y = clamp(p["x"], p["y"])
+            x, y = clamp(p["x"], p["y"], True)
             paint = p.get("paint") if type(p.get("paint")) is int else 0
             out["pieces"].append({"kind": p["kind"], "x": x, "y": y, "paint": paint % PAINTS})
             if type(p.get("turn")) is int:

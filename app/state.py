@@ -131,7 +131,7 @@ def porch_default():
 def porch_clamp(kind, x, y):
     """Keep a piece on the deck: inside the rails and out of the cafe."""
     table = porch_item(kind)[6] == "tables"
-    side, far, near, around = (90, 80, 40, 80) if table else (12, 6, 8, 10)
+    side, far, near, around = (70, 44, 24, 62) if table else (12, 6, 8, 10)
     x = int(min(RIGHT - side, max(LEFT + side, x)))
     y = int(min(END - near, max(RAIL + far, y)))
     if WALL_L - around < x < WALL_R + around and y > FRONT - (48 if table else 8):
@@ -382,7 +382,30 @@ def default_state():
             "pottery": pottery.default()}
 
 
-def bounds(kind, x=None):
+# tall enough to peep over the counter: these can stand behind it, and it hides their lower half
+BEHIND = ("plant", "palm", "flowers", "cactus", "bonsai", "fern", "sunflower", "tulips", "bamboo", "blossom",
+          "lamp", "clock", "globe", "easel", "bear", "records", "telescope", "aquarium",
+          "snowman", "pine", "birdhouse", "scarecrow", "surfboard")
+BEHIND_Y = 40                       # this far back, or further, is behind the counter
+
+
+def tucked(kind, x, y):
+    """Is this piece standing behind the counter?"""
+    return kind in BEHIND and y <= BEHIND_Y and abs(x - 320) < SIDE_HALF
+
+
+def settle(kind, x, y, before=None):
+    """y kept in the room. Nothing stands inside the counter: it goes behind or in front, whichever way it was going."""
+    _, _, front, bottom = bounds(kind, x)
+    if kind in BEHIND and abs(x - 320) < SIDE_HALF:
+        low, front = front, bounds(kind, x, behind=False)[2]
+        if BEHIND_Y < y < front:
+            y = BEHIND_Y if before is not None and y < before else front
+        return max(low, min(bottom, y))
+    return min(bottom, max(front, y))
+
+
+def bounds(kind, x=None, behind=True):
     """(x from, x to, y from, y to). Given x, clear of the counter a piece may go further back."""
     _, _, half, _, top, bottom, _ = ITEMS[kind]
     if x is not None and kind not in RUGS:
@@ -390,6 +413,8 @@ def bounds(kind, x=None):
             top -= SIDE_ROOM
         elif abs(x - 320) >= COUNTER_HALF + half:
             top -= BACK_ROOM
+        if behind and kind in BEHIND and abs(x - 320) < SIDE_HALF:
+            top = 0
     return X_EDGE[0] + half, X_EDGE[1] - half, top, bottom
 
 
@@ -401,9 +426,8 @@ def valid_piece(p):
 def clamp_piece(p):
     x0, x1, _, _ = bounds(p["kind"])
     x = min(x1, max(x0, p["x"]))
-    _, _, y0, y1 = bounds(p["kind"], x)
     paint = p.get("paint", 0)
-    return with_turn({"kind": p["kind"], "x": x, "y": min(y1, max(y0, p["y"])),
+    return with_turn({"kind": p["kind"], "x": x, "y": settle(p["kind"], x, p["y"]),
                       "paint": paint % PAINTS if isinstance(paint, int) else 0}, p)
 
 
@@ -541,8 +565,7 @@ class Cafe:
             if y != p["y"]:
                 y = base + round((y - base) / GRID) * GRID
         x = int(min(x1, max(x0, x)))
-        _, _, y0, y1 = bounds(p["kind"], x)
-        p["x"], p["y"] = x, int(min(y1, max(y0, y)))
+        p["x"], p["y"] = x, int(settle(p["kind"], x, y, p["y"]))
         if partner is not None:
             self.pieces[partner]["x"], self.pieces[partner]["y"] = 640 - p["x"], p["y"]
 
@@ -737,6 +760,16 @@ class Cafe:
         self.data["pieces"] = placed
         self.data["stored"] = {k: v for k, v in owned.items() if v > 0}
         return True
+
+    def blocker(self, n):
+        """The kind of thing standing in the way of chair n, or None. People come to a chair from in front."""
+        i, side = self.seats()[n]
+        x, y = self.pieces[i]["x"] + side * 36, self.pieces[i]["y"]
+        for q in self.pieces:
+            kind = q["kind"]
+            if ITEMS[kind][6] != "tables" and kind not in RUGS and abs(q["x"] - x) < ITEMS[kind][2] + 14 \
+                    and y - 8 < q["y"] <= y + 48:
+                return kind
 
     def seats(self):
         """Every chair as (piece index, side), in reading order."""

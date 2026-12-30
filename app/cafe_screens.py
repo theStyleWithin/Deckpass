@@ -36,7 +36,7 @@ import pads
 import buttonmap
 from art import (BTN, CREAM, DARK, GOLD, GUIDE, INK, ROSE, TEAL, WHITE, WOOD, WOOD_L, W, H,
                  center, rect, text)
-from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES
+from state import CATEGORIES, COUNTER, GEAR, GRID, ITEMS, RUGS, SLOTS, STYLES, tucked
 from me import game_key
 from ui import View
 
@@ -165,6 +165,20 @@ def draw_room_hd(app, s, spread, show=None):
         hdx = -3.3 + (app.chef.x - 254) / (368 - 254) * 6.4
         hd.place(scene, (("chef", app.chef.walking and tick // 5 % 2), lambda: chef_figure(
             step=1 + tick // 5 % 2 if app.chef.walking else 0, mood="happy")), hdx, .45, 10.4, 24)
+    def stand_up(p, sx, z, per):
+        """A plant or ornament, with its shadow."""
+        kind, away = p["kind"], (sx - 640) / 640          # shadows fall away from the chandelier
+        hd.shadow(scene, sx + away * 20, z, ITEMS[kind][2] / 8 + .5, 140)
+        size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
+                "telescope": 16}.get(kind, 17)
+        sprite = solid.turned(hd.decor(kind, p["paint"], styles["lights"]), kind, p.get("turn"))
+        hd.stand(scene, *sprite, sx, hd.project(0, 0, z)[1], per / size)
+        if kind in ("lamp", "jukebox"):
+            hd.glow(scene, sx, hd.project(0, 1.9, z)[1], 70, hd.LAMPS[styles["lights"]], .7)
+
+    for p in sorted((p for p in pieces if tucked(p["kind"], p["x"], p["y"])), key=lambda p: p["y"]):
+        z = hd.depth_of(p["y"])                     # behind the counter: drawn first, so it hides their feet
+        stand_up(p, hd.across(p["x"], spread), z, hd.per_unit(0, z))
     hd.counter_things(scene, styles, data["counter"], "THEIR CAFE" if show else app.me.cafe_name(), data.get("gear", ()),
                       None if show else app.chef.stock)
     for key, (x, gid) in behind.items():
@@ -233,7 +247,7 @@ def draw_room_hd(app, s, spread, show=None):
                 up.add(g["id"])
                 movers.append(stroll(at[0], at[1], avatar.of(g), g["id"], shout=said.get(g["id"]),
                                      step=1 + app.floor_clock // 5 % 2 if at[2] else 0,
-                                     mood="happy"))
+                                     mood="fierce" if g["id"] in service.cross else "happy"))
     if lively:
         x, y = service.waitress
         moving = service.walking()
@@ -276,13 +290,8 @@ def draw_room_hd(app, s, spread, show=None):
             continue
         away = (sx - 640) / 640          # shadows fall away from the chandelier
         if ITEMS[kind][6] != "tables":
-            hd.shadow(scene, sx + away * 20, z, ITEMS[kind][2] / 8 + .5, 140)
-            size = {"jukebox": 15, "shelf": 19, "palm": 18, "arcade": 15, "aquarium": 16, "fireplace": 15,
-                    "telescope": 16}.get(kind, 17)
-            sprite = solid.turned(hd.decor(kind, p["paint"], styles["lights"]), kind, p.get("turn"))
-            hd.stand(scene, *sprite, sx, hd.project(0, 0, z)[1], per / size)
-            if kind in ("lamp", "jukebox"):
-                hd.glow(scene, sx, hd.project(0, 1.9, z)[1], 70, hd.LAMPS[styles["lights"]], .7)
+            if not tucked(kind, p["x"], p["y"]):
+                stand_up(p, sx, z, per)
             continue
         hd.lie(scene, *hd.mat(), sx, z, 3.4, 2.1)
         hd.shadow(scene, sx + away * 60, z - .25, 2.8, 90)
