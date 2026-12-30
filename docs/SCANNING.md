@@ -30,6 +30,20 @@ the code added runs no other program, opens no connection and builds no code. Th
 controller list and game code. **We think it is a false positive, but we have not proved it**, and the cause is
 not known. The flag is Microsoft's, the same one earlier builds drew.
 
+We then scanned that build in parts. All came back clean:
+
+| Part (start of SHA-256) | Result |
+|---|---|
+| The controller list alone `ac9ad9ee` | **0/61** |
+| The game code `4e0d3655` | **0/63** |
+| Python, its libraries and the start-up file `4231e9f3` | **0/57** |
+| The launcher alone `2fca8b44` (scanned earlier) | 0/64 |
+
+So the flag did not follow any part that holds code. The art and music were not scanned on their own. A guess
+made from the whole file is the likeliest explanation, though still not proof. Game files were also checked
+against the source (all 172 match) and library files against their published checksums (the only ones that
+differ have the install folder written into them).
+
 ## What it shows
 
 - The launcher's own flag went away with the pinned release. That one has a clear cause and fix.
