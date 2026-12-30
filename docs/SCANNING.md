@@ -40,7 +40,8 @@ We then scanned that build in parts. All came back clean:
 | The launcher alone `2fca8b44` (scanned earlier) | 0/64 |
 
 So the flag did not follow any part that holds code. The art and music were not scanned on their own. A guess
-made from the whole file is the likeliest explanation, though still not proof. Game files were also checked
+made from the whole file is the likeliest explanation, though still not proof. **We are keeping this build
+and treating the flag as a false positive.** It has not been reported to Microsoft. Game files were also checked
 against the source (all 172 match) and library files against their published checksums (the only ones that
 differ have the install folder written into them).
 
