@@ -227,7 +227,7 @@ class RoamScreen(View):
     end = FLOOR_DEEP
 
     def depth(self, y):
-        return far(y) if self.deep else y
+        return far(max(y, Z0 + 14)) if self.deep else y     # this room is shallower at the back: it stands at the wall
 
     @property
     def lost(self):

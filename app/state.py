@@ -77,6 +77,7 @@ PAINTS = 10
 GRID = 16
 X_EDGE = 66, 574
 BACK_ROOM, COUNTER_HALF = 16, 80   # how much nearer the back wall, beside the counter
+SIDE_ROOM, SIDE_HALF = 96, 140     # and past the counter's ends, right up to the wall
 UNDO_LIMIT = 50
 SLOTS = 3
 
@@ -384,8 +385,11 @@ def default_state():
 def bounds(kind, x=None):
     """(x from, x to, y from, y to). Given x, clear of the counter a piece may go further back."""
     _, _, half, _, top, bottom, _ = ITEMS[kind]
-    if x is not None and kind not in RUGS and abs(x - 320) >= COUNTER_HALF + half:
-        top -= BACK_ROOM
+    if x is not None and kind not in RUGS:
+        if abs(x - 320) >= SIDE_HALF + half:
+            top -= SIDE_ROOM
+        elif abs(x - 320) >= COUNTER_HALF + half:
+            top -= BACK_ROOM
     return X_EDGE[0] + half, X_EDGE[1] - half, top, bottom
 
 

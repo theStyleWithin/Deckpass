@@ -364,6 +364,8 @@ Select **JOURNAL** (under **DATES**, or on the calendar) to save the moments in 
 
 **Two doormen:** each takes half the day. Be in the game at **2 PM** to see one take over from the other; the one off duty waits out on the patio. Don't want to wait? **SETTINGS > TIME** switches the day and night cycle between your computer's real time and a fast one (an hour every minute, starting at 1 PM). The clock on screen always shows your real time.
 
+**Room at the back:** past either end of the counter, tables and furniture can go right up to the back wall.
+
 **Turning things:** in any CUSTOM screen, pick **TURN** and then a piece, right-click it, or press L1/R1 while you carry it. Round tables look the same from every side, so they don't turn.
 
 Arrange and decorate the cafe, dress up, play your own music or the cafe lofi, and cheat if you want to.

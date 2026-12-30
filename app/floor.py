@@ -12,6 +12,7 @@ DOOR, HOME = (304, 352), (320, 108)         # where guests come in, and where sh
 PASS = (232, 96)                             # her side of the counter
 UP, DOWN = 304, 336                          # the two sides of the aisle
 OUT, BACK = 50, 70                           # clear of the tables, in front of a row: leaving the aisle, returning to it
+LANE, SIDE = 114, 128                       # the walk in front of the counter, and how far out its ends are
 ROOM_X, ROOM_Y = 30, 18                      # side by side: closer than this and two people are touching
 GAP_X, GAP_Y = 40, 76                        # one behind the other: the space they leave
 PATIENCE = FPS * 6                           # nobody is stuck for ever
@@ -47,13 +48,15 @@ def near(a, b, along_x=False, along_y=False):
 
 def way_in(chair):
     x, y = chair
-    return [DOOR, (UP, y + OUT), (x, y + OUT), (x, y)]
+    row = max(y + OUT, LANE)                # a table by the back wall is reached from in front, not through the counter
+    return [DOOR, (UP, row), (x, row), (x, y)]
 
 
 def way_out(chair):
     """Down the other side of the aisle, further from the table, so nobody meets those coming in."""
     x, y = chair
-    return [(x, y), (x, y + BACK), (DOWN, y + BACK), (DOWN, DOOR[1])]
+    row = max(y + BACK, LANE + BACK - OUT)
+    return [(x, y), (x, row), (DOWN, row), (DOWN, DOOR[1])]
 
 
 def beside(chair, person=None):
@@ -66,8 +69,17 @@ def beside(chair, person=None):
     return (x + (aside if x < 320 else -aside), y + OUT)
 
 
+def tucked(p):
+    """Back beside the counter, where the only way along is out in front of it first."""
+    return p[1] < LANE and abs(p[0] - 320) >= SIDE
+
+
 def between(a, b):
     """From one spot to another, along the front of a row and up or down the right side of the aisle."""
+    if tucked(a):
+        return [a] + between((a[0], LANE), b)
+    if tucked(b):
+        return between(a, (b[0], LANE)) + [b]
     if abs(a[1] - b[1]) < BACK - OUT + 2:
         return [a, b]
     lane = UP if b[1] < a[1] else DOWN
