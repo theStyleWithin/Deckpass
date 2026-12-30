@@ -15,6 +15,8 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
 
+**Virus scans:** see [the scan results and how builds are kept clean](docs/SCANNING.md), flags included.
+
 ## Parents: read this first
 
 Deckpass lets your child's device swap a small "profile card" with other players' devices nearby, over Bluetooth. Here is how to make it safer. It takes about five minutes.
@@ -436,6 +438,8 @@ Love Deckpass but don't want a cafe sim? You're allowed to turn your fork into a
 ## Testers wanted
 
 I'm the only developer, and I can only test on **a PC and a Steam Deck**. Deckpass needs more willing testers for other devices, and I need all the help I can get!
+
+Before you test, you can read [the virus scan results and how builds are kept clean](docs/SCANNING.md). If a scanner flags a file you downloaded, please report that too.
 
 | Device | Where it stands |
 |---|---|
