@@ -21,6 +21,14 @@ result is written down here, flags included, and the source is public.
 | AppImage `96a0a7e7` | DEBUG switches itself off after 10 minutes | **0/64** |
 | AppImage `370b5f4e` | Cafe features only: constellations, passport stamps, decorating, the cast's reactions | **Clean** (reported by the tester; count not noted) |
 | AppImage `82234a41` | Cafe features only: the sticker passport, layer order behind the counter | **0/58** |
+| AppImage `03f1d288` | Controller mapping (adds SDL's controller list, a text file), playtest fixes, safer saving | 1/64: Microsoft `Trojan:Script/Wacatac.B!ml` |
+
+## The final build (`03f1d288`)
+
+One scanner of 64 flagged it, with a machine-learning guess. Compared with the last clean build (`82234a41`),
+the code added runs no other program, opens no connection and builds no code. The new things that ship are the
+controller list and game code. **We think it is a false positive, but we have not proved it**, and the cause is
+not known. The flag is Microsoft's, the same one earlier builds drew.
 
 ## What it shows
 

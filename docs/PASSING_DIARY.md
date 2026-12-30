@@ -52,7 +52,7 @@ Newest first. "Tried" means on real devices, not the pretend Bluetooth used in o
 
 ### 30 December 2026: final build for testing
 
-Controller mapping, playtest fixes and safer saving. **No change to how passing works**, so problem 1 is still open. The [stress test](#stress-test) still passes. Scan result: not scanned yet.
+Controller mapping, playtest fixes and safer saving. **No change to how passing works**, so problem 1 is still open. The [stress test](#stress-test) still passes. Scan result: 1/64, Microsoft only, a machine-learning guess ([scan history](SCANNING.md)).
 
 ### 30 December 2026: a smaller, safer DEBUG mode
 
