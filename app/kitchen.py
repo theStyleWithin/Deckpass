@@ -168,14 +168,6 @@ class KitchenRoom(roam.Room):
             for x in range((y // 12 % 2) * 10 - 10, 640, 20):
                 pygame.draw.rect(wall, tile, (x + 1, y + 1, 18, 10))
         wall.fill((150, 98, 60), (0, 66, 640, 5)); wall.fill((110, 66, 46), (0, 192, 640, 8))
-        for x0 in (40, 250, 390):                                   # shelves of jars and bread
-            wall.fill((150, 98, 60), (x0, 46, 100, 5))
-            for n in range(5):
-                x = x0 + 6 + n * 19
-                if n % 2:
-                    pygame.draw.ellipse(wall, (208, 138, 68), (x - 2, 34, 17, 12))
-                else:
-                    wall.fill(INK, (x, 28, 12, 18)); wall.fill(((196, 74, 84), (240, 200, 90), (140, 190, 120))[n % 3], (x + 1, 31, 10, 14))
         self.walls = {}
         for name, shade in (("back", 255), ("left", 190), ("right", 170), ("front", 130)):
             self.walls[name] = wall.copy()
@@ -232,7 +224,9 @@ class KitchenScreen(roam.RoamScreen):
         """Paint the walls and floor as chosen."""
         plan = self.plan()
         self.room = KitchenRoom(plan["walls"], plan["floor"], self.end)
-        wallshelf.hang(self.room.walls, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], (106, 150))
+
+    def shelves(self, s):
+        wallshelf.draw(self, s, wallshelf.KITCHEN, wallshelf.kept(self.app.cafe.data)[1], wallshelf.KITCHEN_BOARDS)
 
     def stands(self, what):
         """Where a station or decoration is on the walked floor, which is deeper than the plan."""
@@ -626,6 +620,7 @@ class KitchenScreen(roam.RoamScreen):
         boards = pygame.transform.average_color(self.room.floor, (roam.X0, roam.Z0, 120, 120))[:3]
         s.fill(boards, (0, max(0, int(self.horizon) + 2), roam.W, roam.H))       # no crack shows the dark through
         self.walls(s)
+        self.shelves(s)
         self.ground(s)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])

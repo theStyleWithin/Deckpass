@@ -1864,12 +1864,9 @@ class RoamScreen(View):
     def render(self):
         pieces, styles, _, _ = self.cafe()
         key = (clock.phase(), clock.season(), "sun" in clock.off, styles["walls"], styles.get("curtains"), styles["floors"], styles["lights"],
-               tuple((p["kind"], p["x"], p["y"], p["paint"], p.get("turn")) for p in pieces),
-               () if self.shown else wallshelf.key(wallshelf.kept(self.app.cafe.data)[0]))
+               tuple((p["kind"], p["x"], p["y"], p["paint"], p.get("turn")) for p in pieces))
         if key != self.room_of:
             self.room, self.room_of = Room(styles, pieces, self.end), key
-            if not self.shown:
-                wallshelf.hang(self.room.walls, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0])
             self.hang_front()
             if not self.shown:
                 self.hang_door()
@@ -1888,6 +1885,7 @@ class RoamScreen(View):
         self.weather(s)
         self.ground(s)
         self.shards(s, True)
+        self.shelves(s)
         dim = 0 if self.shown or self.lit else dimmer.level(self.app.cafe.data)
         things, says = self.things()
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
@@ -1933,6 +1931,10 @@ class RoamScreen(View):
             small = pygame.transform.smoothscale(piece, (band.width // 3, band.height // 3))
             piece.blit(pygame.transform.smoothscale(small, band.size), (0, 0))
         return says
+
+    def shelves(self, s):
+        if not self.shown:                              # someone else's cafe has its own
+            wallshelf.draw(self, s, wallshelf.CAFE, wallshelf.kept(self.app.cafe.data)[0], wallshelf.CAFE_BOARDS)
 
     lit = False         # BUILD keeps the lamps up, so the grid can be seen
 
