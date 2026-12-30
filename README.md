@@ -17,8 +17,6 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 >
 > **See for yourself:** [the passing diary](docs/PASSING_DIARY.md) (what has gone wrong and what was fixed) and the [VirusTotal history](docs/SCANNING.md) (every scan result, flags included).
 
-**Virus scans:** see [the scan results and how builds are kept clean](docs/SCANNING.md), flags included.
-
 ## Parents: read this first
 
 Deckpass lets your child's device swap a small "profile card" with other players' devices nearby, over Bluetooth. Here is how to make it safer. It takes about five minutes.
