@@ -252,7 +252,7 @@ There is no back button while walking about, so a stray press of B cannot throw 
 
 #### The telescope
 
-A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and all 88 real constellations, drawn from the real positions of their stars. Aim at one and its lines and name appear; the ones you find stay drawn, are counted and earn a stamp in your passport, and a little arrow at the edge of the view points to the nearest one still to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
+A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and all 88 real constellations, drawn from the real positions of their stars. Aim at one and its lines and name appear; the ones you find stay drawn, are counted and earn a sticker for your passport, and a little arrow at the edge of the view points to the nearest one still to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
 
 ![Finding a constellation](docs/screens/telescope.png)
 
@@ -428,7 +428,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Safe for families:** strangers start blurred, with parental controls and blocking of people or games. See [Parents: read this first](#parents-read-this-first).
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
-- **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
+- **Cafe passport:** a book of blank pages you turn. Every achievement, cafe stamp and constellation you unlock becomes a sticker, and you stick it on any page, wherever you like. Move it or peel it off again any time, by mouse, touch or controller. Your pages stay on your device.
 - **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.

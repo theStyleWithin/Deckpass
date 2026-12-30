@@ -23,8 +23,8 @@ import life
 import looks
 import pat
 import payroll
+import passport
 import porch_cat
-import porch_sky
 import pottery
 import recipes
 import steam
@@ -1484,6 +1484,34 @@ class BookScreen(View):
         super().__init__()
         self.app, self.back, self.page = app, back, 0
         self.tab = "guests"
+        self.passport = passport.Passport(self)
+
+    def holding(self):
+        """A sticker is in your hand."""
+        return self.tab == "passport" and bool(self.passport.held)
+
+    def move(self, dx, dy):
+        if self.holding():
+            self.passport.move(dx, dy)
+        else:
+            View.move(self, dx, dy)
+
+    def hover(self, pos):
+        if self.holding():
+            self.passport.hover(pos)
+        else:
+            View.hover(self, pos)
+
+    def tap(self, pos):
+        if self.holding():
+            return self.passport.tap(pos)
+        View.tap(self, pos)
+        if self.holding():
+            self.passport.grab(pos)
+
+    def release(self):
+        if self.holding():
+            self.passport.release()
 
     def pages(self):
         return max(1, (len(self.app.everyone()) + self.ROWS - 1) // self.ROWS)
@@ -1503,10 +1531,8 @@ class BookScreen(View):
             if self.app.data["notify"]:         # so you hear and see what you turned on
                 self.app.play_chime()
                 awards.pop_up("Pop-ups are on")
-        elif name == "stamp_page":
-            self.sky_stamps = not getattr(self, "sky_stamps", False)
-        elif name == "sky_page":
-            self.sky_leaf = (getattr(self, "sky_leaf", 0) + arg) % SKY_LEAVES
+        elif name in ("leaf", "shelf", "peel", "put_back"):
+            self.passport.act(name, arg)
         elif name == "award_page":
             self.award_page = getattr(self, "award_page", 0) + 1
         elif name == "moments":
@@ -1520,6 +1546,8 @@ class BookScreen(View):
             self.app.play_chime()           # silent if it was just switched off
 
     def press(self, button):
+        if self.holding() and button != "start":
+            return self.passport.press(button)
         if button == "a":
             View.press(self, button)
         elif button in ("b", "x", "start"):
@@ -1546,7 +1574,8 @@ class BookScreen(View):
         if self.tab != "guests":
             self.button(442, 344, 84, "CLOSE", WOOD, "close")
             getattr(self, "draw_" + self.tab)(s)
-            self.outline()
+            if not self.holding():
+                self.outline()
             return
         center(s, 360, 347, f"{len(people)} MET", WOOD)
         if not people:
@@ -1679,56 +1708,8 @@ class BookScreen(View):
             text(s, 124, 276, "NONE YET. SEE YOU NEXT WEEK.", INK)
         text(s, 116, 354, "PLAY MONEY ONLY.", WOOD)
 
-    def draw_sky_stamps(self, s):
-        """A stamp for every constellation found, with its own stars on it: twelve to a page."""
-        got, leaf = self.app.data["sky"], getattr(self, "sky_leaf", 0)
-        text(s, 116, 66, f"{len(got)} OF {len(porch_sky.FIGURES)} SKY STAMPS", WOOD)
-        rect(s, 116, 84, 408, 2, GOLD)
-        for n, (key, name, _, _, stars, joins) in enumerate(porch_sky.FIGURES[leaf * 12:leaf * 12 + 12]):
-            x, y = 116 + (n % 4) * 103, 94 + (n // 4) * 80
-            found = key in got
-            color = ROSE if found else (185, 168, 140)
-            rect(s, x, y, 97, 72, WHITE if found else (235, 220, 192), INK)
-            pygame.draw.rect(s, color, (x + 4, y + 4, 89, 64), 2)
-            words = name.split(" ")
-            for i, word in enumerate(words):
-                center(s, x + 48, y + 57 - 11 * (len(words) - 1 - i), word, color)
-            if not found:
-                center(s, x + 48, y + 24, "?", color)
-                continue
-            left, right = min(a for a, _ in stars), max(a for a, _ in stars)
-            low, high = min(b for _, b in stars), max(b for _, b in stars)
-            tall = 46 - 11 * len(words)
-            k = min(75 / max(1, right - left), tall / max(1, high - low))
-            points = [(round(x + 48 + (a - (left + right) / 2) * k), round(y + 10 + tall / 2 + (b - (low + high) / 2) * k))
-                      for a, b in stars]
-            for a, b in joins:
-                pygame.draw.line(s, TEAL, points[a], points[b], 1)
-            for px, py in points:
-                s.fill(INK, (px - 1, py - 1, 3, 3))
-        self.button(116, 340, 40, "<", TEAL, "sky_page", -1, h=18)
-        center(s, 208, 345, f"PAGE {leaf + 1} OF {SKY_LEAVES}", WOOD)
-        self.button(260, 340, 40, ">", TEAL, "sky_page", 1, h=18)
-
     def draw_passport(self, s):
-        sky = getattr(self, "sky_stamps", False)
-        self.button(424, 60, 100, "THE CAFE" if sky else "THE SKY", TEAL, "stamp_page", h=18)
-        if sky:
-            return self.draw_sky_stamps(s)
-        got = self.app.data["stamps"]
-        text(s, 116, 66, f"{len(got)} OF {len(recipes.STAMPS)} STAMPS", WOOD)
-        rect(s, 116, 84, 408, 2, GOLD)
-        for n, (key, first, second) in enumerate(recipes.STAMPS):
-            x, y = 116 + (n % 4) * 103, 94 + (n // 4) * 80
-            color = ROSE if key in got else (185, 168, 140)
-            rect(s, x, y, 97, 72, WHITE if key in got else (235, 220, 192), INK)
-            pygame.draw.rect(s, color, (x + 4, y + 4, 89, 64), 2)
-            center(s, x + 48, y + 22, first, color)
-            center(s, x + 48, y + 40, second, color)
-        text(s, 116, 350, "STAMPS STAY ON THIS DEVICE.", WOOD)
-
-
-SKY_LEAVES = (len(porch_sky.FIGURES) + 11) // 12
+        self.passport.draw(s)
 
 
 def pottery_table(s, data):

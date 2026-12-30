@@ -386,7 +386,7 @@ def default_state():
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "fast_time": False, "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
-            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "sky": [], "porch": porch_default(),
+            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "sky": [], "stickers": {}, "porch": porch_default(),
             "pottery": pottery.default()}
 
 
@@ -486,6 +486,9 @@ def cleaned(saved):
     data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
                       for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
     data["seasonal"] = data["seasonal"] is not False
+    # where you stuck each sticker in the passport: [page, x, y]
+    data["stickers"] = {str(k): v for k, v in list(data["stickers"].items())[:400]
+                        if isinstance(v, list) and len(v) == 3 and all(type(n) is int and 0 <= n < 600 for n in v)}
     data["sky"] = [key for key, *_ in sky_data.SKY if key in data["sky"]]      # constellations you have found
     data["track_games"] = data["track_games"] is not False
     # the calendar remembers one game a day, for a little over a year
