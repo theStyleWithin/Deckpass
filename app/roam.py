@@ -239,6 +239,8 @@ class RoamScreen(View):
         """guest: whose cafe you are visiting, or None for your own. customer: come in as a guest does."""
         super().__init__()
         self.app, self.back, self.guest = app, back, guest
+        if guest:
+            self.way = "FRONT DOOR: LEAVE"
         self.shown = state.unpack(guest.get("cafe")) if guest else None
         self.mode = "third"
         if self.deep:

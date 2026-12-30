@@ -161,8 +161,8 @@ def pot_shelf(pots):
 def signpost():
     def draw(s):
         s.fill(INK, (18, 14, 8, 36)); s.fill((140, 96, 62), (19, 15, 6, 34))
-        s.fill(INK, (0, 0, 45, 18)); s.fill((232, 190, 128), (1, 1, 43, 16))
-        art.center(s, 23, 2, "WAY", INK); art.center(s, 23, 10, "HOME", INK)
+        s.fill(INK, (0, 0, 45, 25)); s.fill((232, 190, 128), (1, 1, 43, 23))
+        art.center(s, 23, 2, "WAY", INK); art.center(s, 23, 13, "HOME", INK)
     return _art("sign", 45, 50, draw)
 
 

@@ -193,6 +193,8 @@ class KitchenRoom(roam.Room):
 
 
 class KitchenScreen(roam.RoamScreen):
+    way = "SWING DOOR: CAFE"
+
     def __init__(self, app, back):
         visiting = app.floor.visiting
         super().__init__(app, back)

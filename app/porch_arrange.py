@@ -278,7 +278,6 @@ class PorchArrange(View):
         was = self.focused()[1:] if self.buttons else None
         self.buttons = []
         s.fill((38, 30, 52))
-        center(s, 320, 8, "YOUR PATIO FROM ABOVE: THE VIEW IS AT THE TOP", WOOD_L)
         self.ground(s)
         order = sorted(range(len(self.porch.pieces)),
                        key=lambda i: (self.porch.pieces[i]["kind"] not in state.RUGS, self.porch.pieces[i]["y"]))
@@ -336,6 +335,10 @@ class PorchArrange(View):
             pygame.draw.rect(s, GUIDE if self.held else WHITE, self.box(self.porch.pieces[i]).inflate(6, 6), 2)
         else:
             self.outline(WHITE)
+        title = "YOUR PATIO FROM ABOVE: THE VIEW IS AT THE TOP"
+        wide = art.width(title) + 12
+        rect(s, 320 - wide // 2, 4, wide, 16, (38, 30, 52), INK)
+        center(s, 320, 8, title, WOOD_L)
 
     def panel(self, category):
         s, cafe = self.s, self.app.cafe
