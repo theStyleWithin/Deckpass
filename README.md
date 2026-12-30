@@ -252,7 +252,7 @@ There is no back button while walking about, so a stray press of B cannot throw 
 
 #### The telescope
 
-A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and six constellations to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
+A telescope stands at the front rail. Walk up, choose **TELESCOPE**, and aim round the night sky with the stick, the arrows or a drag: a river of stars, shooting stars, a ringed planet, a comet, tonight's moon in its real phase, and all 88 real constellations, drawn from the real positions of their stars. Aim at one and its lines and name appear; the ones you find stay drawn, are counted and earn a stamp in your passport, and a little arrow at the edge of the view points to the nearest one still to find. By day only the pale moon shows. It can be moved, stored or painted with **CUSTOM** like any other piece.
 
 ![Finding a constellation](docs/screens/telescope.png)
 
@@ -427,7 +427,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Family profiles:** up to 6 people on one device, each with their own cafe, visitors and card. Parents hold the PIN and can see how long a child played.
 - **Recipe swap:** visitors bring an ingredient. Collect them to put new dishes on the menu, which earn more coins.
 - **Cafe passport:** 12 stamps for the people you meet and the things you unlock.
-- **Achievements:** 76 to unlock. Twenty for passing people and building your cafe, and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
+- **Achievements:** 82 to unlock. Twenty for passing people and building your cafe, six for filling in the star map (from your first constellation to all 88), and fourteen ladders (broken glass, thrown cups, chess, patio visits, stargazing and more) with steps at 1, 10, 50 and 100 times. The ACTIVITY page keeps counting past them. Each one pays coins straight into your own wallet (25 for the cafe's twenty; 10, 25, 60 and 120 up a ladder), apart from the cafe's takings. They are in the guest book under `AWARDS`. System pop-ups for them are off unless you turn them on.
 - **A retro chime:** rings with achievement pop-ups and when someone arrives at your gate, once pop-ups are on. Turn it off with `SOUND` in the awards tab, or `Notification sound` on the tray icon.
 - **Regulars:** pass someone again another day and the cafe tells you they're back.
 - **Your cafe:** give it your own name, move furniture on a grid or freely, change chairs, floors, walls and lights, save layouts, and upgrade the counter with virtual coins. No microtransactions, ever.
@@ -547,3 +547,5 @@ See the [design doc](docs/DESIGN.md). Newer mockups and decisions are in the [de
 ## License
 
 [REE Open Source License 2.0](https://github.com/theStyleWithin/REE-Open-Source-License-REE-1.0-). Third-party software used by Deckpass keeps its own license. The pixel letters are from font8x8_basic by Daniel Hepper, which is in the public domain.
+
+**Star chart:** the constellation data in `app/sky_data.py` comes from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD 3-Clause licence (full text in that file).

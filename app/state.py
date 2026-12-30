@@ -2,6 +2,7 @@
 import pads
 import copy
 import time
+import sky_data
 
 import clock
 import json
@@ -128,7 +129,7 @@ def porch_default():
     return {"pieces": pieces, "stored": {}, "styles": {g: o[0][0] for g, o in PORCH_STYLES.items()}}
 
 
-BREAK = (774, 840, 622, 676)    # the off-duty doorman's corner: left, right, near the far rail to near the end
+BREAK = (778, 840, 590, 624)    # the off-duty doorman's corner: left, right, near the far rail to near the end
 
 
 def porch_clamp(kind, x, y):
@@ -385,7 +386,7 @@ def default_state():
             "shuffle": False, "repeat": "all", "look": "hd", "styles": {g: o[0][0] for g, o in STYLES.items()},
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "fast_time": False, "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
-            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "porch": porch_default(),
+            "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "sky": [], "porch": porch_default(),
             "pottery": pottery.default()}
 
 
@@ -473,6 +474,7 @@ def cleaned(saved):
     data["antics"] = {what: {who: n for who, n in counts.items() if who in WHO and type(n) is int and n > 0}
                       for what, counts in data["antics"].items() if what in DEEDS and isinstance(counts, dict)}
     data["seasonal"] = data["seasonal"] is not False
+    data["sky"] = [key for key, *_ in sky_data.SKY if key in data["sky"]]      # constellations you have found
     data["track_games"] = data["track_games"] is not False
     # the calendar remembers one game a day, for a little over a year
     data["played"] = dict(sorted((d, g[:60]) for d, g in data["played"].items() if isinstance(g, str) and len(d) == 10)[-400:])

@@ -65,11 +65,22 @@ AWARDS += tuple((f"{key}{n}", f"{name} {n}X", once if n == 1 else many.format(n)
                 for key, name, once, many in LADDERS for n in STEPS)
 
 
+# the star map: constellations found through the telescope, up to all of them
+SKY_STEPS = (1, 10, 25, 44, 66, 88)
+SKY_NAMES = ("FIRST LIGHT", "STAR SPOTTER", "SKY WATCHER", "HALF THE HEAVENS", "STAR CHARTER", "THE WHOLE SKY")
+SKY_PAY = (10, 25, 40, 60, 90, 200)
+AWARDS += tuple((f"sky{n}", name, "FIND A CONSTELLATION." if n == 1 else
+                 "FIND ALL 88 CONSTELLATIONS." if n == 88 else f"FIND {n} CONSTELLATIONS.")
+                for n, name in zip(SKY_STEPS, SKY_NAMES))
+
+
 PAY = {1: 10, 10: 25, 50: 60, 100: 120}     # by step of a ladder; the cafe's own twenty pay 25
 
 
 def pays(key):
     """Coins for your own wallet when this unlocks. The cafe's takings never see them."""
+    if key.startswith("sky"):
+        return dict(zip((f"sky{n}" for n in SKY_STEPS), SKY_PAY)).get(key, 25)
     step = next((n for name, *_ in LADDERS for n in STEPS if key == f"{name}{n}"), None)
     return PAY.get(step, 25)
 
@@ -120,6 +131,7 @@ def earned(data, guests, cafe_name, own_music, full_house):
     }
     for key, n in tallies(data).items():
         checks.update({f"{key}{step}": n >= step for step in STEPS})
+    checks.update({f"sky{n}": len(data.get("sky", [])) >= n for n in SKY_STEPS})
     return [key for key in KEYS if checks[key]]
 
 

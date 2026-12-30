@@ -1,6 +1,7 @@
 """The telescope on the patio rail: a round look at the sky, to aim where you like.
 
-Original constellations hide up there. The moon shows tonight's real phase. All drawn in code.
+All 88 real constellations are up there, each drawn from the real positions of its stars and set about
+where it belongs on the star chart. The ones you find are kept. The moon shows tonight's real phase.
 """
 import datetime as dt
 import math
@@ -10,30 +11,50 @@ import pygame
 
 import art
 import clock
+import sky_data
 from art import BTN, CREAM, GOLD, INK, WOOD, WOOD_L, center, rect
 from ui import View
 
 W, H = 640, 400
-WIDE, HIGH = 1500, 900          # the patch of sky it can swing across
+DEG, EDGE = 7, 190              # pixels to a degree, and the room beyond each pole
+WIDE, HIGH = 360 * DEG, 180 * DEG + 2 * EDGE     # the whole sky: it goes right round
 EYE, RADIUS = (320, 192), 172
 SPEED = 5
-# name, where, stars (from there), which are joined
-FIGURES = (
-    ("THE TEACUP", (300, 260), ((-50, -20), (40, -22), (28, 30), (-38, 30), (68, -8), (60, 18)),
-     ((0, 1), (1, 2), (2, 3), (3, 0), (1, 4), (4, 5), (5, 2))),
-    ("THE SLEEPY CAT", (760, 190), ((-60, 24), (-30, -6), (-44, -38), (-20, -18), (0, -40), (4, -4), (58, 6), (74, -28), (44, 34), (-26, 34)),
-     ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (6, 8), (8, 9), (9, 0))),
-    ("THE GAMEPAD", (1190, 300), ((-66, -10), (-30, -28), (30, -28), (66, -10), (52, 34), (20, 8), (-20, 8), (-52, 34)),
-     ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 0))),
-    ("THE LANTERN", (430, 650), ((0, -56), (-28, -24), (28, -24), (-28, 26), (28, 26), (0, 50)),
-     ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5), (1, 2), (3, 4))),
-    ("THE LITTLE BELL", (900, 560), ((0, -46), (-22, -20), (22, -20), (-40, 30), (40, 30), (0, 46)),
-     ((0, 1), (0, 2), (1, 3), (2, 4), (3, 4), (5, 3), (5, 4))),
-    ("THE OLD SWORD", (1220, 690), ((56, -58), (20, -20), (-18, 18), (-42, -2), (4, 40), (-44, 46)),
-     ((0, 1), (1, 2), (3, 2), (2, 4), (2, 5))),
-)
-PLANET, COMET, MOON = (1050, 130), (170, 520), (650, 420)
+SEE, FIND = 130, 60             # this near the middle its lines show, and this near you have found it
+
+
+def vector(ra, dec):
+    a, d = math.radians(ra), math.radians(dec)
+    return math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d)
+
+
+def figure(paths):
+    """(where on the chart, its stars from there, which are joined). Each keeps its true shape."""
+    points = list(dict.fromkeys(p for path in paths for p in path))
+    x, y, z = (sum(c) / len(points) for c in zip(*(vector(*p) for p in points)))
+    ra0, dec0 = math.atan2(y, x), math.atan2(z, math.hypot(x, y))
+    stars = []
+    for ra, dec in points:                          # flattened as seen looking straight at its middle
+        ra, dec = math.radians(ra), math.radians(dec)
+        near = math.sin(dec0) * math.sin(dec) + math.cos(dec0) * math.cos(dec) * math.cos(ra - ra0)
+        k = math.degrees(2 / (1 + near)) * DEG
+        east = math.cos(dec) * math.sin(ra - ra0) * k
+        north = (math.cos(dec0) * math.sin(dec) - math.sin(dec0) * math.cos(dec) * math.cos(ra - ra0)) * k
+        stars.append((round(-east), round(-north)))     # looking up, east is to the left
+    joins = [(points.index(a), points.index(b)) for path in paths for a, b in zip(path, path[1:])]
+    where = -math.degrees(ra0) % 360 * DEG, EDGE + (90 - math.degrees(dec0)) * DEG
+    return where, tuple(stars), tuple(joins)
+
+
+# abbreviation, name, meaning, where, stars (from there), which are joined
+FIGURES = tuple((key, name, meaning, *figure(paths)) for key, name, meaning, paths in sky_data.SKY)
+PLANET, COMET, MOON = (1050, 560), (170, 900), (1900, 520)
 _made = {}
+
+
+def aside(x, from_x):
+    """How far right x is of from_x, the short way round the sky."""
+    return (x - from_x + WIDE / 2) % WIDE - WIDE / 2
 
 
 def moon_phase(when=None):
@@ -57,13 +78,18 @@ def backdrop(phase):
             haze = pygame.Surface((90, 90), pygame.SRCALPHA)
             for i in range(12, 0, -1):
                 pygame.draw.circle(haze, (150, 140, 220, 4), (45, 45), i * 3.7)
-            for _ in range(420):                                    # the river, corner to corner
+
+            def river(x):                   # it wanders up and down and meets itself coming round
+                return HIGH / 2 + HIGH * .26 * math.sin(x / WIDE * math.tau)
+
+            for _ in range(1000):
                 x = rng.uniform(0, WIDE)
-                y = HIGH * .85 - x * .48 + rng.gauss(0, 55)
-                s.blit(haze, (x - 45, y - 45))
-            for _ in range(2600 if phase == "night" else 900):
+                y = river(x) + rng.gauss(0, 55)
+                for x in (x - WIDE, x, x + WIDE):
+                    s.blit(haze, (x - 45, y - 45))
+            for _ in range(7000 if phase == "night" else 2400):
                 x = rng.uniform(0, WIDE)
-                y = HIGH * .85 - x * .48 + rng.gauss(0, 70) if rng.random() < .45 else rng.uniform(0, HIGH)
+                y = river(x) + rng.gauss(0, 70) if rng.random() < .45 else rng.uniform(0, HIGH)
                 g = rng.randrange(80, 200)
                 s.fill((g, g, min(255, g + 40)), (x, y, 1, 1))
         _made[phase] = s
@@ -88,13 +114,13 @@ class StarScreen(View):
     def __init__(self, app, back):
         super().__init__()
         self.app, self.back = app, back
-        self.x, self.y = 520.0, 330.0       # the middle of what you see
+        orion = next(f for f in FIGURES if f[0] == "Ori")
+        self.x, self.y = orion[3][0] + 120, orion[3][1] + 60      # Orion just off centre, to get you going
         self.drag = None
-        self.found = set()
         self.tick = 0
 
     def look(self, dx, dy):
-        self.x = min(WIDE - RADIUS, max(RADIUS, self.x + dx))
+        self.x = (self.x + dx) % WIDE
         self.y = min(HIGH - RADIUS, max(RADIUS, self.y + dy))
 
     def step(self):
@@ -102,10 +128,12 @@ class StarScreen(View):
         forward, side, turn, tilt, _ = self.back.controls()
         self.look((side + turn) * SPEED, (tilt - forward) * SPEED)
         if clock.phase() != "day":
-            for name, (x, y), _, _ in FIGURES:
-                if name not in self.found and math.hypot(x - self.x, y - self.y) < 70:
-                    self.found.add(name)
-                    self.app.cafe.count("constellations")
+            found = self.app.cafe.data["sky"]
+            for key, _, _, (x, y), _, _ in FIGURES:
+                if key not in found and math.hypot(aside(x, self.x), y - self.y) < FIND:
+                    found.append(key)
+                    self.app.cafe.count("constellations")       # which saves it too
+                    self.app.check_awards()
 
     # ---- input -------------------------------------------------------------
     def act(self, name, arg=None):
@@ -140,11 +168,12 @@ class StarScreen(View):
         phase, tick = clock.phase(), self.tick
         left, top = int(self.x) - EYE[0], int(self.y) - EYE[1]
         s.fill(INK)
-        s.blit(backdrop(phase), (-left, -top))
+        s.blit(backdrop(phase), (-(left % WIDE), -top))
+        s.blit(backdrop(phase), (WIDE - left % WIDE, -top))
         day = phase == "day"
 
         def at(x, y):
-            return x - left, y - top
+            return round(EYE[0] + aside(x, self.x)), y - top
 
         def star(x, y, size, colour):
             pygame.draw.circle(s, colour, (x, y), size)
@@ -153,20 +182,27 @@ class StarScreen(View):
                 s.fill(colour, (x, y - size * 3, 1, size * 6 + 1))
 
         rng = random.Random(23)
-        for n in range(14 if day else 150):             # the bright ones, winking
+        for n in range(30 if day else 320):             # the bright ones, winking
             x, y = at(rng.randrange(WIDE), rng.randrange(HIGH))
+            if not -9 < x < W + 9:
+                continue
             colour = rng.choice(((255, 255, 255), (190, 214, 255), (255, 232, 190), (255, 190, 170)))
             wink = math.sin(tick / (9 + n % 7) + n)
-            size = 2 if n % 9 == 0 and wink > -.3 else 1
+            size = 2 if n % 23 == 0 and wink > -.3 else 1
             star(x, y, size, colour if wink > -.6 else tuple(c * 2 // 3 for c in colour))
-        for name, (fx, fy), stars, joins in FIGURES:
-            near = math.hypot(fx - self.x, fy - self.y)
-            points = [at(fx + a, fy + b) for a, b in stars]
-            if not day:
-                if near < 110:
+        found, aimed = self.app.cafe.data["sky"], None
+        if not day:
+            for key, name, meaning, (fx, fy), stars, joins in FIGURES:
+                if abs(aside(fx, self.x)) > 640 or abs(fy - self.y) > 640:
+                    continue
+                near = math.hypot(aside(fx, self.x), fy - self.y)
+                mx, my = at(fx, fy)
+                points = [(mx + round(a), my + round(b)) for a, b in stars]
+                if near < SEE or key in found:
                     for a, b in joins:
-                        pygame.draw.line(s, (120, 140, 214), points[a], points[b], 1)
-                    center(s, *at(fx, fy + 66), name, CREAM)
+                        pygame.draw.line(s, (130, 150, 226) if near < SEE else (70, 82, 140), points[a], points[b], 1)
+                    if near < SEE and (not aimed or near < aimed[0]):
+                        aimed = near, name, meaning, key in found
                 for n, (x, y) in enumerate(points):
                     star(x, y, 3 if (tick // 14 + n) % 6 == 0 else 2, (255, 244, 206))
         self.moon(s, at(*MOON), day)
@@ -191,10 +227,35 @@ class StarScreen(View):
             center(s, 320, 372, "THE STARS COME OUT AT NIGHT; ONLY THE PALE MOON NOW", WOOD_L)
         else:
             center(s, 582, 14, "FOUND", WOOD_L)
-            center(s, 582, 28, f"{len(self.found)} OF {len(FIGURES)}", GOLD)
+            center(s, 582, 28, f"{len(found)} OF {len(FIGURES)}", GOLD)
+            if aimed:
+                _, name, meaning, got = aimed
+                meant = "" if meaning == name else meaning
+                wide = max(art.width(name), art.width(meant)) + 16
+                rect(s, 320 - wide // 2, 322, wide, 30 if meant else 18, INK, BTN)
+                center(s, 320, 327, name, GOLD if got else CREAM)
+                if meant:
+                    center(s, 320, 339, meant, WOOD_L)
+            self.pointer(s, found)
         hint = f"AIM: STICK, ARROWS OR DRAG   {self.app.button_name('b')}: BACK"
         rect(s, 320 - art.width(hint) // 2 - 8, H - 18, art.width(hint) + 16, 16, INK, BTN)
         center(s, 320, H - 14, hint, CREAM)
+
+    def pointer(self, s, found):
+        """A little arrow round the rim towards the nearest one you have not found yet."""
+        left = [(math.hypot(aside(f[3][0], self.x), f[3][1] - self.y), f) for f in FIGURES if f[0] not in found]
+        if not left:
+            center(s, 58, 46, "ALL FOUND!", GOLD)
+            return
+        far, (*_, (x, y), _, _) = min(left, key=lambda pair: pair[0])
+        if far < SEE:
+            return
+        angle = math.atan2(y - self.y, aside(x, self.x))
+
+        def out(r, turn=0.0):
+            return EYE[0] + math.cos(angle + turn) * r, EYE[1] + math.sin(angle + turn) * r
+
+        pygame.draw.polygon(s, GOLD, (out(RADIUS - 2), out(RADIUS - 18, .05), out(RADIUS - 18, -.05)))
 
     def moon(self, s, at, day):
         x, y = at

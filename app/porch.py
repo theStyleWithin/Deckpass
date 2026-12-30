@@ -40,7 +40,7 @@ TABLES = tuple((float(p["x"]), float(p["y"])) for p in state.porch_default()["pi
 CHAIR = 41
 FACADE = state.FRONT                              # the cafe's front, at your back as you look out
 CAFE_DOOR = (320.0, 420.0)
-RESTING = (796.0, 646.0)        # a lone wolf: off duty he is by the furthest table down the right arm of the U
+RESTING = (800.0, 606.0)        # a lone wolf: off duty he is by the furthest table down the right arm of the U
 # off duty he wants to be left alone: what he says, shorter each time you come back or hang about
 GRUMBLES = ("CAN'T YOU SEE I AM ON MY BREAK?", "I CAME OUT HERE TO BE ALONE.", "NOT. MY. SHIFT.",
             "DON'T YOU HAVE A CAFE TO RUN?", "THEY DON'T PAY ME ENOUGH FOR THIS.", "...SERIOUSLY? STILL HERE?")
