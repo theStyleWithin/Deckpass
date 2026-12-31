@@ -152,3 +152,4 @@ Linux 0.2.0 files beyond the x86_64 AppImage, scanned by the author as each came
 | File (start of SHA-256) | Result |
 |---|---|
 | `Deckpass-aarch64.appimage` `947437cf` | 0/65 |
+| `Deckpass-AnyLinux-ARM.zip` `da7ace45` | 0/59 |
