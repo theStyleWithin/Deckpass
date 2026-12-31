@@ -517,8 +517,12 @@ class PorchScreen(roam.RoamScreen):
                     return "window", (*self.world(wall, along, 6), up), away, b - a, (wall, n), (along, up)
         return None
 
+    def at_station(self):
+        """Holding a pot by the wheel or its shelf: you are working, so it cannot be thrown."""
+        return isinstance(self.mayhem.held, dict) and (self.near(WHEEL) or self.near(SHELF))
+
     def fling(self):
-        if not self.mayhem.held or not self.may_smash():
+        if not self.mayhem.held or not self.may_smash() or self.at_station():
             return
         yaw = self.camera()[3]
         if self.mode == "third" and self.toward:
@@ -658,7 +662,7 @@ class PorchScreen(roam.RoamScreen):
         if rail_spot(self.x, self.z)[0] <= (60 if self.mode == "third" else 100):
             out.append(("ON THE RAIL", GOLD, "pot_rail"))
         out += [("SET DOWN", TEAL, "pot_floor"), ("ON SHELF", WOOD, "put_back")]
-        if self.may_smash():
+        if self.may_smash() and not self.at_station():
             out.append(("THROW", ROSE, "fling"))
         if self.near(CAFE_DOOR):                    # the pot comes in with you, so X is the door
             out.insert(0, ("TO THE CAFE", WOOD, "cafe"))
@@ -1001,7 +1005,9 @@ class PorchScreen(roam.RoamScreen):
             if not self.greet:
                 out.append(("CATNIP", TEAL, "catnip"))
         if self.may_smash():
-            if self.mayhem.held:                  # hands full: X throws, as indoors
+            if self.at_station():
+                pass
+            elif self.mayhem.held:                  # hands full: X throws, as indoors
                 out.insert(0, ("THROW", ROSE, "fling"))
             elif not self.mayhem.flying:
                 if self.cup_near() is not None:
