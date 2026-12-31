@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 
 import card
-import debuglog
+import watch
 import state
 import awards
 import clock
@@ -50,14 +50,12 @@ class Passer:
         self.adapter, self.active, self.denied = None, False, False
         self.radio = False       # is Bluetooth on, for the tray light
         self.on_visitor = None   # told how many have arrived today
-        self.stage = "connect"   # how far the latest meeting got, for DEBUG MODE
-        self.debugging, self.said_state = False, None
+        self.stage = "connect"   # how far the latest meeting got, for the maintenance tool
         self.drops, self.resume, self.fell = 0, 0.0, -1e9     # signal lost, and how long to leave it
 
-    def note(self, message, out_loud=True):
-        if out_loud:
-            print(message, flush=True)
-        debuglog.log("helper", message)
+    def note(self, message):
+        """What passing is doing: told to the maintenance tool while it runs, and otherwise kept nowhere."""
+        watch.say("helper", message)
 
     # ---- settings and our own card ------------------------------------------
     def adopt(self, folder):
@@ -115,9 +113,9 @@ class Passer:
         peer = value.decode("ascii", "replace")[:16]
         if self.active and peer.isalnum() and peer not in self.blocked():
             self.allowed[device] = peer
-            self.note("another Deckpass connected to us and said hello", False)
+            self.note("another Deckpass connected to us and said hello")
         else:
-            self.note("turned away a hello (blocked, unreadable or passing off)", False)
+            self.note("turned away a hello (blocked, unreadable or passing off)")
             self.allowed.pop(device, None)
 
     def serve(self, data):
@@ -193,17 +191,6 @@ class Passer:
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
-        debugging = debuglog.on()
-        if debugging and not self.debugging:
-            self.note(debuglog.header(), False)
-            self.said_state = self.reported = None
-        self.debugging = debugging
-        said = state, self.radio
-        if debugging and said != self.said_state:
-            self.said_state = said
-            paused = " (paused from the tray)" if (self.root / "paused").exists() else ""
-            self.note(f"passing is {state}, Bluetooth {'on' if self.radio else 'off'}, "
-                      f"setting {self.me.data['passing']}{paused}, set up {bool(self.me.data['done'])}", False)
         write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
 
     async def step(self):
@@ -299,7 +286,7 @@ async def remind(folder_of):
                 when = clock.text(long, plans.moment(plan["at"]).timetuple())
                 awards.pop_up(f"{when}  {plan['text']}", "Deckpass reminder")
         except Exception as e:      # a bad file must never stop the passing
-            print(f"reminder: {type(e).__name__}: {e}", flush=True)
+            self.note(f"reminder: {type(e).__name__}: {e}")
         await asyncio.sleep(20)
 
 
@@ -314,7 +301,7 @@ async def asked_to_quit(note, quit_asked):
 def stopped(task):
     if not task.cancelled() and task.exception():
         e = task.exception()
-        debuglog.log("helper", "CRASH\n" + "".join(traceback.format_exception(e)))
+        watch.say("helper", "CRASH\n" + "".join(traceback.format_exception(e)))
 
 
 async def serve(make, tray_class):
@@ -336,7 +323,7 @@ async def serve(make, tray_class):
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
     except Exception:
-        debuglog.crash("helper")
+        watch.crash("helper")
         raise
     finally:
         if helper:

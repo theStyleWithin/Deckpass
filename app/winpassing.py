@@ -17,7 +17,6 @@ from winrt.windows.devices.radios import RadioAccessStatus, RadioState
 from winrt.windows.storage.streams import DataReader, DataWriter
 
 import card
-import debuglog
 import family
 import passcore
 from passcore import HEADER, HELLO, SERVICE, TICK, chunk_uuid
@@ -81,7 +80,7 @@ class Helper(passcore.Passer):
         try:
             await self.bluetooth_ready()
         except Exception as e:
-            print(f"could not switch Bluetooth on: {type(e).__name__}: {e}", flush=True)
+            self.note(f"could not switch Bluetooth on: {type(e).__name__}: {e}")
 
     # ---- being found: our service ------------------------------------------
     def requested(self, handle):
@@ -93,7 +92,7 @@ class Helper(passcore.Passer):
                 try:
                     await handle(args.session.device_id.id, await args.get_request_async())
                 except Exception as e:      # a peer must never be able to stop the helper
-                    print(f"request failed: {type(e).__name__}: {e}", flush=True)
+                    self.note(f"request failed: {type(e).__name__}: {e}")
                 finally:
                     deferral.complete()
 
@@ -177,18 +176,8 @@ class Helper(passcore.Passer):
             self.note(f"PASS = FALSE at step '{self.stage}': {type(e).__name__}: {e}")
             return False
 
-    scanned = -1e9
-    reported = None
-
     async def look(self):
         found = await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)), service_uuids=[SERVICE])
-        if debuglog.on() and time.monotonic() - self.scanned >= 60:     # once a minute, for DEBUG MODE
-            self.scanned = time.monotonic()
-            if len(found) != self.reported:     # written down only when it has changed
-                self.reported = len(found)
-                self.note(f"scan: {len(found)} running Deckpass in range", False)
-                if not found:
-                    self.note("PASS = FALSE: no other Deckpass seen", False)
         for device in found:
             if self.due_again(device.address):
                 self.note("found another Deckpass nearby, connecting")

@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and debug mode. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on, and [a report from you helps](#passing-didnt-work-send-a-report). The history so far is in the [passing diary](docs/PASSING_DIARY.md).
+**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and the maintenance tool. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on, and [a report from you helps](#passing-didnt-work-send-a-report). The history so far is in the [passing diary](docs/PASSING_DIARY.md).
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -139,7 +139,7 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 
 Screenshots from the current development build in its HD look, running in demo mode with Steam Deck controls. The visitors, their devices and the game names are made up.
 
-**Jump to:** [pottery](#the-pottery-corner) · [the patio](#the-patio) · [chess](#chess-on-the-patio) · [controller](#controller) · [debug mode](#debug-mode-for-testers) · [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
+**Jump to:** [pottery](#the-pottery-corner) · [the patio](#the-patio) · [chess](#chess-on-the-patio) · [controller](#controller) · [maintenance tool](#deckpass-maintenance-for-testers) · [the cafe](#the-cafe) · [visitors](#visitors-and-the-gate) · [around the cafe](#walk-around-sit-and-order) · [seasons and calendar](#day-night-and-seasons) · [game journal](#game-journal) · [make it yours](#make-it-yours) · [setup and family](#setup-and-family)
 
 ### The cafe
 
@@ -220,24 +220,26 @@ Sit at the patio table with the board. Ring the bell there and the cat girl come
 
 The other patio table has your game journal on it, by one of its chairs: sit there and **OPEN JOURNAL**. Inside, a wall calendar showing today hangs on the left wall: walk up to it and choose **CALENDAR**. Both open the same screens as the main screen's buttons, and closing them puts you back where you were. Neither is ever shared.
 
-### Debug mode (for testers)
+### Deckpass Maintenance (for testers)
 
-Debug mode is a permanent part of Deckpass, not a temporary testing aid: it is the standard maintenance tool for researching a StreetPass revival on PC hardware. It stays after passing works, because other devices may bring their own conflicts, and what it records changes with what each version needs. It is off until you switch it on, and keeps only what finding a passing bug takes.
+A **separate program** for researching the StreetPass revival on PC hardware. It is its own AppImage, **Deckpass-Maintenance**, not part of the game: the game keeps no record of its own.
 
-The **DEBUG** tab under **SETTINGS** has an on/off switch that starts a ten minute log of what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio can see, written only when that changes (with counts of the devices heard since starting and how often the signal dropped), and any crash. It opens with the Deckpass version and, unless you say no to either, the kind of device (Steam Deck, PC and so on) and the system with its versions (on Linux also Game Mode or desktop mode). Saying no to one starts the log over, so none of it stays behind. DEBUG runs no other program and reads none of the system's own logs. It keeps logging from the background while passing runs, and switches itself off after ten minutes (or sooner, if you switch it off).
+Run it beside Deckpass and press **START RECORDING**. While you play, it records what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio could see, and crashes. It stops by itself after ten minutes. You can leave out what kind of device this is, and which system it runs.
 
-Each device logs only itself, into one small compressed file named after it (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`, or plain `debug-log.txt.gz` if you leave the device type out), in `~/.local/share/deckpass/` (Windows: `%LOCALAPPDATA%\Deckpass`). It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
+It keeps one small compressed file (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`, or plain `debug-log.txt.gz` if you leave the device type out) in the game's data folder, `~/.local/share/deckpass/`. It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
 
-![The DEBUG tab](docs/screens/debug.png)
+It is for Linux and Steam Deck. In Game Mode, running it beside the game has not been tried.
+
+![Deckpass Maintenance](docs/screens/maintenance.png)
 
 ### Passing didn't work? Send a report
 
-Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs the next version:** the 0.1.0 download does not have this DEBUG mode.
+Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs the next version:** the 0.1.0 download does not have these.
 
-1. Put the two devices near each other with Bluetooth on, and start Deckpass on **both**.
-2. On **both**, open **SETTINGS > DEBUG** and switch it on.
-3. Leave them alone for ten minutes. DEBUG switches itself off.
-4. On each device, find the log: a file called `debug-log...txt.gz` in `~/.local/share/deckpass/` (Flatpak: `~/.var/app/io.github.theStyleWithin.Deckpass/data/deckpass/`, Windows: `%LOCALAPPDATA%\Deckpass`). On Linux and Steam Deck it is a hidden folder: in the file manager, press **Ctrl+H** to see it.
+1. Start **Deckpass** on both devices.
+2. On **both**, start **Deckpass Maintenance** and press **START RECORDING**.
+3. Leave them alone for ten minutes. Recording stops by itself.
+4. On each device, find the log: a file called `debug-log...txt.gz` in `~/.local/share/deckpass/` (the tool is for the Linux AppImage). On Linux and Steam Deck it is a hidden folder: in the file manager, press **Ctrl+H** to see it.
 5. [Open a new issue](https://github.com/theStyleWithin/Deckpass/issues/new), attach both logs, and say what the two devices are, whether they passed each other, and anything odd you saw (such as a Bluetooth popup).
 
 Issues are public, so attach only the log files, and nothing else from that folder: the other files there hold your profile and saves. If you only have one device, its log still helps.
@@ -316,7 +318,7 @@ If you share your cafe on your profile card, your patio goes with it: **THEIR CA
 
 ### Settings
 
-**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER**, **TIME** (real time or a fast day cycle) and **DEBUG** (plus **DEMO** in a demo run). Every tab also has the **ROUGH PLAY** switch, and **ADD TO STEAM** when it is offered. On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps. **HIDE MENU** near the top left (or **View/Back**, **G** on a keyboard) puts the menu away so you can look at the cafe; **SHOW MENU** brings it back.
+**SETTINGS**, top left of the main screen, holds **PROFILE** (your card, name and setup), **SWITCH PROFILE** and **SETTINGS**, with tabs for **SOUND** (nature sounds, the waterfall, all game sounds), **MUSIC** (the music player, also still on the main screen), **BACKUP**, **PARENT**, **CONTROLLER**, **TIME** (real time or a fast day cycle) (plus **DEMO** in a demo run). Every tab also has the **ROUGH PLAY** switch, and **ADD TO STEAM** when it is offered. On the main screen, **CUSTOM** arranges the cafe and **LIGHTS** under it dims the lamps. **HIDE MENU** near the top left (or **View/Back**, **G** on a keyboard) puts the menu away so you can look at the cafe; **SHOW MENU** brings it back.
 
 ![Behind the SETTINGS button](docs/screens/settings.png)
 ![The sound switches](docs/screens/sound.png)

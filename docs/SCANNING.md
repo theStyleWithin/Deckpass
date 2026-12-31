@@ -46,6 +46,26 @@ and treating the flag as a false positive.** It has not been reported to Microso
 against the source (all 172 match) and library files against their published checksums (the only ones that
 differ have the install folder written into them).
 
+## Side experiment: the game and DEBUG as two programs
+
+**The project author's solution**, proposed on 31 December 2026 while testing and investigating the triggers: build
+two AppImages, each with one job.
+
+- **Deckpass**, the game, with DEBUG mode's recording taken out.
+- **Deckpass Maintenance**, a separate tool for testing and research on passing. You run it beside the game, and it
+  records what passing does while you play.
+
+The question: does the game scan clean without DEBUG in it, and does the flag follow the tool? DEBUG has **not**
+been shown to be the cause, so this may well not clear it. Either answer narrows the search. Nothing is disguised:
+both programs are built from the source in this repository, and the game keeps one small, plain hook that tells the
+tool each step of a meeting and any crash, only while the tool is running. The radio report, the counting and the
+state watching are done by the tool itself, and the game saves no record.
+
+| File (start of SHA-256) | Result |
+|---|---|
+| Game without DEBUG `5e49aa54` | Not scanned yet |
+| Maintenance tool `95a1b48b` | Not scanned yet |
+
 ## What it shows
 
 - The launcher's own flag went away with the pinned release. That one has a clear cause and fix.

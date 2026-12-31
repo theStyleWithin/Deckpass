@@ -1,5 +1,4 @@
 """The cafe itself, arranging it, a visitor's card, the guest book and saved layouts."""
-import debuglog
 import time
 
 import pygame
@@ -2093,10 +2092,6 @@ class OptionsScreen(View):
             self.app.save()
             self.app.effects()
             self.app.shift = shifts.Shifts()        # by the new clock, with no handover for the jump
-        elif name == "debug":
-            debuglog.switch(not debuglog.on())
-        elif name == "record":
-            debuglog.choose(arg, not debuglog.records(arg))
         elif name == "steam" and steam.offered() and not backup.is_child(self.app.me):
             self.back.back.add_to_steam()                # it keeps count, so as not to add two copies
         elif name == "demo" and self.app.demo:
@@ -2137,7 +2132,7 @@ class OptionsScreen(View):
             tabs.append(("BACKUP", "backup", None, 60))
         if self.parent_tab():
             tabs.append(("PARENT", "parents", None, 60))
-        tabs += [("CONTROLLER", "padtype", None, 80), ("TIME", "tab", "time", 44), ("DEBUG", "tab", "debug", 52)]
+        tabs += [("CONTROLLER", "padtype", None, 80), ("TIME", "tab", "time", 44)]
         if self.app.demo:                              # only in a demo run
             tabs.append(("DEMO", "tab", "demo", 44))
         x = 320 - (sum(t[3] for t in tabs) + 4 * (len(tabs) - 1)) // 2
@@ -2150,8 +2145,6 @@ class OptionsScreen(View):
         self.button(420, 298, 112, "ROUGH PLAY OFF" if calm else "ROUGH PLAY ON", BTN if calm else TEAL, "rough", h=24)
         if self.tab == "time":
             return self.draw_time(s)
-        if self.tab == "debug":
-            return self.draw_debug(s)
         if self.tab == "demo":
             return self.draw_demo(s)
         for n, (key, label, what) in enumerate(self.SOUNDS):
@@ -2176,24 +2169,6 @@ class OptionsScreen(View):
             text(s, 136, 150 + n * 18, line, WOOD)
         self.button(278, 288, 84, "BACK", WOOD, "close")
         self.outline()
-
-    def draw_debug(self, s):
-        on = debuglog.on()
-        text(s, 136, 116, "DEBUG MODE", INK)
-        self.button(430, 110, 60, "ON" if on else "OFF", TEAL if on else BTN, "debug", h=26)
-        for n, line in enumerate(("FOR TESTERS: A LOG OF PASSING THAT STOPS",
-                                  "BY ITSELF AFTER 10 MINUTES. NO NAMES OR",
-                                  "GAMES ARE IN IT, AND NOTHING IS SENT.")):
-            text(s, 136, 140 + n * 16, line, WOOD)
-        for n, (what, label) in enumerate((("hardware", "RECORD DEVICE TYPE"), ("os", "RECORD SYSTEM AND VERSIONS"))):
-            kept = debuglog.records(what)
-            text(s, 136, 198 + n * 24, label, INK)
-            self.button(430, 192 + n * 24, 60, "YES" if kept else "NO", TEAL if kept else BTN, "record", what, h=20)
-        text(s, 136, 246, "SAYING NO STARTS THE LOG OVER.", WOOD)
-        text(s, 136, 266, debuglog.path().name, TEAL)
-        self.button(278, 288, 84, "BACK", WOOD, "close")
-        self.outline()
-
 
     def draw_demo(self, s):
         text(s, 136, 116, "DEMO", INK)

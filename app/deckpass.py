@@ -75,7 +75,7 @@ from setup_screens import Screens  # noqa: E402
 import boss  # noqa: E402
 import state  # noqa: E402
 import trackpad  # noqa: E402
-import debuglog  # noqa: E402
+import watch  # noqa: E402
 import traylink  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance, write_json  # noqa: E402
@@ -1065,7 +1065,7 @@ class App:
             return
         self.turn_away(turned)
         for g, counted in met:
-            debuglog.log("game", "a visitor arrived at the cafe" + ("" if counted else " (already counted)"))
+            watch.say("game", "a visitor arrived at the cafe" + ("" if counted else " (already counted)"))
             self.announce(g, counted)
 
     def announce(self, g, counted):
@@ -1640,9 +1640,9 @@ def main():
             return
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
-        debuglog.log("game", "game opened\n" + debuglog.header())
+        watch.say("game", "game opened\n" + watch.hello())
         app.run(frames=10 if args.smoke else None)
-        debuglog.log("game", "game closed")
+        watch.say("game", "game closed")
         if app.restart:     # same process and lock, so nothing else can slip in
             service.settle()
             pygame.quit()
@@ -1652,7 +1652,7 @@ def main():
             lock = None
             subprocess.Popen(service.command()[:1] + sys.argv[1:], close_fds=True)
     except Exception:
-        debuglog.crash("game")
+        watch.crash("game")
         try:
             data_dir().mkdir(parents=True, exist_ok=True)
             (data_dir() / "error.log").write_text(traceback.format_exc())

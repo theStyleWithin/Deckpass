@@ -94,3 +94,12 @@ Controller mapping, playtest fixes and safer saving. **No change to how passing 
 ## Adding an entry
 
 Each new build or report gets one, at the top of **Builds**: the date and build, what was **seen**, what was **suspected**, what was **changed**, and whether it was **tried**. Keep a guess marked as a guess until a log proves it. Leave out names, Bluetooth addresses and anything personal.
+
+## 31 December 2026: DEBUG mode moves out of the game
+
+At the project author's decision, the recording is now its own program, **Deckpass Maintenance**, and the game keeps
+none of it. The game has one small hook that tells the tool what passing is doing while the tool runs. The tool now reads Bluetooth's own list for
+the radio report, and the game counts and reports nothing for research. On Windows the once-a-minute scan line is
+gone, and the tool is for Linux only. Checked in code:
+a meeting between two helpers reaches the record, with no names in it. Not tried: a Steam Deck, real Bluetooth, or
+running both in Game Mode. Why: see the side experiment in [SCANNING.md](SCANNING.md).

@@ -14,7 +14,7 @@ from dbus_fast.aio import MessageBus
 from dbus_fast.service import ServiceInterface, dbus_property, method
 
 import card
-import debuglog
+import watch
 import family
 import passcore
 from passcore import AGAIN_AFTER, BASE, HEADER, HELLO, SERVICE, TICK, chunk_uuid, remind  # noqa: F401
@@ -149,7 +149,6 @@ class Helper(passcore.Passer):
             await self.unregister()
             raise
         self.active = True
-        self.scanned = max(self.scanned, time.monotonic() - 45)     # first report after 15 s of looking
 
     async def find_adapter(self):
         """(path, switched on) of the Bluetooth adapter, or (None, False)."""
@@ -191,7 +190,7 @@ class Helper(passcore.Passer):
                     await self.switch_on(path)
                     on = True
                 except RuntimeError as e:       # this PC wants permission
-                    print(f"could not switch Bluetooth on: {e}", flush=True)
+                    self.note(f"could not switch Bluetooth on: {e}")
             self.denied = not on
         self.radio = on
         if not path:
@@ -205,7 +204,7 @@ class Helper(passcore.Passer):
             subprocess.run(["pkexec", "/bin/sh", "-c", "rfkill unblock bluetooth; timeout 15 bluetoothctl power on"],
                            capture_output=True, timeout=180)
         except (OSError, subprocess.SubprocessError) as e:
-            print(f"could not ask for permission: {e}", flush=True)
+            self.note(f"could not ask for permission: {e}")
 
     async def turn_on(self):
         """You just ticked the box in the tray: switch on now, asking if this PC needs it."""
@@ -215,7 +214,7 @@ class Helper(passcore.Passer):
                 await asyncio.sleep(min(TICK, 2))
                 await self.bluetooth_ready()
         except Exception as e:
-            print(f"could not switch Bluetooth on: {type(e).__name__}: {e}", flush=True)
+            self.note(f"could not switch Bluetooth on: {type(e).__name__}: {e}")
 
     async def stop(self):
         if not self.active:
@@ -285,38 +284,6 @@ class Helper(passcore.Passer):
 
     # ---- looking around ------------------------------------------------------
     silent = 0                  # checks running with no signal going out
-    scanned = -1e9
-    started = None
-    reported = None             # what DEBUG MODE last wrote about the radio
-    heard, ours_heard = (), ()  # everything picked up since starting, and which were Deckpass
-
-    def summary(self, objects):
-        """For DEBUG MODE: what the radio can see, looked at once a minute, written down when it has changed."""
-        adapter = objects.get(self.adapter, {})
-        value = lambda face, name: getattr(adapter.get(face, {}).get(name), "value", "?")
-        near = [f["org.bluez.Device1"] for f in objects.values()
-                if "org.bluez.Device1" in f and "RSSI" in f["org.bluez.Device1"]]
-        ours = sum(1 for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value)
-        signals = [d["RSSI"].value for d in near if "UUIDs" in d and SERVICE in d["UUIDs"].value]
-        # how many strangers' gadgets are about comes and goes all day: that alone is no news
-        news = (bool(ours), len(self.ours_heard), self.drops,
-                value("org.bluez.LEAdvertisingManager1", "ActiveInstances"),
-                value("org.bluez.Adapter1", "Discovering"), value("org.bluez.Adapter1", "Powered"),
-                value("org.bluez.Adapter1", "Discoverable"))
-        if news == self.reported:
-            return
-        self.reported = news
-        self.note(f"since starting {round((time.monotonic() - self.started) / 60)} min ago: "
-                  f"{len(self.heard)} devices heard, {len(self.ours_heard)} running Deckpass; "
-                  f"signal lost {self.drops} times lately"
-                  + (f"; strongest Deckpass signal now {max(signals)}" if signals else ""), False)
-        self.note(f"scan: {len(near)} Bluetooth devices in range, {ours} running Deckpass; "
-                  f"advertising {value('org.bluez.LEAdvertisingManager1', 'ActiveInstances')}, "
-                  f"looking {value('org.bluez.Adapter1', 'Discovering')}, "
-                  f"powered {value('org.bluez.Adapter1', 'Powered')}, "
-                  f"discoverable {value('org.bluez.Adapter1', 'Discoverable')}", False)
-        if not ours:
-            self.note("PASS = FALSE: no other Deckpass seen", False)
     async def look(self):
         try:
             await self.call(self.adapter, "org.bluez.Adapter1", "StartDiscovery")
@@ -324,17 +291,6 @@ class Helper(passcore.Passer):
             if "InProgress" not in str(e):
                 raise
         objects = await self.objects()
-        if self.started is None:
-            self.started, self.heard, self.ours_heard = time.monotonic(), set(), set()
-        for path, faces in objects.items():        # counted here, never written down
-            device = faces.get("org.bluez.Device1")
-            if device and "RSSI" in device:
-                self.heard.add(path)
-                if "UUIDs" in device and SERVICE in device["UUIDs"].value:
-                    self.ours_heard.add(path)
-        if debuglog.on() and time.monotonic() - self.scanned >= 60:
-            self.scanned = time.monotonic()
-            self.summary(objects)
         for path, faces in objects.items():
             device = faces.get("org.bluez.Device1")
             if not device or "RSSI" not in device or "UUIDs" not in device:
