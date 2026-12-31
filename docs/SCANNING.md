@@ -65,8 +65,8 @@ state watching are done by the tool itself, and the game saves no record.
 |---|---|
 | Game without DEBUG `5e49aa54` | Not scanned yet |
 | Maintenance tool `95a1b48b` | Not scanned yet |
-| Game after the team fixes `278454d8` | Not scanned yet |
-| Maintenance tool after the team fixes `7ef3a048` | Not scanned yet |
+| Game after the team fixes `7ef3a048` | Not scanned yet |
+| Maintenance tool after the team fixes `278454d8` | Not scanned yet |
 
 ## What it shows
 
