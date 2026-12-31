@@ -484,7 +484,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 - **Passing over Bluetooth**, even while you play a game. No internet required, and no Wi-Fi passing. A sleeping Deck can't pass.
 - **An HD-2D cafe:** a painted, lamplit room with rain on the windows and little pixel people at the tables. Select a person to open their card. `HD: ON/OFF`, under `DISPLAY` at the top left, switches back to the classic flat look.
 - **Table service:** once the doorman lets someone in, they walk to a seat, a cat-girl waitress takes their order to the counter, and brings it back to their table. She stops while you have a menu open. (HD graphics only.)
-- **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Just for shits and giggles: no real people were harmed in the making of this mindless mouse-dragging fun.
+- **Be a goofball:** hold the mouse button (or a finger) on anyone to pick them up, drag them around the cafe and let go. They object. (HD graphics only.) Just for giggles: no real people were harmed in the making of this mindless mouse-dragging fun.
 - **Cafe activity:** the guest book's `ACTIVITY` page counts how often each character has been picked up and dropped. Parents can see a child's from the play time screen. It stays on this device.
 - **Dress up:** the `CLOSET` has 20 hair styles, 20 hair colours, 34 kinds of headwear, glasses, outfits, shoes, ears, wings and other things for your back, and 15 borders for your profile picture, bought with the same coins. Skin tones are free. Trying things on costs nothing.
 - **Walk around inside:** the `CAMERA` button (HD graphics only) gives you third person, first person and a free camera while the cafe carries on, still in the HD-2D look. You can also `WALK IN` to a cafe you visit from someone's card.
@@ -523,7 +523,7 @@ No mascot, and no Mii's. Want them? Fork it and make your own.
 
 There are no official mods or plugins yet: they're open slots. `MODS` and `PLUGINS` in the cafe list what you add, and nothing runs until you switch it on. A mod changes how the game plays; a plugin adds something. Either can do anything on your device that you can, so only add ones you trust. **Children's profiles reject both.** A fork with changed code is different: check such a build before a child plays it.
 
-**No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/main/plugins) to an AI development agent. It has a ready prompt.
+**No permission needed. Don't ask, don't tell, don't brag, I really don't mind, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/main/plugins) to an AI development agent. It has a ready prompt.
 
 Love Deckpass but don't want a cafe sim? You're allowed to turn your fork into a different game and keep the StreetPass-style passing. Please give it its own name, `Deckpass [your name here]` or `[your name here] Deckpass`, and don't pass it off as the official one.
 

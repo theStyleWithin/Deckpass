@@ -2,7 +2,7 @@
 
 This is an early, open slot: there are no official plugins yet. Bring your own ideas.
 
-**No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.**
+**No permission needed. Don't ask, don't tell, don't brag, I really don't mind, just build.**
 The [license](../LICENSE.md) says the legal version: copy, change and share it, AI tools included.
 Keep the licence notice with the code if you pass it on.
 
