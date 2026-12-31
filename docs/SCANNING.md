@@ -138,4 +138,11 @@ These keep the program doing as little as possible, which is good in itself and 
    launcher) separately and find the cause first.
 6. A new launcher release: scan the launcher alone, then update the version and checksum in the build script.
 
-The Windows installer and portable files have not been scanned.
+Windows 0.2.0, built from the release code and scanned by the author on 31 December 2026:
+
+| File (start of SHA-256) | Result |
+|---|---|
+| `Deckpass-Windows-Installer.zip` `d5baaa34` (holds setup exe `a3c5e70b`) | 0/66 |
+| `Deckpass-Windows-Portable.zip` `13f51382` (holds portable exe `21e9cdab`) | 0/64 |
+
+These are the zips' scores; the exe files inside have not been scanned on their own.
