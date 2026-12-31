@@ -259,3 +259,69 @@ Built by Claude from the release code (tag `v02.0`). Each was checked with the g
   system library (glib), so ARM sound is untested. The ARM AppImage file itself and the ARM archive were not run.
 - **Not done:** real Windows, real ARM hardware, controllers, passing.
 
+## Who was sent in, when and why
+
+48 AI agents (Claude) were started between 29 and 31 December 2026, listed here by the job each was given. Not all were testers: some planned, built, fine-tuned or signed off. Times are UTC, taken from the session log when each was started; an agent brought back later is counted once. The log starts on 29 December, so agents before that are not listed. The Windows files and Linux packages for 0.2.0 were checked by the main assistant, with no extra agents.
+
+### 29 December 2026: 12 agents
+
+| Started | Who | Why |
+|---|---|---|
+| 01:30 | Controller sweep tester | The author wanted nothing conflicting on any control, and passing looked into without debug logs |
+| 01:30 | Keyboard, mouse and trackpad tester | The author wanted nothing conflicting on any control, and passing looked into without debug logs |
+| 01:30 | Gameplay crash hunter | The author wanted nothing conflicting on any control, and passing looked into without debug logs |
+| 01:32 | Passing investigator | The author wanted nothing conflicting on any control, and passing looked into without debug logs |
+| 02:24 | Controller mapping planner | One universal button layout |
+| 02:49 | Pottery data and saves builder | Pottery, made for the author's mom |
+| 02:49 | Pottery screens builder | Pottery, made for the author's mom |
+| 02:53 | Pottery play tester, playing as mom | Pottery, made for the author's mom |
+| 03:05 | Whole-game verifier | A last check that the whole game lined up and stayed light |
+| 04:07 | Controls and free camera worker | The author kept pressing the wrong button by accident |
+| 05:15 | Crowd and collision stress tester | A new cast of visitors could crowd the cafe |
+| 05:15 | Visual checker | A new cast of visitors could crowd the cafe |
+
+### 30 December 2026: 17 agents
+
+| Started | Who | Why |
+|---|---|---|
+| 19:25 | Controller and input auditor | Fine-tuning after a build: controls first |
+| 19:25 | Every-screen-by-controller tester | Fine-tuning after a build: controls first |
+| 19:52 | Crash and data bug hunter | Crashes, bad saves and things that break the mood |
+| 19:52 | Visual glitch hunter | Crashes, bad saves and things that break the mood |
+| 20:09 | Pottery controller play tester | The author asked for a team on the pottery alone |
+| 20:09 | Pottery finetuner | The author asked for a team on the pottery alone |
+| 20:09 | Pottery button mapper | The author asked for a team on the pottery alone |
+| 20:19 | Indoor cafe play tester | The author asked for boss agents over the whole game |
+| 20:19 | Patio and extras play tester | The author asked for boss agents over the whole game |
+| 20:19 | Universal button mapping verifier | The author asked for boss agents over the whole game |
+| 20:19 | Boss finetuner | The author asked for boss agents over the whole game |
+| 21:09 | Flag cleanup planner | The virus scanner flag |
+| 21:09 | VirusTotal investigator | The virus scanner flag |
+| 22:19 | Pottery play tester | Play testing the new build's features |
+| 22:19 | Rooms and movement play tester | Play testing the new build's features |
+| 22:19 | Profiles, parental controls and saves play tester | Play testing the new build's features |
+| 22:19 | Controls play tester, on the built AppImage | Play testing the new build's features |
+
+### 31 December 2026: 19 agents
+
+| Started | Who | Why |
+|---|---|---|
+| 01:37 | Virus hunt scanner investigator | Teams formed to test the game and Deckpass Maintenance as separate builds |
+| 01:37 | Bugs team play tester | Teams formed to test the game and Deckpass Maintenance as separate builds |
+| 01:37 | Pottery team tester | Teams formed to test the game and Deckpass Maintenance as separate builds |
+| 01:37 | Bugs team crash hunter | Teams formed to test the game and Deckpass Maintenance as separate builds |
+| 01:40 | Virus hunt mini boss | Teams formed to test the game and Deckpass Maintenance as separate builds |
+| 01:45 | Pottery team finetuner | The author added a finetuner to each team |
+| 01:45 | Virus hunt finetuner | The author added a finetuner to each team |
+| 01:45 | Bugs and crashes finetuner | The author added a finetuner to each team |
+| 02:11 | Finetuner mini boss | One finetuner over all three teams |
+| 02:37 | Pottery mini boss | Sign-off before the new build |
+| 02:37 | Bugs and crashes mini boss | Sign-off before the new build |
+| 02:59 | Steam Deck play tester | A Steam Deck team, after a second pointer showed up on the author's Deck |
+| 02:59 | Steam Deck button mapper | A Steam Deck team, after a second pointer showed up on the author's Deck |
+| 03:19 | Steam Deck finetuner | A Steam Deck team, after a second pointer showed up on the author's Deck |
+| 03:30 | Steam Deck mini boss | A Steam Deck team, after a second pointer showed up on the author's Deck |
+| 04:03 | Bounty hunter, parts | The flag was still on the game: the bounty hunt |
+| 04:03 | Bounty hunter, history | The flag was still on the game: the bounty hunt |
+| 04:03 | Flag hunt play tester | The flag was still on the game: the bounty hunt |
+| 04:12 | Flag hunt mini boss | The flag was still on the game: the bounty hunt |
