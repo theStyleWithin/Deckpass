@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version. This page describes the newest test build.** The 0.1.0 download on the [Releases page](https://github.com/theStyleWithin/Deckpass/releases) is older and does not have the newer things here, such as the patio, pottery, chess and the maintenance tool. The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. The Windows build has only been run under Wine, not on real Windows. **Passing has not yet worked between two real devices**; that is what is being worked on, and [a report from you helps](#passing-didnt-work-send-a-report). The history so far is in the [passing diary](docs/PASSING_DIARY.md).
+**Status: early test version.** The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. **Passing has not yet worked between two real devices**; that is what is being worked on. **Deckpass Maintenance**, the tool for researching it, is **coming soon**: it is undergoing crucial critical maintenance. Windows and other packages were not rebuilt for 0.2.0. The history so far is in the [passing diary](docs/PASSING_DIARY.md).
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -220,7 +220,9 @@ Sit at the patio table with the board. Ring the bell there and the cat girl come
 
 The other patio table has your game journal on it, by one of its chairs: sit there and **OPEN JOURNAL**. Inside, a wall calendar showing today hangs on the left wall: walk up to it and choose **CALENDAR**. Both open the same screens as the main screen's buttons, and closing them puts you back where you were. Neither is ever shared.
 
-### Deckpass Maintenance (for testers)
+### Deckpass Maintenance (for testers): coming soon
+
+**Not in the 0.2.0 download yet.** It is undergoing crucial critical maintenance. This is what it will do:
 
 A **separate program** for researching the StreetPass revival on PC hardware. It is its own AppImage, **Deckpass-Maintenance**, not part of the game: the game keeps no record of its own.
 
@@ -234,7 +236,7 @@ It is for Linux and Steam Deck. In Game Mode, running it beside the game has not
 
 ### Passing didn't work? Send a report
 
-Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs the next version:** the 0.1.0 download does not have these.
+Your logs are how passing gets fixed. It takes about ten minutes and you need two devices running Deckpass. **This needs Deckpass Maintenance, which is coming soon.** Until it arrives, you can still open an issue and describe what happened.
 
 1. Start **Deckpass** on both devices.
 2. On **both**, start **Deckpass Maintenance** and press **START RECORDING**.
