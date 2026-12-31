@@ -4,7 +4,7 @@ One small picture, 40 across and 72 high, with a peek of sky through its window.
 """
 import pygame
 
-AT = (452.0, 454.0)             # in the front wall (roam.FLOOR_DEEP), at the doorman's side
+AT = (266.0, 454.0)             # in the front wall (roam.FLOOR_DEEP), between its two windows, by the doorman
 TALL = 112                      # its height on the wall, sign and all
 REACH, FAR_REACH = 62, 100      # how near to open it: on your feet, or with the camera
 SKY = {"night": (34, 36, 78), "sunrise": (240, 170, 140), "day": (140, 200, 246), "sunset": (226, 112, 100)}

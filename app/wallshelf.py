@@ -18,7 +18,7 @@ from art import INK
 # (wall, along it, of its 640): in the cafe one shelf a wall, in the space between its two windows.
 # The calendar has that space on the left wall, so its shelf is past the second window. The kitchen
 # has no windows, so two side by side on each wall.
-PLACES = {"cafe": (("right", 265), ("front", 265), ("left", 540)),
+PLACES = {"cafe": (("right", 265), ("front", 520), ("left", 540)),
           "kitchen": (("left", 220), ("left", 420), ("right", 220), ("right", 420), ("front", 220), ("front", 420))}
 BOARD = {"cafe": 90, "kitchen": 76}     # how high each stands
 CELLS = 4                       # places on one board

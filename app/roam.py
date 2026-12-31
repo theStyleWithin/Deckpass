@@ -1740,7 +1740,7 @@ class RoamScreen(View):
             if "doorman" not in hurt and not greeting and shift.at is None and math.dist(near, doorman) < 80:
                 says.append(doorman + (68, None, "WHAT? KEEP MOVING."))
             for n, g in enumerate(app.guests.at_gate()[:6]):
-                person(262 - n * 34, self.depth(DOOR_GATE + 14), avatar.of(g), key=g["id"])
+                person(420 + n * 34, self.depth(DOOR_GATE + 14), avatar.of(g), key=g["id"])
         for key, (ago, _, (emote, words, _)) in self.bonked.items():
             who = folk.get(key)
             if who and key not in hurt:
