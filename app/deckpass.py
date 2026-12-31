@@ -149,6 +149,7 @@ class App:
         controller.init()
         self.trackpad, self.pointer, self.pointed = trackpad.Pad() if pads.on_steam_deck() else None, None, 0.0
         self.system_moved = -10.0       # when the system's own pointer last did something
+        self.pad_press = None           # where our trackpad press began, until it is let go
         # as last chosen: full screen unless told otherwise. --windowed wins for this run only
         saved = read_json(self.root / "display.json", {}).get("mode")
         self.display_mode = "windowed" if windowed else saved if saved in DISPLAY_MODES else "fullscreen"
@@ -1383,6 +1384,9 @@ class App:
             return
         if time.monotonic() - self.system_moved < 3:
             self.pointer = None         # the system's arrow is on the move: one arrow, and one click, are enough
+            if self.pad_press and any(what == "up" for what, *_ in happened):    # but what we pressed, we let go
+                self.handle(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=self.pad_press, button=1))
+                self.pad_press = None
             return
         width, height = self.window.get_size()
         for what, *move in happened:
@@ -1396,6 +1400,7 @@ class App:
                 self.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=tuple(self.pointer)))
             else:
                 kind = pygame.MOUSEBUTTONDOWN if what == "down" else pygame.MOUSEBUTTONUP
+                self.pad_press = tuple(self.pointer) if what == "down" else None
                 self.handle(pygame.event.Event(kind, pos=tuple(self.pointer), button=1))
 
     def stick_direction(self, pad):
