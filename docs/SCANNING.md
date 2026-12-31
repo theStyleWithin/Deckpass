@@ -155,3 +155,4 @@ Linux 0.2.0 files beyond the x86_64 AppImage, scanned by the author as each came
 | `Deckpass-AnyLinux-ARM.zip` `da7ace45` | 0/59 |
 | `Deckpass-AnyLinux-x86_64.zip` `f0160e2d` | 0/65 |
 | `Deckpass-Arch-ARM.zip` `cae42450` | 0/64 |
+| `Deckpass-Arch-x86_64.zip` `8ddaa95f` | 0/45 (fewer scanners answered; Microsoft among them) |
