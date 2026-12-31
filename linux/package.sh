@@ -7,7 +7,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 in="$(cd "$1" && pwd)"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
-ver=0.1.0
+ver=0.2.0
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 chmod 755 "$work"
 

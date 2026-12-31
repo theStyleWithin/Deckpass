@@ -138,4 +138,30 @@ These keep the program doing as little as possible, which is good in itself and 
    launcher) separately and find the cause first.
 6. A new launcher release: scan the launcher alone, then update the version and checksum in the build script.
 
-The Windows installer and portable files have not been scanned.
+Windows 0.2.0, built from the release code and scanned by the author on 31 December 2026:
+
+| File (start of SHA-256) | Result |
+|---|---|
+| `Deckpass-Windows-Installer.zip` `d5baaa34` (holds setup exe `a3c5e70b`) | 0/66 |
+| `Deckpass-Windows-Portable.zip` `13f51382` (holds portable exe `21e9cdab`) | 0/64 |
+
+These are the zips' scores; the exe files inside have not been scanned on their own.
+
+Linux 0.2.0 files beyond the x86_64 AppImage, scanned by the author as each came in (31 December 2026):
+
+| File (start of SHA-256) | Result |
+|---|---|
+| `Deckpass-aarch64.appimage` `947437cf` | 0/65 |
+| `Deckpass-AnyLinux-ARM.zip` `da7ace45` | 0/59 |
+| `Deckpass-AnyLinux-x86_64.zip` `f0160e2d` | 0/65 |
+| `Deckpass-Arch-ARM.zip` `cae42450` | 0/64 |
+| `Deckpass-Arch-x86_64.zip` `8ddaa95f` | 0/45 (fewer scanners answered; Microsoft among them) |
+| `Deckpass-AUR-handoff.zip` `5ff37ed3` | 0/63 |
+| `Deckpass-Debian-Ubuntu-ARM.zip` `a6e2b23b` | 0/64 |
+| `Deckpass-Debian-Ubuntu-x86_64.zip` `a729b1e3` | 0/64 |
+| `Deckpass-Fedora-openSUSE-ARM.zip` `0f192751` | 0/63 |
+| `Deckpass-Fedora-openSUSE-x86_64.zip` `30d59b68` | 0/63 |
+| `Deckpass-Flathub-handoff.zip` `dc02c791` | 0/66 |
+| `Deckpass-Flatpak-x86_64.zip` `2549f2c6` | 0/65 |
+
+All twelve came back clean. A zip's score is not the score of the files inside it, and a scan is true for its day only.

@@ -15,7 +15,7 @@
   <url type="bugtracker">https://github.com/theStyleWithin/Deckpass/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/theStyleWithin/Deckpass/v0.1.0/docs/screens/cafe.png</image>
+      <image>https://raw.githubusercontent.com/theStyleWithin/Deckpass/v02.0/docs/screens/cafe.png</image>
       <caption>The cafe</caption>
     </screenshot>
   </screenshots>
@@ -23,5 +23,5 @@
     <content_attribute id="violence-cartoon">mild</content_attribute>
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
-  <releases><release version="0.1.0" date="2026-12-28"/></releases>
+  <releases><release version="0.2.0" date="2026-12-31"/><release version="0.1.0" date="2026-12-28"/></releases>
 </component>
