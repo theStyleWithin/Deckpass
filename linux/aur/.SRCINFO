@@ -1,6 +1,6 @@
 pkgbase = deckpass-bin
 	pkgdesc = A cozy pixel cafe gaming hub: plan play sessions, keep a game journal, pass players nearby
-	pkgver = 0.1.0
+	pkgver = 0.2.0
 	pkgrel = 1
 	url = https://github.com/theStyleWithin/Deckpass
 	arch = x86_64
@@ -9,19 +9,19 @@ pkgbase = deckpass-bin
 	makedepends = squashfs-tools
 	depends = glibc
 	optdepends = bluez: passing over Bluetooth
-	provides = deckpass=0.1.0
+	provides = deckpass=0.2.0
 	conflicts = deckpass
-	noextract = Deckpass-0.1.0-x86_64.AppImage
-	noextract = Deckpass-0.1.0-aarch64.AppImage
+	noextract = Deckpass-0.2.0-x86_64.AppImage
+	noextract = Deckpass-0.2.0-aarch64.AppImage
 	options = !strip
 	options = !debug
 	source = deckpass
 	source = deckpass.desktop
 	sha256sums = c897a338fad367721977a34cebbbb3440c3abd83e678d1b4bcfc02a377b08d66
 	sha256sums = eb2f8551efc212b21cc406bc4cd6bf5e907827d3af52db80ccb56bf4744718bf
-	source_x86_64 = Deckpass-0.1.0-x86_64.AppImage::https://github.com/theStyleWithin/Deckpass/releases/download/v0.1.0/Deckpass-x86_64.appimage
-	sha256sums_x86_64 = 8e9e701ab8bd1da7db91f04d9eab1a2854f8207ede21cd0ea646546186da4703
-	source_aarch64 = Deckpass-0.1.0-aarch64.AppImage::https://github.com/theStyleWithin/Deckpass/releases/download/v0.1.0/Deckpass-aarch64.appimage
-	sha256sums_aarch64 = b8abbadad058727a5b6c9c0d9ed65d2f6617104e7bfa21e52349b269112f589f
+	source_x86_64 = Deckpass-0.2.0-x86_64.AppImage::https://github.com/theStyleWithin/Deckpass/releases/download/v02.0/Deckpass-x86_64.appimage
+	sha256sums_x86_64 = 62caf823f6a3144ca1e529807d8adaf80a9317f966c488845648abaf5b906355
+	source_aarch64 = Deckpass-0.2.0-aarch64.AppImage::https://github.com/theStyleWithin/Deckpass/releases/download/v02.0/Deckpass-aarch64.appimage
+	sha256sums_aarch64 = 947437cfc81a09a27115dec40241d4000bfefad6ccfbd5962dddb1ef2f66cb82
 
 pkgname = deckpass-bin
