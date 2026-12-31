@@ -146,3 +146,9 @@ Windows 0.2.0, built from the release code and scanned by the author on 31 Decem
 | `Deckpass-Windows-Portable.zip` `13f51382` (holds portable exe `21e9cdab`) | 0/64 |
 
 These are the zips' scores; the exe files inside have not been scanned on their own.
+
+Linux 0.2.0 files beyond the x86_64 AppImage, scanned by the author as each came in (31 December 2026):
+
+| File (start of SHA-256) | Result |
+|---|---|
+| `Deckpass-aarch64.appimage` `947437cf` | 0/65 |
