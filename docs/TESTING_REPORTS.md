@@ -168,3 +168,19 @@ Three teams of AI agents. **No real controller, Steam Deck or Bluetooth hardware
 
 **Still open:** a second copy of the tool can still delete the log if NO is chosen there; in cramped cafe spots a third or fourth pot can share a spot; adding a profile on a full disk does nothing and says nothing.
 
+
+### After the rebuild, same day
+
+The new build was compared with the previous one, then a Steam Deck team (also AI agents, **no real Deck**) joined and everyone finetuned again. Times are UTC and approximate.
+
+| Who | How long | What they did |
+|---|---|---|
+| Play tester | 02:59 to 03:05 | New against previous, game and maintenance tool |
+| Crash hunter | 02:59 to 03:15 | Both builds, kill and reopen, resume |
+| Pottery tester | 02:59 to 03:19, then 03:40 to 03:47 | Pottery on both, then the second rebuild: 1,500 carry steps, 55 restarts, over 10,000 random inputs |
+| Steam Deck play tester | about 20 minutes, then 4 | About 23,500 random frames, then 36,500 on the second rebuild |
+| Steam Deck button mapper | about 9 minutes | Every control on every screen, simulated |
+
+**Found and fixed:** a trackpad press that could stick down; the trackpad staying dead after sleep; some PlayStation pads showing the wrong button names; a PATIO sign that read as "FATIO"; temporary files left after a failed save; the tool deleting logs without warning; wrong pottery hints and button map entries. At the author's request: no throwing by the pottery wheel or shelf, no undo on the stick click, and taking a pot in first person.
+
+**The second rebuild passed** its retest by the play, pottery and Steam Deck testers. **Still open:** away from the wheel, D-pad left, left, A throws a held pot when rough play is on (the author's choice); where X takes a pot the hint can still say "PUNCH"; trackpad sleep and wake needs a real Deck.
