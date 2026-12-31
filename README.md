@@ -10,7 +10,7 @@ A cozy pixel cafe to unwind in. Sit on the patio over the valley, make pottery, 
 
 Pass someone else running Deckpass and you each get the other's profile card. They turn up as a visitor in your own cozy pixel-art cafe, **Cafe Deckadia**.
 
-**Status: early test version.** The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. **Passing has not yet worked between two real devices**; that is what is being worked on. **Deckpass Maintenance**, the tool for researching it, is **coming soon**: it is undergoing crucial critical maintenance. Windows and other packages were not rebuilt for 0.2.0. The history so far is in the [passing diary](docs/PASSING_DIARY.md).
+**Status: early test version.** The Linux game has been tried on a PC and a Steam Deck, but the newest fixes have not all been checked on a Deck yet. **Passing has not yet worked between two real devices**; that is what is being worked on. **Deckpass Maintenance**, the tool for researching it, is **coming soon**: it is undergoing crucial critical maintenance. The Windows files have only been run under Wine, and the ARM files only under emulation. The history so far is in the [passing diary](docs/PASSING_DIARY.md).
 
 > [!WARNING]
 > **Download and use at your own risk.** Deckpass is an early test version made by one person. It can have bugs, and it comes with no warranty. It talks to strangers' devices over Bluetooth, and that has not yet been tried between two real devices. The parental controls lower the risks but cannot promise your child's safety. See the [license](LICENSE.md).
@@ -577,11 +577,11 @@ The same game, packaged so it installs with a menu entry. Download the zip for y
 
 | Your system | Download | Then install with |
 |---|---|---|
-| Debian, Ubuntu, Mint, Pop!_OS | `Deckpass-Debian-Ubuntu-x86_64.zip` or `-ARM.zip` | `sudo apt install ./deckpass_0.1.0_*.deb` |
-| Fedora, openSUSE | `Deckpass-Fedora-openSUSE-x86_64.zip` or `-ARM.zip` | `sudo dnf install ./deckpass-0.1.0-1.*.rpm` (openSUSE: `zypper install`) |
-| Arch, CachyOS, EndeavourOS | `Deckpass-Arch-x86_64.zip` or `-ARM.zip` | `sudo pacman -U deckpass-bin-0.1.0-1-*.pkg.tar.zst` |
-| Other distributions | `Deckpass-AnyLinux-x86_64.zip` or `-ARM.zip` | `tar xzf deckpass-0.1.0-linux-*.tar.gz`, then `sudo ./deckpass-0.1.0-linux-*/install.sh` |
-| Anything with Flatpak | `Deckpass-Flatpak-x86_64.zip` | `flatpak install --user ./Deckpass-0.1.0-x86_64.flatpak` (passes only while open) |
+| Debian, Ubuntu, Mint, Pop!_OS | `Deckpass-Debian-Ubuntu-x86_64.zip` or `-ARM.zip` | `sudo apt install ./deckpass_0.2.0_*.deb` |
+| Fedora, openSUSE | `Deckpass-Fedora-openSUSE-x86_64.zip` or `-ARM.zip` | `sudo dnf install ./deckpass-0.2.0-1.*.rpm` (openSUSE: `zypper install`) |
+| Arch, CachyOS, EndeavourOS | `Deckpass-Arch-x86_64.zip` or `-ARM.zip` | `sudo pacman -U deckpass-bin-0.2.0-1-*.pkg.tar.zst` |
+| Other distributions | `Deckpass-AnyLinux-x86_64.zip` or `-ARM.zip` | `tar xzf deckpass-0.2.0-linux-*.tar.gz`, then `sudo ./deckpass-0.2.0-linux-*/install.sh` |
+| Anything with Flatpak | `Deckpass-Flatpak-x86_64.zip` | `flatpak install --user ./Deckpass-0.2.0-x86_64.flatpak` (passes only while open) |
 
 On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub.
 

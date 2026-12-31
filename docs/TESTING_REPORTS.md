@@ -246,3 +246,16 @@ AI agents (Claude): two "bounty hunters", a play tester and a mini boss. About 0
 - **Parts:** four unaltered bundles of the flagged game were prepared and checked, for the author to scan if the whole file is flagged again.
 - **Tidy-up, agreed by the author:** 105 developer-only files are left out of the game (74 of them also from the tool), and the build is made in a neutral folder, so the builder's folder path is no longer written inside.
 - **Retest of the tidied builds:** start, imports, sound, pictures, saving, pottery, shelves, kitchen, the passing helper against a pretend radio, the tray, and a recording with the tool all behaved as before. Not tried: a real Deck, controller or Bluetooth, two devices exchanging cards, other packages.
+
+## 0.2.0 Windows files and Linux packages (31 December 2026)
+
+Built by Claude from the release code (tag `v02.0`). Each was checked with the game's quick start-up test.
+
+- **Windows, under Wine only:** setup installs, runs and uninstalls (saves kept); the portable opens in a window;
+  the patio, carry, kitchen, pottery, station, two-fix, restore, chess, save and door tests showed no failures.
+- **x86_64 packages:** the deb and the archive installed and started; the Fedora and Arch packages started from
+  their unpacked files; the Flatpak started inside its sandbox. All with sound.
+- **ARM packages, under emulation:** deb, Fedora and Arch started. No sound there, because the emulation lacked a
+  system library (glib), so ARM sound is untested. The ARM AppImage file itself and the ARM archive were not run.
+- **Not done:** real Windows, real ARM hardware, controllers, passing.
+
