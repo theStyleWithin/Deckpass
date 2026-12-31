@@ -477,7 +477,7 @@ Every game starts hidden. When you show one that looks violent or adult, Deckpas
 
 - **Show off a little, if you like:** `ON MY CARD` on the ACTIVITY page puts five totals on your card (achievements, glass broken, chess games and wins, patio visits). Off until you turn it on, and never from a child's profile.
 
-- **Light on your device:** the Linux download is about 64 MB, and the cafe draws at half rate while another window has your attention.
+- **Light on your device:** the Linux download is about 66 MB, and the cafe draws at half rate while another window has your attention.
 - **A living calendar:** day and night, seasons and holidays by your computer's date, each switchable, plus game-night reminders that are never shared.
 - **A game journal** with PNG screenshots, tagged by game, for the moments you want to keep and the places you got stuck.
 - **Sit, order and let off steam** in the camera views.
@@ -576,8 +576,8 @@ I think the main vision of the game is pretty much complete, and I'm quite satis
 
 Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/releases):
 
-- **Steam Deck and Linux PCs:** `Deckpass-x86_64.AppImage`
-- **ARM handhelds (experimental):** `Deckpass-aarch64.AppImage`
+- **Steam Deck and Linux PCs:** `Deckpass-x86_64.appimage`
+- **ARM handhelds (experimental):** `Deckpass-aarch64.appimage`
 - **Windows 10 and 11, installed:** `Deckpass-Windows-Installer.zip`. Unzip it and run `Deckpass-setup-x64.exe`. It installs for you only, needs no administrator, and can start passing when you sign in.
 - **Windows 10 and 11, portable:** `Deckpass-Windows-Portable.zip`. Unzip it, put `Deckpass-portable-x64.exe` where you want your saves to live, and run it. Nothing is installed. It unpacks into a `DeckpassData` folder beside itself the first time, keeps your saves there, and passes only while the cafe is open.
 
@@ -595,7 +595,7 @@ The same game, packaged so it installs with a menu entry. Download the zip for y
 | Other distributions | `Deckpass-AnyLinux-x86_64.zip` or `-ARM.zip` | `tar xzf deckpass-0.2.0-linux-*.tar.gz`, then `sudo ./deckpass-0.2.0-linux-*/install.sh` |
 | Anything with Flatpak | `Deckpass-Flatpak-x86_64.zip` | `flatpak install --user ./Deckpass-0.2.0-x86_64.flatpak` (passes only while open) |
 
-On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub.
+On SteamOS and Bazzite, use the AppImage. **Before uninstalling a package**, set passing to `OFF` in the game, so its background service is switched off too. Deckpass is not on the AUR or Flathub: the two `handoff` zips on the release are recipes for whoever wants to submit it there, and players don't need them.
 
 On Linux, allow the file to run (in its properties, or with `chmod +x`), then open it. On a Steam Deck do this in desktop mode, then use **ADD TO STEAM** (bottom left of the settings tabs) to reach it from Game Mode. To build it yourself, run `app/build_appimage.sh` for Linux (then `linux/package.sh` for the packages) or `windows/build.sh` for Windows (see [how the Windows build works](docs/WINDOWS_PORT.md)).
 
@@ -633,7 +633,7 @@ Your own music and pictures are not touched.
 
 ## Design
 
-See the [design doc](docs/DESIGN.md). Newer mockups and decisions are in the [design pull request](https://github.com/theStyleWithin/Deckpass/pull/1), and the game's code is in the [game pull request](https://github.com/theStyleWithin/Deckpass/pull/2), until they are merged.
+See the [design doc](docs/DESIGN.md). The early mockups and decisions are in the [design pull request](https://github.com/theStyleWithin/Deckpass/pull/1), and how the game was first built is in the [game pull request](https://github.com/theStyleWithin/Deckpass/pull/2); both are merged.
 
 ## License
 
