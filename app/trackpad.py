@@ -21,16 +21,14 @@ LET_GO = 2500
 SCALE = 1280 / 42000            # the whole pad's width crosses the whole screen
 TAP = .22                       # seconds: a touch shorter than this, that hardly moved, is a click
 TAP_SLOP = 1500
+LOOK_AGAIN = 2.0                # seconds between looks for a pad that has gone, or come back as new
 
 
 class Pad:
     def __init__(self, paths=None):
-        self.files = []
-        for path in self.find() if paths is None else paths:
-            try:
-                self.files.append(os.open(path, os.O_RDONLY | os.O_NONBLOCK))
-            except OSError:
-                pass
+        self.paths = self.find if paths is None else lambda: paths
+        self.files, self.opened, self.looked = [], {}, None
+        self.open()
         self.at = None              # where the finger was
         self.down = False           # pressed hard enough to be holding the button
         self.touched, self.travel = 0.0, 0.0
@@ -47,14 +45,61 @@ class Pad:
                 pass
         return out
 
+    @staticmethod
+    def node(found):
+        """Which device this is: one made again under an old name is a new one."""
+        return found.st_dev, found.st_ino, found.st_rdev
+
+    def open(self):
+        """Open every pad we have not got already; the ones we have are left as they are."""
+        self.seen = self.present()
+        have = [path for path, _ in self.opened.values()]
+        for path in self.seen:
+            if path in have:
+                continue
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                continue
+            self.files.append(fd)
+            self.opened[fd] = path, self.node(os.fstat(fd))
+
     def close(self):
         for fd in self.files:
             os.close(fd)
-        self.files = []
+        self.files, self.opened = [], {}
+
+    def present(self):
+        now = {}
+        for path in self.paths():
+            try:
+                now[path] = self.node(os.stat(path))
+            except OSError:
+                pass
+        return now
+
+    def stale(self):
+        """Has a pad gone, come, or been made again (as after sleep) since we last looked?"""
+        return self.present() != self.seen
+
+    def lost(self, out):
+        """The pad went away: whatever it was holding is let go."""
+        if self.down:
+            out.append(("up",))
+        self.at, self.down = None, False
 
     def poll(self, now=None):
         """What has happened since last time: ("move", dx, dy), ("down",) and ("up",), in order."""
         out = []
+        clock = time.monotonic() if now is None else now
+        if self.looked is None:
+            self.looked = clock
+        elif clock - self.looked >= LOOK_AGAIN:
+            self.looked = clock
+            if self.stale():
+                self.lost(out)
+                self.close()
+            self.open()                 # and try again any that would not open, or dropped out
         for fd in list(self.files):
             for _ in range(64):     # catch up, but never stall the game on it
                 try:
@@ -63,7 +108,9 @@ class Pad:
                     break
                 except OSError:     # unplugged, or taken away
                     self.files.remove(fd)
+                    del self.opened[fd]
                     os.close(fd)
+                    self.lost(out)
                     break
                 if not report:
                     break

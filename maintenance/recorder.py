@@ -75,6 +75,10 @@ class Recorder:
             out.append(f"SYSTEM: {hardware.system()}, {versions()}")
         return "\n".join(out)
 
+    def saved(self):
+        """Is there a log that leaving something out would delete?"""
+        return any(self.folder.glob("debug-log*.txt.gz"))
+
     def choose(self, what):
         """Keep this or leave it out. Leaving it out removes the log, so none of it stays behind."""
         self.keeps[what] = not self.keeps[what]

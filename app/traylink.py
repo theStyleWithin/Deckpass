@@ -8,20 +8,20 @@ import os
 import time
 from pathlib import Path
 
-from store import read_json, replace
+from store import discard, read_json, replace
 
 ASKS = ("tray", "window", "show", "sound", "close")
 
 
 def _write(folder, name, value):
     path = Path(folder) / name
+    tmp = path.with_name(f"{name}.{os.getpid()}")
     try:        # whole or not at all, but never forced to disk: these are only worth a few seconds
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f"{name}.{os.getpid()}")
         tmp.write_text(json.dumps(value))
         replace(tmp, path)
     except OSError:
-        pass                        # a full disk: the buttons do nothing, and nothing else breaks
+        discard(tmp)                # a full disk: the buttons do nothing, and nothing else breaks
 
 
 def _fresh(folder, name, within):

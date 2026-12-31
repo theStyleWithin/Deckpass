@@ -875,13 +875,18 @@ class RoamScreen(View):
 
     def hang_front(self):
         """The front door, set into the front wall. That wall is seen mirrored, like the calendar's."""
-        picture = door.picture(clock.phase(), "EXIT" if self.guest else "PATIO")
+        picture = door.picture(clock.phase())
         px, py = 640 / (X1 - X0), 200 / TALL
         tall = door.TALL
         wide = tall * picture.get_width() / picture.get_height()
         big = pygame.transform.flip(pygame.transform.scale(picture, (round(wide * px), round(tall * py))), True, False)
         big.fill((190, 180, 172), special_flags=pygame.BLEND_RGB_MULT)
-        self.room.walls["front"].blit(big, big.get_rect(midbottom=(round((door.AT[0] - X0) * px), 200)))
+        wall, middle = self.room.walls["front"], round((door.AT[0] - X0) * px)
+        wall.blit(big, big.get_rect(midbottom=(middle, 200)))
+        plate = pygame.transform.flip(door.sign("EXIT" if self.guest else "PATIO"), True, False)
+        frame_top = 200 - big.get_height() * 64 // 72                   # the picture's top 8 rows are clear
+        plate.fill((190, 180, 172), special_flags=pygame.BLEND_RGB_MULT)     # lit like the door
+        wall.blit(plate, plate.get_rect(midbottom=(middle, frame_top + 2)))
 
     def hang_calendar(self):
         """Today, on the left wall. That wall is seen from its far side, so it is painted back to front."""

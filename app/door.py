@@ -1,24 +1,41 @@
 """The front door, set into the front wall by the doorman. In your own cafe it opens onto the patio.
 
-One small picture, 40 across and 72 high, with a peek of sky through its window.
+One small picture, 40 across and 72 high, with a peek of sky through its window; its sign is painted apart.
 """
 import pygame
 
 AT = (266.0, 454.0)             # in the front wall (roam.FLOOR_DEEP), between its two windows, by the doorman
-TALL = 112                      # its height on the wall, sign and all
+TALL = 112                      # its height on the wall, sign's room and all
 REACH, FAR_REACH = 62, 100      # how near to open it: on your feet, or with the camera
 SKY = {"night": (34, 36, 78), "sunrise": (240, 170, 140), "day": (140, 200, 246), "sunset": (226, 112, 100)}
 INK = (44, 26, 24)
-LETTERS = {"E": ("111", "100", "110", "100", "111"), "X": ("101", "101", "010", "101", "101"),
-           "I": ("111", "010", "010", "010", "111"), "T": ("111", "010", "010", "010", "010"), "P": ("111", "101", "111", "100", "100"),
-           "O": ("111", "101", "101", "101", "111"), "R": ("110", "101", "110", "101", "101"),
-           "C": ("111", "100", "100", "100", "111"), "A": ("010", "101", "111", "101", "101"), "F": ("111", "100", "110", "100", "100"), "H": ("101", "101", "111", "101", "101")}
+LETTERS = {"P": ("1110", "1001", "1110", "1000", "1000"), "A": ("0110", "1001", "1111", "1001", "1001"),
+           "T": ("11111", "00100", "00100", "00100", "00100"), "I": ("1", "1", "1", "1", "1"),
+           "O": ("0110", "1001", "1001", "1001", "0110"), "E": ("111", "100", "110", "100", "111"),
+           "X": ("1001", "1001", "0110", "1001", "1001")}
 _made = {}
 
 
-def picture(phase, label="EXIT"):
-    if (phase, label) in _made:
-        return _made[phase, label]
+def sign(label):
+    """The plate over the door. Painted at the wall's own size, never stretched with the door, in plain
+    letters with no serifs or shadow: from across the room those turned PATIO into PATII."""
+    wide = sum(len(LETTERS[c][0]) * 2 for c in label) + 4 * (len(label) - 1)
+    plate = pygame.Surface((wide + 8, 16))
+    plate.fill(INK)
+    plate.fill((60, 140, 104), plate.get_rect().inflate(-2, -2))
+    x = 4
+    for letter in label:
+        for y, row in enumerate(LETTERS[letter]):
+            for n, bit in enumerate(row):
+                if bit == "1":
+                    plate.fill((255, 250, 225), (x + n * 2, 3 + y * 2, 2, 2))
+        x += len(LETTERS[letter][0]) * 2 + 4
+    return plate
+
+
+def picture(phase):
+    if phase in _made:
+        return _made[phase]
     s = pygame.Surface((40, 72), pygame.SRCALPHA)
     s.fill(INK, (0, 8, 40, 64))                                     # the frame
     s.fill((150, 102, 62), (2, 10, 36, 62))
@@ -33,12 +50,5 @@ def picture(phase, label="EXIT"):
     for y in (41, 56):
         s.fill((88, 52, 34), (10, y, 20, 12)); s.fill((140, 90, 56), (10, y, 20, 1))
     s.fill((244, 206, 110), (28, 43, 3, 3))                         # brass knob
-    wide = len(label) * 4 + 6
-    s.fill(INK, (20 - wide // 2, 0, wide, 9)); s.fill((60, 140, 104), (21 - wide // 2, 1, wide - 2, 7))
-    for n, letter in enumerate(label):
-        for y, row in enumerate(LETTERS[letter]):
-            for x, bit in enumerate(row):
-                if bit == "1":
-                    s.fill((255, 250, 225), (23 - wide // 2 + n * 4 + x, 2 + y, 1, 1))
-    _made[phase, label] = s
+    _made[phase] = s
     return s

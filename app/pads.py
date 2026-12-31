@@ -93,6 +93,9 @@ def kind_from_name(name):
         return "deck"
     if any(k in n for k in ("playstation", "ps3", "ps4", "ps5", "dualsense", "dualshock")):
         return "playstation"
+    # what Linux itself calls Sony's pads, when SDL has no better name (in full: Xbox's are "wireless" too)
+    if n in ("wireless controller", "sony interactive entertainment wireless controller"):
+        return "playstation"
     if any(k in n for k in ("nintendo", "switch", "joy-con")):
         return "nintendo"
     return "xbox"

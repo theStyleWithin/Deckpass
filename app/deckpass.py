@@ -1378,13 +1378,15 @@ class App:
             return
         happened = self.trackpad.poll()
         names = [p.name.lower() for p in self.pads.values()]
-        if not any("steam deck" in n for n in names) or any("virtual" in n for n in names):
-            return                      # Steam's own layout is looking after the trackpads
-        if not pygame.key.get_focused():
-            return
-        if time.monotonic() - self.system_moved < 3:
-            self.pointer = None         # the system's arrow is on the move: one arrow, and one click, are enough
-            if self.pad_press and any(what == "up" for what, *_ in happened):    # but what we pressed, we let go
+        # Steam's own layout may be looking after the trackpads, or the game may not be in front
+        away = (not any("steam deck" in n for n in names) or any("virtual" in n for n in names)
+                or not pygame.key.get_focused())
+        moving = time.monotonic() - self.system_moved < 3
+        if away or moving:
+            if moving:
+                self.pointer = None     # the system's arrow is on the move: one arrow, and one click, are enough
+            # but what we pressed, we let go: when the finger lifts, or at once if we will not hear of it
+            if self.pad_press and (away or any(what == "up" for what, *_ in happened)):
                 self.handle(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=self.pad_press, button=1))
                 self.pad_press = None
             return

@@ -26,18 +26,23 @@ BUTTONS = (("record", pygame.Rect(170, 96, 300, 40)), ("hardware", pygame.Rect(4
 class Tool:
     def __init__(self, folder):
         self.recorder, self.focus, self.running = Recorder(folder), 0, True
+        self.asking = None          # a choice waiting for a second press, because NO deletes the log
 
     def act(self, name):
         r = self.recorder
+        asked, self.asking = self.asking, None      # pressing anything else keeps the log
         if name == "record":
             r.stop() if r.on else r.start()
         elif name in ("hardware", "os"):
-            r.choose(name)
+            if r.keeps[name] and asked != name and r.saved():
+                self.asking = name
+            else:
+                r.choose(name)
         elif name == "quit":
             self.running = False
 
     def step_focus(self, by):
-        self.focus = (self.focus + by) % len(BUTTONS)
+        self.focus, self.asking = (self.focus + by) % len(BUTTONS), None
 
     def draw(self, s):
         r = self.recorder
@@ -50,6 +55,8 @@ class Tool:
         labels = {"record": f"STOP RECORDING  {left // 60}:{left % 60:02d}" if r.on else "START RECORDING",
                   "hardware": "YES" if r.keeps["hardware"] else "NO", "os": "YES" if r.keeps["os"] else "NO",
                   "quit": "QUIT"}
+        if self.asking:
+            labels[self.asking] = "DELETE?"
         text(s, 80, 164, "RECORD DEVICE TYPE", INK)
         text(s, 80, 196, "RECORD SYSTEM AND VERSIONS", INK)
         for n, (name, box) in enumerate(BUTTONS):
@@ -59,7 +66,13 @@ class Tool:
             if n == self.focus:
                 pygame.draw.rect(s, GOLD, box.inflate(8, 8), 2)
         rect(s, 40, 222, 560, 104, INK, GOLD)
-        for n, line in enumerate(r.latest or ["NOTHING RECORDED YET."]):
+        lines = r.latest or ["NOTHING RECORDED YET."]
+        if self.asking:
+            lines = []
+            center(s, 320, 240, "CHOOSING NO DELETES THE SAVED LOG.", GOLD, 2)
+            center(s, 320, 272, "IT CANNOT BE BROUGHT BACK.", CREAM, 2)
+            center(s, 320, 304, "PRESS DELETE? AGAIN, OR MOVE AWAY TO KEEP IT.", CREAM)
+        for n, line in enumerate(lines):
             shown = "".join(c if c in art.FONT else " " for c in line.upper())
             text(s, 48, 228 + n * 12, shown[:68], CREAM)
         text(s, 40, 334, f"SAVED AS {r.path.name.upper()}", TEAL)
@@ -93,6 +106,8 @@ def main(argv=None):
                         tool.step_focus(-1)
                     elif event.button == pygame.CONTROLLER_BUTTON_A:
                         tool.act(BUTTONS[tool.focus][0])
+                    elif event.button == pygame.CONTROLLER_BUTTON_B:
+                        tool.asking = None
                 elif event.type == pygame.KEYDOWN:
                     if event.key in (pygame.K_DOWN, pygame.K_RIGHT, pygame.K_TAB):
                         tool.step_focus(1)
@@ -100,11 +115,15 @@ def main(argv=None):
                         tool.step_focus(-1)
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         tool.act(BUTTONS[tool.focus][0])
+                    elif event.key == pygame.K_ESCAPE:
+                        tool.asking = None
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     at = event.pos[0] * W // size[0], event.pos[1] * H // size[1]
-                    for name, box in BUTTONS:
-                        if box.collidepoint(at):
-                            tool.act(name)
+                    hit = [name for name, box in BUTTONS if box.collidepoint(at)]
+                    if not hit:
+                        tool.asking = None
+                    for name in hit:
+                        tool.act(name)
             tool.recorder.tick()
             tool.draw(screen)
             window.blit(pygame.transform.scale(screen, window.get_size()), (0, 0))
