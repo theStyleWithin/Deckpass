@@ -160,3 +160,4 @@ Linux 0.2.0 files beyond the x86_64 AppImage, scanned by the author as each came
 | `Deckpass-Debian-Ubuntu-ARM.zip` `a6e2b23b` | 0/64 |
 | `Deckpass-Debian-Ubuntu-x86_64.zip` `a729b1e3` | 0/64 |
 | `Deckpass-Fedora-openSUSE-ARM.zip` `0f192751` | 0/63 |
+| `Deckpass-Fedora-openSUSE-x86_64.zip` `30d59b68` | 0/63 |
