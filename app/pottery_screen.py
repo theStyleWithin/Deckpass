@@ -707,8 +707,6 @@ class PotteryScreen(View):
         view = self.view
         if button == "a" and view == "fire" and time.monotonic() - self.entered < ARM:
             return
-        if button == "ls" and view in ("shape", "paint"):
-            button = "x"                                # the stick click undoes too
         if view == "look" and button in ("l", "r"):
             self.neighbour(1 if button == "r" else -1)
         elif button == "rt":
@@ -1196,8 +1194,8 @@ class PotteryScreen(View):
         draw_pot(s, pot, CX, BASE, TALL, keep=arrived)
 
     def hint(self, s, words):
-        if art.width(words) + 16 > 636:                 # long button names: the plate above says how to move
-            words = words.split("  ", 1)[1]
+        while art.width(words) + 16 > 636:              # long button names: the last tips go, never how to move
+            words = words.rsplit("  ", 1)[0]
         self.plate(320, 382, words)
 
     def draw_shape(self, s):

@@ -251,7 +251,7 @@ def to_take(screen):
 
 def offers(screen):
     """(label, colour, action) of what a shelf offers from where you stand."""
-    if not own(screen) or not (may(screen) or isinstance(screen.mayhem.held, dict)):
+    if not own(screen):
         return []
     out = []
     if looked_at(screen) is not None:
@@ -268,7 +268,7 @@ def offers(screen):
 def act(screen, name):
     """True if the action was a shelf's."""
     data = screen.app.cafe.data["pottery"]
-    if name == "pot_take" and may(screen) and not screen.mayhem.held and to_take(screen):
+    if name == "pot_take" and own(screen) and not screen.mayhem.held and to_take(screen):
         pot = to_take(screen)
         pottery.take_down(data, pot["id"])
         pottery.pick_up(data, pot["id"])
