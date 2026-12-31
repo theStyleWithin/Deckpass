@@ -148,6 +148,7 @@ class App:
         pygame.init()
         controller.init()
         self.trackpad, self.pointer, self.pointed = trackpad.Pad() if pads.on_steam_deck() else None, None, 0.0
+        self.system_moved = -10.0       # when the system's own pointer last did something
         # as last chosen: full screen unless told otherwise. --windowed wins for this run only
         saved = read_json(self.root / "display.json", {}).get("mode")
         self.display_mode = "windowed" if windowed else saved if saved in DISPLAY_MODES else "fullscreen"
@@ -1341,6 +1342,11 @@ class App:
         elif event.type == pygame.MOUSEWHEEL and hasattr(self.target(), "wheel"):
             self.target().wheel(event.y)
 
+    def note_system_pointer(self, event):
+        """A real mouse, or Steam moving the system's pointer from the trackpad: ours steps aside."""
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            self.system_moved, self.pointer = time.monotonic(), None
+
     def read_trackpad(self):
         """The Deck's right trackpad, as mouse events of our own."""
         if not self.trackpad:
@@ -1350,6 +1356,9 @@ class App:
         if not any("steam deck" in n for n in names) or any("virtual" in n for n in names):
             return                      # Steam's own layout is looking after the trackpads
         if not pygame.key.get_focused():
+            return
+        if time.monotonic() - self.system_moved < 3:
+            self.pointer = None         # the system's arrow is on the move: one arrow, and one click, are enough
             return
         width, height = self.window.get_size()
         for what, *move in happened:
@@ -1600,6 +1609,7 @@ class App:
         while self.running and (frames is None or n < frames):
             dt = min(0.25, clock.tick(self.frame_rate()) / 1000)     # no windfall after the Deck sleeps
             for event in pygame.event.get():
+                self.note_system_pointer(event)
                 self.watch_window(event.type)
                 self.handle(event)
             self.update(dt)
