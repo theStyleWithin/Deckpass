@@ -67,8 +67,14 @@ state watching are done by the tool itself, and the game saves no record.
 | Maintenance tool `95a1b48b` | Not scanned yet |
 | Game after the team fixes `7ef3a048` | Not scanned yet |
 | Maintenance tool after the team fixes `278454d8` | Not scanned yet |
-| Game after the Steam Deck finetuning `015ebecc` | Not scanned yet |
-| Maintenance tool after the Steam Deck finetuning `f67112ab` | Not scanned yet |
+| Game after the Steam Deck finetuning `015ebecc` | 1/65: Microsoft `Trojan:Script/Wacatac.B!ml` |
+| Maintenance tool after the Steam Deck finetuning `f67112ab` | **0/65** |
+
+**First answer (31 December, scanned by the author):** the flag did not follow the tool. The research tool is
+clean and the game is still flagged without DEBUG's recording in it. So that recording code is not needed for the
+game to draw the flag. It does not say what is: the two files differ in much more than DEBUG (the game is three
+times the size and carries the passing helper, its libraries, the game code and the assets). The other rows were
+not scanned. **The author is keeping the two programs apart**, because it may help get to the bottom of this.
 
 ## What it shows
 
