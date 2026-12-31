@@ -36,10 +36,11 @@ printf 'python312.zip\r\n.\r\nLib\\site-packages\r\n..\\app\r\n' > root/python/p
   find . -name '*.h' -delete )
 
 # Linux-only parts of the game stay out
-cp "$repo"/app/*.py root/app/
+cp "$repo"/app/*.py "$repo"/app/gamecontrollerdb.txt root/app/
+git -C "$repo" describe --tags > root/app/RELEASE 2>/dev/null || rm -f root/app/RELEASE   # for DEBUG MODE
 rm root/app/passing.py root/app/tray.py
 cp "$repo"/assets/music/*.mp3 root/app/music/
-cp "$repo"/assets/hd/*.png root/app/hd/
+cp "$repo"/assets/hd/*.png "$repo"/assets/hd/*.jpg "$repo"/assets/hd/*.ogg root/app/hd/
 cp "$repo/LICENSE.md" root/
 "$py" -I -B -c 'import pygame' 2>/dev/null || "$py" -m pip install -q pygame-ce==2.5.5
 "$py" -B "$repo/windows/make_icon.py" "$repo/app" "$work/deckpass"

@@ -22,15 +22,45 @@ def read_json(path, default):
         return default
 
 
+def read_kept(path, default):
+    """read_json for things the player wrote or earned: a damaged file is set aside as .broken,
+    so the next save does not write over it."""
+    path = Path(path)
+    try:
+        value = json.loads(path.read_text())
+        if isinstance(value, type(default)):
+            return value
+    except OSError:
+        return default                  # missing, or busy for a moment: leave it be
+    except (ValueError, RecursionError):
+        pass
+    try:
+        os.replace(path, path.with_suffix(".broken"))
+    except OSError:
+        pass
+    return default
+
+
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(json.dumps(value))
-        f.flush()
-        os.fsync(f.fileno())    # a power cut must not leave empty settings, with the locks gone
-    replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(value))
+            f.flush()
+            os.fsync(f.fileno())    # a power cut must not leave empty settings, with the locks gone
+        replace(tmp, path)
+    except OSError:
+        discard(tmp)            # a full disk must not be left fuller by every try
+        raise
+
+
+def discard(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 def replace(tmp, path):

@@ -1,5 +1,6 @@
 """The cafe's calendar: the month with its seasons and holidays, and a switch for each effect."""
 import calendar
+import datetime
 import time
 
 import art
@@ -8,11 +9,12 @@ import day_screen
 import journal_screen
 import hd
 import plans
+import pottery
 from art import BTN, CREAM, GOLD, INK, ROSE, TEAL, WHITE, WOOD, center, rect, text
 from ui import View
 
 SWITCHES = (("daynight", "DAY AND NIGHT"), ("sun", "SUNLIGHT"), ("seasons", "SEASONS"),
-            ("holidays", "HOLIDAY DECOR"), ("music", "MUSIC BY DATE"),
+            ("holidays", "HOLIDAY DECOR"), ("music", "MUSIC BY SEASON"),
             ("games", "GAMES ON CALENDAR"))
 MONTHS = ("JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER",
           "NOVEMBER", "DECEMBER")
@@ -92,6 +94,9 @@ class CalendarScreen(View):
             center(s, 80 + n * 36, 78, day, WOOD)
         ahead = plans.load(app.folder)
         planned = {p["at"][:10] for p in ahead}
+        kiln = app.cafe.data["pottery"]
+        auctions = bool(kiln["pots"])                       # the event is only for those who have thrown a pot
+        now_date = datetime.date(today.tm_year, today.tm_mon, today.tm_mday)
         for row, week in enumerate(calendar.monthcalendar(self.year, self.month)):
             for n, day in enumerate(week):
                 if not day:
@@ -108,6 +113,10 @@ class CalendarScreen(View):
                     rect(s, x + 28, y + 2, 5, 5, ROSE, INK)         # a game was played
                 if key in planned:
                     rect(s, x + 3, y + 2, 5, 5, GOLD, INK)          # something is planned
+                this = datetime.date(self.year, self.month, day)
+                if auctions and this >= now_date and pottery.is_auction_day(kiln, this):
+                    rect(s, x + 28, y + 13, 6, 6, BTN if mine else ROSE, INK)      # auction day
+                    s.fill(GOLD, (x + 30, y + 15, 2, 2))
                 self.spot((x + 1, y, 34, 20), "day", key)
         now = clock.holiday()
         name = next((label for key, label, _ in DATES if key == now), None)
@@ -118,6 +127,14 @@ class CalendarScreen(View):
             rect(s, 64, y, 12, 12, TINTS[key], INK)
             text(s, 82, y + 1, label)
             text(s, 200, y + 1, when, WOOD)
+        if auctions:
+            coming_up = pottery.next_auction(kiln, now_date)
+            rect(s, 64, 317, 12, 12, ROSE, INK)
+            s.fill(GOLD, (68, 321, 4, 4))
+            text(s, 82, 318, "AUCTION")
+            if coming_up:
+                text(s, 200, 318, "TODAY!" if coming_up == now_date else
+                     f"{coming_up.day} {MONTHS[coming_up.month - 1][:3]}", WOOD)
         # the switches
         for n, (key, label) in enumerate(SWITCHES):
             y = 50 + n * 29
@@ -128,8 +145,8 @@ class CalendarScreen(View):
         if coming:
             at = plans.moment(coming["at"])
             words = f"NEXT: {at.day} {MONTHS[at.month - 1][:3]} {day_screen.printable(coming['text'])}"
-            text(s, 62, 320, art.fit(words, 33), ROSE)
-        center(s, 188, 336, "PICK A DAY TO PLAN.", WOOD)
+            text(s, 62, 331, art.fit(words, 33), ROSE)
+        center(s, 188, 343, "PICK A DAY TO PLAN.", WOOD)
         text(s, 336, 232, "CLOCK")
         self.button(482, 224, 96, "24 HOUR" if long else "12 HOUR", BTN, "hours")
         for n, words in enumerate(("THE CAFE FOLLOWS YOUR", "COMPUTER'S DATE AND TIME.", "SWITCH ANYTHING OFF",

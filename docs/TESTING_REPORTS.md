@@ -129,3 +129,120 @@ Measured in a cloud container, **not on a Steam Deck**.
 | Slowest screen (patio) | about 10 ms a frame, against 33 ms available at 30 frames a second |
 
 Stronger packing was tried and saved only 1 MB, so it was left alone.
+
+## Round 3, pot features (31 December)
+
+Four testers on build `6e93f0be`: pottery, walking the rooms, profiles and saves, controls.
+
+| Found | State |
+|---|---|
+| X destroyed a carried pot in first person or free camera | Fixed: SET DOWN and PUT AWAY in every view |
+| Throwing one thing could smash a second pot; a customer could smash yours | Fixed |
+| BUILD indoors drew furniture in one place and picked it up in another | Fixed |
+| Third person lost you off the screen near a wall or the counter | Fixed: the camera backs out, the counter is cut away |
+| Coming in from the patio put you mid-room; furniture could land on top of you | Fixed |
+| A damaged date in a save crashed every launch; a failed backup import could wipe a profile | Fixed |
+| Damaged guest record or furniture entry | Fixed |
+| Sticker and naming screens: A did not match the outline, buttons unnamed, stickers cut off | Fixed |
+| The long auction line ran off the screen; nothing said to look up at a shelf | Fixed |
+| Wide furniture is narrower to bump into than it looks | Left as is, so rooms stay walkable |
+| Very full rooms came close to the frame budget on the test machine | Open: needs a Steam Deck |
+| With a mouse alone, a room view can only be left by keys or pad | Open |
+
+## Stress tests before the next build, 31 December 2026
+
+Three teams of AI agents. **No real controller, Steam Deck or Bluetooth hardware was used**, and none of these runs used the finished AppImages. Times are UTC and overlapped.
+
+| Who | How long | What they did |
+|---|---|---|
+| Pottery tester | about 01:38 to 02:10 | Over 100,000 random inputs, repeated throwing and setting down, save and reload |
+| Pottery finetuner | about 01:45 to 02:10 | 4,000 random leave and enter sequences, 400 cafe layouts |
+| Pottery mini boss | about 12 minutes | 6 runs of 2,000 random steps: no pot lost or doubled |
+| Scanner investigator | about 2 minutes | Read the code only |
+| Virus hunt mini boss | two short checks | Game saves no research log; faults on the maintenance tool |
+| Play tester | 01:37 to 01:52 | 25 feature scripts, 36 screens |
+| Crash hunter | 01:39 to 02:11 | Random input with thousands of steps per seed, damaged save files, full and read-only disk, stopping the tool mid-play |
+| Bugs team mini boss | about 7 minutes | Full and read-only disk, hundreds of random screen visits |
+
+**Found and fixed:** a wrong shelf hint and a squeezed line in pottery; four ways a full, read-only or odd data folder crashed the game; a damaged log, a full disk or a second copy breaking Deckpass Maintenance; the tool forgetting a NO choice; on the Steam Deck, two pointers showing at once.
+
+**Still open:** a second copy of the tool can still delete the log if NO is chosen there; in cramped cafe spots a third or fourth pot can share a spot; adding a profile on a full disk does nothing and says nothing.
+
+
+### After the rebuild, same day
+
+The new build was compared with the previous one, then a Steam Deck team (also AI agents, **no real Deck**) joined and everyone finetuned again. Times are UTC and approximate.
+
+| Who | How long | What they did |
+|---|---|---|
+| Play tester | 02:59 to 03:05 | New against previous, game and maintenance tool |
+| Crash hunter | 02:59 to 03:15 | Both builds, kill and reopen, resume |
+| Pottery tester | 02:59 to 03:19, then 03:40 to 03:47 | Pottery on both, then the second rebuild: 1,500 carry steps, 55 restarts, over 10,000 random inputs |
+| Steam Deck play tester | about 20 minutes, then 4 | About 23,500 random frames, then 36,500 on the second rebuild |
+| Steam Deck button mapper | about 9 minutes | Every control on every screen, simulated |
+
+**Found and fixed:** a trackpad press that could stick down; the trackpad staying dead after sleep; some PlayStation pads showing the wrong button names; a PATIO sign that read as "FATIO"; temporary files left after a failed save; the tool deleting logs without warning; wrong pottery hints and button map entries. At the author's request: no throwing by the pottery wheel or shelf, no undo on the stick click, and taking a pot in first person.
+
+**The second rebuild passed** its retest by the play, pottery and Steam Deck testers. **Still open:** away from the wheel, D-pad left, left, A throws a held pot when rough play is on (the author's choice); where X takes a pot the hint can still say "PUNCH"; trackpad sleep and wake needs a real Deck.
+
+
+### 31 December 2026: art, music and data files in the flagged game build
+
+**Time:** 03:55 to 03:58 UTC.
+
+**Why:** VirusTotal flags the game build as "Script/Wacatac", so we looked for anything hidden among its non-program
+files, and for script files that ship.
+
+**What was checked:** the game AppImage, unpacked, 1,859 files.
+
+| Files | Count | How |
+|---|---|---|
+| PNG | 40 (our art) + icon | every chunk and checksum, nothing after the end; art is identical to the source repository |
+| JPG | 16 | read to the end marker, nothing after it; identical to the repository |
+| MP3 | 14 | walked frame by frame to the last byte, no tags; identical to the repository |
+| OGG | 9 | every page and checksum, ends where the file ends; identical to the repository |
+| Controller list | 1 | identical to the repository |
+| Font, small bitmap (from pygame) | 2 | from the published pygame package; no hidden program or archive found |
+| Compiled Python (.pyc) | 735 | every one matches the source file beside it |
+| Python package files (pip) | 348 | match the checksums recorded at install |
+| Python and system libraries | 597 | match their packages: 515 exactly, 82 differ only by the install folder written in and/or removed debug symbols |
+| All files | 1,859 | searched for programs or archives inside other files, and for misnamed programs |
+
+The 26 downloaded packages match the checksums in the package index saved at build time.
+
+**Where the pictures and sounds come from:** the room art (PNG) from tools/paint_rooms.py, the views (JPG) from
+tools/paint_vista.py, the nature sounds from tools/make_nature.py, the waterfall from tools/make_falls.py, the music
+from assets/music/make_tracks.py (synthesised, no samples), the icon from app/build_appimage.sh. The controller list
+comes from SDL_GameControllerDB.
+
+**Script and text files that ship, other than .py:**
+- AppRun (the start-up shell script, ours)
+- python/ssl/misc/CA.pl and tsget.pl (OpenSSL's Perl helpers; the game never runs them)
+- python/etc/conda/test-files/tk/0/hello.tcl (prints "Hello world!") and a CMakeLists.txt under test-files/zstd
+  (leftovers from packaging; never run)
+- Data or text only: gamecontrollerdb.txt, deckpass.desktop, .mambarc, RELEASE, licenses, package information,
+  certificates and OpenSSL settings, C headers, .pxd and .pyi files, a saved copy of Python's build settings (.orig)
+- No .bat, .ps1, .vbs, .js, .sh, .exe or .dll files.
+- Also unneeded: four static libraries (libffi.a, libncurses++.a, libncurses++w.a, libbz2.a), used only for
+  building software.
+
+**What we found:** nothing hidden, altered or misnamed. The leftovers above break our own rule "ship no files the game
+never runs"; removing them is ordinary tidying. Nothing shows that any of them causes the flag.
+
+**Not checked:** no virus scanner was run here; the pictures and sounds were not remade from their scripts, only
+compared with the repository; no search for data hidden in pixel or audio values; pip packages and the package index
+were not downloaded again from the publishers; the AppImage launcher was not part of this pass.
+
+**SHA-256**
+- deckpass-art.zip: a53982db9fe7acc12354e93771ed40c622d3488957be9328f74e807ab2b27ba9
+- deckpass-music.zip: bdb5a8adb9b0ac0122d771f97f731a6be1028a9f951370ad61a82c3ce7013880
+- Game AppImage checked: 015ebeccef54115c846074ef4345bd7950e860b50c531f0933cec64a44096004
+
+### 31 December 2026: the flag hunt and the tidied build
+
+AI agents (Claude): two "bounty hunters", a play tester and a mini boss. About 03:55 to 04:20 UTC. No scanner was run by any of them.
+
+- **History:** no change in the code explains the flag, and no suspect is proven. The most likely reading, still a guess, is a machine-learning judgement of the whole file.
+- **Parts:** four unaltered bundles of the flagged game were prepared and checked, for the author to scan if the whole file is flagged again.
+- **Tidy-up, agreed by the author:** 105 developer-only files are left out of the game (74 of them also from the tool), and the build is made in a neutral folder, so the builder's folder path is no longer written inside.
+- **Retest of the tidied builds:** start, imports, sound, pictures, saving, pottery, shelves, kitchen, the passing helper against a pretend radio, the tray, and a recording with the tool all behaved as before. Not tried: a real Deck, controller or Bluetooth, two devices exchanging cards, other packages.

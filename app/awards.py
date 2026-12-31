@@ -42,6 +42,70 @@ AWARDS = (
     ("menu", "FULL MENU", "PUT EVERY DISH ON THE MENU."),
     ("tunes", "YOUR OWN TUNES", "PLAY YOUR OWN MUSIC."),
 )
+
+STEPS = (1, 10, 50, 100)
+# (key, short name, what to do once, what to do many times): each counts what the ACTIVITY page counts
+LADDERS = (
+    ("glass", "BROKE GLASS", "BREAK A WINDOW OR THE CASE.", "BREAK GLASS {} TIMES."),
+    ("cups", "THREW A CUP", "THROW A CUP.", "THROW {} CUPS."),
+    ("punch", "PUNCHED", "PUNCH SOMEONE.", "LAND {} PUNCHES."),
+    ("lift", "PICKED UP", "PICK SOMEONE UP.", "PICK PEOPLE UP {} TIMES."),
+    ("bounce", "HEAD BOUNCE", "BOUNCE OFF SOMEONE'S HEAD.", "BOUNCE OFF HEADS {} TIMES."),
+    ("pat", "HEAD PATS", "PAT THE CAT GIRL.", "PAT THE CAT GIRL {} TIMES."),
+    ("chess", "CHESS GAMES", "PLAY A GAME OF CHESS.", "PLAY {} GAMES OF CHESS."),
+    ("win", "CHESS WINS", "BEAT THE CAT GIRL AT CHESS.", "BEAT HER {} TIMES."),
+    ("porch", "PATIO VISITS", "STEP OUT ON THE PATIO.", "GO OUT ON THE PATIO {} TIMES."),
+    ("view", "THE VIEW", "SIT BACK ON THE PATIO A WHILE.", "TAKE IN THE VIEW {} TIMES."),
+    ("cook", "KITCHEN", "BAKE OR COOK SOMETHING.", "BAKE OR COOK {} TIMES."),
+    ("stars", "STARGAZER", "LOOK THROUGH THE TELESCOPE.", "STARGAZE {} TIMES."),
+    ("cat", "PATIO CAT", "PET THE PATIO CAT.", "PET THE CAT {} TIMES."),
+    ("order", "ORDERS", "ORDER AT YOUR OWN TABLE.", "ORDER {} TIMES."),
+)
+AWARDS += tuple((f"{key}{n}", f"{name} {n}X", once if n == 1 else many.format(n))
+                for key, name, once, many in LADDERS for n in STEPS)
+
+
+# the star map: constellations found through the telescope, up to all of them
+SKY_STEPS = (1, 10, 25, 44, 66, 88)
+SKY_NAMES = ("FIRST LIGHT", "STAR SPOTTER", "SKY WATCHER", "HALF THE HEAVENS", "STAR CHARTER", "THE WHOLE SKY")
+SKY_PAY = (10, 25, 40, 60, 90, 200)
+AWARDS += tuple((f"sky{n}", name, "FIND A CONSTELLATION." if n == 1 else
+                 "FIND ALL 88 CONSTELLATIONS." if n == 88 else f"FIND {n} CONSTELLATIONS.")
+                for n, name in zip(SKY_STEPS, SKY_NAMES))
+
+
+PAY = {1: 10, 10: 25, 50: 60, 100: 120}     # by step of a ladder; the cafe's own twenty pay 25
+
+
+def pays(key):
+    """Coins for your own wallet when this unlocks. The cafe's takings never see them."""
+    if key.startswith("sky"):
+        return dict(zip((f"sky{n}" for n in SKY_STEPS), SKY_PAY)).get(key, 25)
+    step = next((n for name, *_ in LADDERS for n in STEPS if key == f"{name}{n}"), None)
+    return PAY.get(step, 25)
+
+
+RECORD = ("ACHIEVEMENTS", "GLASS BROKEN", "CHESS GAMES", "CHESS WINS", "PATIO VISITS")     # what a card may show
+
+
+def record(data):
+    """The short summary for your card: five totals, no dates, times or names."""
+    at = tallies(data)
+    return [min(99999, n) for n in (len([k for k in data.get("awards", []) if k in KEYS]), at["glass"],
+                                    at["chess"], at["win"], at["porch"])]
+
+
+def tallies(data):
+    """How far along each ladder is, from the same counts the ACTIVITY page shows."""
+    did = data.get("deeds", {}).get
+    done = {what: sum(by.values()) for what, by in data.get("antics", {}).items()}
+    return {"glass": sum(did(k, 0) for k in ("windows_punched", "windows_cup", "case_punched", "case_cup")),
+            "cups": did("cups_thrown", 0), "punch": done.get("punched", 0), "lift": done.get("picked", 0),
+            "bounce": did("bounces", 0), "pat": did("pats", 0), "chess": did("chess_games", 0),
+            "win": did("chess_won", 0), "porch": did("porch_visits", 0), "view": did("views", 0), "stars": did("stargazes", 0), "cat": did("cat_pets", 0),
+            "cook": did("cooked", 0), "order": done.get("ordered", 0)}
+
+
 KEYS = [a[0] for a in AWARDS]
 TITLES = {a[0]: a[1] for a in AWARDS}
 
@@ -65,6 +129,9 @@ def earned(data, guests, cafe_name, own_music, full_house):
         "maxed": data["counter"] >= len(COUNTER), "dish": bool(data["recipes"]),
         "menu": len(data["recipes"]) == len(recipes.RECIPES), "tunes": own_music,
     }
+    for key, n in tallies(data).items():
+        checks.update({f"{key}{step}": n >= step for step in STEPS})
+    checks.update({f"sky{n}": len(data.get("sky", [])) >= n for n in SKY_STEPS})
     return [key for key in KEYS if checks[key]]
 
 

@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 import looks
+import pottery
 import state
 from hardware import DEVICES, OS_MAX
 from recipes import INGREDIENTS
@@ -51,6 +52,13 @@ def clean(value, limit):
     return "".join(c for c in value if c.isprintable())[:limit].strip()
 
 
+def totals(value):
+    """The five numbers of a record, or None if it is anything else."""
+    if isinstance(value, list) and len(value) == 5 and all(type(n) is int and 0 <= n <= 99999 for n in value):
+        return value
+    return None
+
+
 def jpeg_size(data):
     """(width, height) from a JPEG's header, without decoding it. None if not one."""
     if data[:2] != b"\xff\xd8":
@@ -69,7 +77,7 @@ def jpeg_size(data):
     return None
 
 
-def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring="", look=None, cafe=None):
+def build(key, name, status, picture, last="", favorites=(), most=(), device="", system="", bring="", look=None, cafe=None, record=None, pots=None):
     if len(picture) > MAX_PICTURE:
         picture = b""
     body = {"v": VERSION, "key": public_bytes(key).hex(), "name": clean(name, NAME_MAX),
@@ -79,6 +87,10 @@ def build(key, name, status, picture, last="", favorites=(), most=(), device="",
             "device": device if device in DEVICES else "", "os": clean(system, OS_MAX), "bring": bring if bring in INGREDIENTS else ""}
     if looks.clean(look):
         body["look"] = looks.clean(look)
+    if totals(record):
+        body["record"] = totals(record)
+    if pottery.packed(pots):
+        body["pots"] = pots
     data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
     if state.unpack(cafe):             # only if there is room: the rest of the card matters more
         body["cafe"] = cafe
@@ -116,5 +128,7 @@ def parse(signed):
             "device": body.get("device") if body.get("device") in DEVICES else "",
             "os": clean(body.get("os"), OS_MAX),
             "look": looks.clean(body.get("look")),
+            "record": totals(body.get("record")),
+            "pots": pottery.packed(body.get("pots")),
             "cafe": body.get("cafe") if state.unpack(body.get("cafe")) else None,
             "bring": body.get("bring") if body.get("bring") in INGREDIENTS else ""}

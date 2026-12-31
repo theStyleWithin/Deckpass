@@ -10,9 +10,12 @@ import json
 import os
 import random
 import time
+import traceback
 from pathlib import Path
 
 import card
+import watch
+from version import version
 import state
 import awards
 import clock
@@ -20,6 +23,7 @@ import plans
 import family
 import games
 import hardware
+import pottery
 import recipes
 from me import Me
 from store import data_dir, read_json, write_json
@@ -47,6 +51,13 @@ class Passer:
         self.adapter, self.active, self.denied = None, False, False
         self.radio = False       # is Bluetooth on, for the tray light
         self.on_visitor = None   # told how many have arrived today
+        self.stage = "connect"   # how far the latest meeting got, for the maintenance tool
+        self.version = version()     # of the code this helper is running, not of what is installed now
+        self.drops, self.resume, self.fell = 0, 0.0, -1e9     # signal lost, and how long to leave it
+
+    def note(self, message):
+        """What passing is doing: told to the maintenance tool while it runs, and otherwise kept nowhere."""
+        watch.say("helper", message)
 
     # ---- settings and our own card ------------------------------------------
     def adopt(self, folder):
@@ -80,16 +91,20 @@ class Passer:
             picture = b""
         last, favorites, most = games.card_games(d["shared"], d["favorites"], self.home)
         shown = (hardware.device() if self.me.says("device") else "", hardware.system() if self.me.says("os") else "")
-        cafe = None
-        if d["share_cafe"] and d["role"] != "child" and not d["child"]:
+        cafe = record = pots = None
+        adult = d["role"] != "child" and not d["child"]
+        if adult and (d["share_cafe"] or d["share_record"] or d["share_pots"]):
             saved = read_json(self.folder / "cafe.json", {})
             if isinstance(saved, dict) and isinstance(saved.get("pieces"), list):
                 try:
-                    cafe = state.pack(state.cleaned(saved))
+                    kept = state.cleaned(saved)
+                    cafe = state.pack(kept) if d["share_cafe"] else None
+                    record = awards.record(kept) if d["share_record"] else None
+                    pots = pottery.pack(kept["pottery"]) if d["share_pots"] else None
                 except (KeyError, TypeError, ValueError, AttributeError):
                     pass
         self.card = card.build(self.key, d["name"], d["status"], picture, last, favorites, most, *shown, bring=recipes.mine(self.id),
-                               look=d.get("avatar"), cafe=cafe)
+                               look=d.get("avatar"), cafe=cafe, record=record, pots=pots)
         self.built = time.monotonic()
 
     def header(self):
@@ -100,7 +115,9 @@ class Passer:
         peer = value.decode("ascii", "replace")[:16]
         if self.active and peer.isalnum() and peer not in self.blocked():
             self.allowed[device] = peer
+            self.note("another Deckpass connected to us and said hello")
         else:
+            self.note("turned away a hello (blocked, unreadable or passing off)")
             self.allowed.pop(device, None)
 
     def serve(self, data):
@@ -142,30 +159,42 @@ class Passer:
 
         write(uuid, bytes) and read(uuid) are the radio's. True if this need not be tried again soon.
         """
+        self.stage = "saying hello"
         await write(HELLO, self.id.encode())
+        self.stage = "reading their header"
         head = json.loads(await read(HEADER))
         peer, size = str(head["id"]), int(head["size"])
         if (not peer.isalnum() or len(peer) != 16 or not 64 < size <= card.MAX_CARD
                 or peer == self.id):
+            if peer == self.id:
+                self.note("PASS = FALSE: that is a copy of this profile (restored from a backup?)")
+            else:
+                self.note("PASS = FALSE: their header was not valid")
             return True
         if peer in self.blocked():
             self.turn_away(peer)        # their card is never read
+            self.note("PASS = FALSE: they are blocked here")
             return True
         if self.seen_today(peer):
+            self.note("PASS = FALSE (nothing new): already passed this person today")
             return True
         data = b""
+        self.stage = f"reading their card, {size} bytes"
         for i in range((size + card.PIECE - 1) // card.PIECE):
             data += await read(chunk_uuid(i))
+        self.stage = "checking their card"
         if len(data) != size or hashlib.sha256(data).hexdigest() != head["sha256"]:
             raise ValueError("damaged")
         if card.parse(data)["id"] != peer:
             raise ValueError("wrong sender")
         self.deliver(peer, data)
+        self.note("PASS = TRUE: their card is in")
         return True
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
-        write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
+        write_json(self.root / "status.json",
+                   {"state": state, "bluetooth": self.radio, "at": time.time(), "version": self.version})
 
     async def step(self):
         # whoever opened the game last; or the same place with a new key, after an import
@@ -184,8 +213,17 @@ class Passer:
             await self.stop()
             self.status("BLUETOOTH BLOCKED" if self.denied else "BLUETOOTH OFF")
             return
+        why = self.active and await self.lapsed()
+        if why:     # everything down, scan first, then up again: never re-registered under a running scan
+            wait = self.back_off()
+            self.note(f"Bluetooth forgot us ({why}): starting over" + (f" in {wait} s" if wait else ""))
+            await self.stop()
+        if not self.active and time.monotonic() < self.resume:
+            self.status("NO BLUETOOTH")             # true for now: nothing is going out
+            return
         if not self.active:
             await self.start()
+            self.note("passing on: advertising and looking")
         if time.monotonic() - self.built > 60 or (self.folder / "card.dirty").exists():
             (self.folder / "card.dirty").unlink(missing_ok=True)
             self.build_card()
@@ -194,12 +232,27 @@ class Passer:
         if len(self.tried) > 500:
             self.tried.clear()
 
+    async def lapsed(self):
+        """Why the radio no longer has us, or "" if it does."""
+        return ""
+
+    def back_off(self):
+        """Seconds to leave Bluetooth alone: none the first time, then longer each time it drops again soon."""
+        now = time.monotonic()
+        if now - self.fell > 180:                   # it had been holding: that run is forgotten
+            self.drops = 0
+        self.drops, self.fell = self.drops + 1, now
+        wait = 0 if self.drops == 1 else min(120, 15 * 2 ** (self.drops - 2))
+        self.resume = now + wait
+        return wait
+
     def due_again(self, device):
         return time.monotonic() - self.tried.get(device, -1e9) >= AGAIN_AFTER
 
     async def met(self, device, meet):
         """Meet them, and remember when to bother them again: soon, after a failed attempt."""
         await asyncio.sleep(random.uniform(0, min(2, TICK)))  # avoid meeting head-on
+        self.stage = "connect"
         done = await meet()
         self.tried[device] = time.monotonic() - (0 if done else max(0, AGAIN_AFTER - 60))
 
@@ -213,7 +266,8 @@ class Passer:
             except Exception as e:  # Bluetooth off, adapter gone, BlueZ restarted
                 why = f"passing paused: {type(e).__name__}: {e}"
                 if why != said:     # once is enough: the log must not grow all day
-                    print(why, flush=True)
+                    self.note(f"PASS = FALSE: {why}")
+                self.back_off()
                 said = why
                 await self.stop()
                 await self.check_radio()
@@ -235,7 +289,7 @@ async def remind(folder_of):
                 when = clock.text(long, plans.moment(plan["at"]).timetuple())
                 awards.pop_up(f"{when}  {plan['text']}", "Deckpass reminder")
         except Exception as e:      # a bad file must never stop the passing
-            print(f"reminder: {type(e).__name__}: {e}", flush=True)
+            self.note(f"reminder: {type(e).__name__}: {e}")
         await asyncio.sleep(20)
 
 
@@ -245,6 +299,12 @@ async def asked_to_quit(note, quit_asked):
         await asyncio.sleep(1)
     note.unlink(missing_ok=True)
     quit_asked.set()
+
+
+def stopped(task):
+    if not task.cancelled() and task.exception():
+        e = task.exception()
+        watch.say("helper", "CRASH\n" + "".join(traceback.format_exception(e)))
 
 
 async def serve(make, tray_class):
@@ -259,10 +319,15 @@ async def serve(make, tray_class):
                  asyncio.ensure_future(remind(lambda: family.active_folder(data_dir())))]
         if os.name == "nt":                 # no service manager to stop us: we are asked by a note
             tasks.append(asyncio.ensure_future(asked_to_quit(data_dir() / "helper.quit", quit_asked)))
+        for task in tasks:
+            task.add_done_callback(stopped)
         await quit_asked.wait()             # "Quit" in the tray menu
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+    except Exception:
+        watch.crash("helper")
+        raise
     finally:
         if helper:
             await helper.stop()

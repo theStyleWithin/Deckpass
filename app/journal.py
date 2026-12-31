@@ -12,7 +12,7 @@ import re
 import struct
 from pathlib import Path
 
-from store import read_json, write_json
+from store import read_kept, write_json
 
 MOST, LONGEST, NAMED = 500, 150, 48
 MARKS = ("", "stuck", "moment")           # an ordinary note, somewhere to get past, something to remember
@@ -34,7 +34,7 @@ def clean(e):
 
 def load(folder):
     """Newest first."""
-    saved = read_json(Path(folder) / "journal.json", [])
+    saved = read_kept(Path(folder) / "journal.json", [])
     good = [c for c in map(clean, saved if isinstance(saved, list) else []) if c]
     return sorted(good, key=lambda e: e["at"], reverse=True)
 

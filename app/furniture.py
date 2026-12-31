@@ -95,8 +95,89 @@ def _leaves(s, rng, count, x0, x1, y0, y1, colours=LEAF):
         pygame.draw.ellipse(s, rng.choice(colours), (rng.randint(x0, x1), rng.randint(y0, y1), 6, 4))
 
 
+SOFAS = {"couch": (48, (150, 74, 92)), "lounger": (28, (74, 112, 128))}      # width, colour unpainted
+
+
+def sofa(kind, paint, view=0):
+    """A couch or lounge chair from the front (0), its right end (1), behind (2) or left end (3)."""
+    wide, plain = SOFAS[kind]
+    cloth = art.PAINT[paint] or plain
+    dark, light, wood = avatar.mul(cloth, .7), avatar.mul(cloth, 1.25), (96, 62, 40)
+    s = surf(wide, 30)
+    if view in (1, 3):
+        x = wide // 2 - 10
+        s.fill(dark, (x, 3, 6, 22)); s.fill(light, (x, 3, 6, 2))                  # the back, end on
+        s.fill(cloth, (x + 4, 13, 16, 12)); s.fill(light, (x + 4, 13, 16, 3))     # the arm
+        s.fill(wood, (x + 1, 25, 3, 4)); s.fill(wood, (x + 16, 25, 3, 4))
+        s = avatar.outlined(s)
+        return pygame.transform.flip(s, True, False) if view == 3 else s
+    s.fill(dark, (4, 4, wide - 8, 18)); s.fill(light, (4, 4, wide - 8, 2))       # the back
+    if view == 0:
+        for x in range(8, wide - 10, 18):                                       # cushions
+            s.fill(cloth, (x, 7, min(16, wide - 8 - x), 9))
+        s.fill(cloth, (6, 17, wide - 12, 8)); s.fill(light, (6, 17, wide - 12, 2))
+    else:
+        s.fill(cloth, (4, 15, wide - 8, 10))
+    for x in (1, wide - 8):                                                     # arms
+        s.fill(cloth, (x, 13, 7, 12)); s.fill(light, (x, 13, 7, 3))
+    for x in (3, wide - 6):
+        s.fill(wood, (x, 25, 3, 4))
+    return avatar.outlined(s)
+
+
+ARCADE = {"pinball": (176, 62, 96), "claw": (214, 92, 120), "hockey": (62, 108, 164), "racer": (108, 72, 160)}
+
+
+def machine(kind, paint, lamp):
+    """The arcade corner: pinball, a claw machine, air hockey and a racing cabinet."""
+    body = art.PAINT[paint] or ARCADE[kind]
+    dark, light = avatar.mul(body, .65), avatar.mul(body, 1.3)
+    ink, white, screen = (30, 20, 34), (244, 240, 232), (36, 44, 74)
+    if kind == "hockey":
+        s = surf(36, 22)
+        s.fill(body, (1, 3, 34, 9)); s.fill((226, 238, 244), (3, 4, 30, 6))             # the ice
+        s.fill((210, 80, 90), (17, 4, 2, 6))
+        s.fill(ink, (9, 6, 3, 2)); s.fill((230, 170, 60), (26, 6, 4, 3))                # puck and paddle
+        s.fill(dark, (1, 12, 34, 4)); s.fill(light, (1, 12, 34, 1))
+        for x in (4, 28):
+            s.fill(dark, (x, 16, 4, 5))
+    elif kind == "claw":
+        s = surf(24, 42)
+        s.fill(body, (2, 1, 20, 7)); s.fill((255, 224, 120), (5, 3, 14, 3))             # the sign
+        s.fill((170, 214, 226), (3, 8, 18, 18))                                         # the glass
+        s.fill(ink, (11, 8, 2, 6)); s.fill(ink, (8, 14, 8, 2)); s.fill(ink, (8, 16, 2, 3)); s.fill(ink, (14, 16, 2, 3))
+        for x, y, c in ((4, 21, (240, 150, 170)), (9, 20, (250, 204, 90)), (14, 21, (130, 200, 140)), (17, 19, (150, 160, 240))):
+            pygame.draw.circle(s, c, (x + 1, y + 2), 3)
+        s.fill(body, (2, 26, 20, 14)); s.fill(light, (2, 26, 20, 2))
+        s.fill(ink, (5, 30, 6, 6)); s.fill((230, 70, 80), (15, 29, 3, 3)); s.fill(ink, (16, 32, 1, 3))
+    elif kind == "pinball":
+        s = surf(22, 36)
+        s.fill(dark, (3, 1, 16, 13)); s.fill(screen, (5, 3, 12, 9))                     # the backbox
+        for x, y in ((7, 5), (13, 6), (10, 9)):
+            pygame.draw.circle(s, lamp, (x, y), 2)
+        pygame.draw.polygon(s, body, [(2, 15), (19, 15), (21, 27), (0, 27)])
+        pygame.draw.polygon(s, (250, 226, 170), [(5, 17), (16, 17), (17, 24), (4, 24)])
+        for x, y, c in ((8, 19, (230, 80, 90)), (13, 20, (80, 150, 220)), (10, 22, ink)):
+            s.fill(c, (x, y, 2, 2))
+        s.fill(light, (0, 27, 22, 2)); s.fill(ink, (2, 29, 3, 6)); s.fill(ink, (17, 29, 3, 6))
+    else:       # racer
+        s = surf(24, 38)
+        s.fill(body, (2, 1, 20, 36)); s.fill(dark, (2, 1, 3, 36)); s.fill(dark, (19, 1, 3, 36))
+        s.fill((255, 224, 120), (5, 3, 14, 4))
+        s.fill((110, 180, 240), (5, 9, 14, 6)); s.fill((80, 150, 90), (5, 15, 14, 5))   # sky and road
+        pygame.draw.polygon(s, (70, 66, 82), [(11, 15), (13, 15), (18, 19), (6, 19)])
+        s.fill((230, 70, 80), (10, 17, 4, 2))
+        pygame.draw.circle(s, ink, (12, 25), 5, 2); s.fill(ink, (8, 24, 8, 2))         # the wheel
+        s.fill(white, (8, 32, 3, 4)); s.fill(white, (13, 32, 3, 4))                    # pedals
+    return avatar.outlined(s)
+
+
 def decor(kind, paint, lamp):
     """A sprite for any of the newer plants and decorations."""
+    if kind in ARCADE:
+        return machine(kind, paint, lamp)
+    if kind in SOFAS:
+        return sofa(kind, paint)
     rng = random.Random(len(kind) * 31)
     tint = art.PAINT[paint]
     if kind == "cactus":

@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 MUSIC = [p for p in (HERE / "music", HERE.parent / "assets" / "music") if p.is_dir()]
 # the first three keep their places: a saved choice is a number in this list
 TRACKS = ["rainy-window", "morning-pour", "last-table", "first-snow", "petal-walk", "sunny-iced", "leaf-fall",
-          "sleigh-lights", "pumpkin-hour", "new-year-sparks", "sweet-on-you"]
+          "sleigh-lights", "pumpkin-hour", "new-year-sparks", "sweet-on-you",
+          "floating-isles", "lantern-village", "mirror-lake"]
 SEASONAL = {"winter": "first-snow", "spring": "petal-walk", "summer": "sunny-iced", "autumn": "leaf-fall",
             "holidays": "sleigh-lights", "halloween": "pumpkin-hour", "new year": "new-year-sparks",
             "valentine": "sweet-on-you"}

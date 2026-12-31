@@ -8,20 +8,20 @@ import os
 import time
 from pathlib import Path
 
-from store import read_json, replace
+from store import discard, read_json, replace
 
 ASKS = ("tray", "window", "show", "sound", "close")
 
 
 def _write(folder, name, value):
     path = Path(folder) / name
+    tmp = path.with_name(f"{name}.{os.getpid()}")
     try:        # whole or not at all, but never forced to disk: these are only worth a few seconds
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f"{name}.{os.getpid()}")
         tmp.write_text(json.dumps(value))
         replace(tmp, path)
     except OSError:
-        pass                        # a full disk: the buttons do nothing, and nothing else breaks
+        discard(tmp)                # a full disk: the buttons do nothing, and nothing else breaks
 
 
 def _fresh(folder, name, within):
@@ -41,7 +41,10 @@ def asked(folder):
     if not path.exists():
         return None
     saved = _fresh(folder, "window.cmd", 30)
-    path.unlink(missing_ok=True)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        return None                 # it cannot be taken, so it is not obeyed over and over
     return saved["ask"] if saved and saved.get("ask") in ASKS else None
 
 
@@ -51,7 +54,10 @@ def cafe_says(folder, hidden, quiet):
 
 def cafe_gone(folder):
     for name in ("window.json", "window.cmd"):
-        (Path(folder) / name).unlink(missing_ok=True)
+        try:
+            (Path(folder) / name).unlink(missing_ok=True)
+        except OSError:
+            pass                    # read-only, or a folder where the file should be
 
 
 def cafe(folder):

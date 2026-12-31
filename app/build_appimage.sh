@@ -2,6 +2,7 @@
 # Builds Deckpass-ARCH.AppImage on an x86_64 computer.
 # Usage: app/build_appimage.sh WORK_DIR OUTPUT_DIR [x86_64|aarch64]
 # aarch64 is for ARM handhelds running Linux, such as an AYN Thor with ROCKNIX.
+# With DECKPASS_TOOL=1 it builds Deckpass-Maintenance-ARCH.AppImage instead: the research tool, not the game.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mkdir -p "$1" && cd "$1" && pwd)"
@@ -18,7 +19,14 @@ esac
 get() { [ -f "$1" ] || curl -fsSL -o "$1" "$2"; }
 get mm.tar.bz2 https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.0.5-0.tar.bz2
 get appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-get "runtime-$arch" "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$arch"
+# the launcher at the front of the file: one dated release, checked, so a build never changes under us
+runtime="runtime-20251108-$arch"
+get "$runtime" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$arch"
+case "$arch" in
+  x86_64) sum=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+  aarch64) sum=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+esac
+echo "$sum  $runtime" | sha256sum -c --quiet
 mkdir -p mm && tar -xjf mm.tar.bz2 -C mm bin/micromamba
 chmod +x appimagetool
 
@@ -66,28 +74,53 @@ if command -v "$strip" >/dev/null; then
 else
   echo "no $strip here: the $arch build keeps its debugging notes"
 fi
+# Python's Windows and macOS helper scripts, and Tcl database leftovers: never run here, and virus scanners
+# that guess from scripts have been known to take against them
+rm -rf "$lib"/python3.12/venv "$lib"/python3.12/ctypes/macholib/fetch_macholib* "$lib"/{tdbc*,sqlite*}
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
+# Files only a developer or a compiler reads: test leftovers, helper scripts, static libraries, headers and hints.
+# The game never opens them. Build in a neutral folder (say /tmp/deckpass-build): it gets written into Python's files.
+rm -rf "${py:?}"/etc "${py:?}"/ssl/misc "${py:?}"/.mambarc
+rm -f "${lib:?}"/*.a "${lib:?}"/libgcc_s.so "${lib:?}"/libgcc_s_asneeded.so \
+  "${lib:?}"/python3.12/_sysconfigdata*.orig "${lib:?}"/python3.12/ctypes/macholib/README.ctypes \
+  "${lib:?}"/python3.12/email/architecture.rst
+find "${lib:?}"/python3.12 \( -name '*.h' -o -name '*.pyi' -o -name '*.pxd' \) -type f -delete
 
+name=Deckpass module=deckpass desk=deckpass category=Game out_name=Deckpass
+if [ -n "${DECKPASS_TOOL:-}" ]; then
+  name="Deckpass Maintenance" module=maint desk=deckpass-maintenance category=Utility out_name=Deckpass-Maintenance
+  # it draws a window, listens to the game and reads BlueZ's list: no card code
+  rm -rf "$py"/lib/python3.12/site-packages/{cryptography,cryptography-*,cffi,cffi-*,_cffi_backend*}
+  mkdir -p AppDir/app
+  cp "$repo"/maintenance/*.py AppDir/app/
+  cp "$repo"/app/{art,bakecase,clock,family,hardware,me,store,version}.py AppDir/app/
+  git -C "$repo" describe --tags > AppDir/app/RELEASE 2>/dev/null || rm -f AppDir/app/RELEASE
+  cp "$repo/LICENSE.md" AppDir/
+else
 mkdir -p AppDir/app/music
-cp "$repo"/app/*.py AppDir/app/
+cp "$repo"/app/*.py "$repo"/app/gamecontrollerdb.txt AppDir/app/
+# Windows-only parts of the game stay out
+rm AppDir/app/{winpassing,winshell,winstart,wintray}.py
+git -C "$repo" describe --tags > AppDir/app/RELEASE 2>/dev/null || rm -f AppDir/app/RELEASE  
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
 mkdir -p AppDir/app/hd
-cp "$repo"/assets/hd/*.png AppDir/app/hd/
+cp "$repo"/assets/hd/*.png "$repo"/assets/hd/*.jpg "$repo"/assets/hd/*.ogg AppDir/app/hd/
 cp "$repo/LICENSE.md" AppDir/
+fi
 
-cat > AppDir/AppRun <<'RUN'
+cat > AppDir/AppRun <<RUN
 #!/bin/sh
-here="$(dirname "$(readlink -f "$0")")"
-exec "$here/python/bin/python3" -I -B -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); import deckpass; deckpass.main()' "$here/app" "$@"
+here="\$(dirname "\$(readlink -f "\$0")")"
+exec "\$here/python/bin/python3" -I -B -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); import $module; $module.main()' "\$here/app" "\$@"
 RUN
 chmod +x AppDir/AppRun
-cat > AppDir/deckpass.desktop <<'DESK'
+cat > "AppDir/$desk.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Deckpass
+Name=$name
 Exec=AppRun
 Icon=deckpass
-Categories=Game;
+Categories=$category;
 DESK
 "$tools/bin/python3" -I -B - "$repo/app" AppDir/deckpass.png <<'ICON'
 import sys, pygame
@@ -105,4 +138,4 @@ find AppDir -name __pycache__ -type d -prune -exec rm -rf {} +
 "$tools/bin/python3" -m compileall -q -j0 --invalidation-mode unchecked-hash -s AppDir -p / \
   AppDir/app AppDir/python/lib/python3.12 >/dev/null
 ARCH="$arch" ./appimagetool --appimage-extract-and-run --no-appstream \
-  --runtime-file "runtime-$arch" AppDir "$out/Deckpass-$arch.AppImage"
+  --runtime-file "$runtime" AppDir "$out/$out_name-$arch.AppImage"

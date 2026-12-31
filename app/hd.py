@@ -15,6 +15,7 @@ import art
 import avatar
 import clock
 import daylight
+import wind
 import furniture
 from state import ITEMS, RUGS
 
@@ -25,6 +26,7 @@ LAYERS = ([f"floor_{n}" for n in art.FLOORS] + [f"wall_{n}" for n in art.WALLS]
           + [f"counter_{n}" for n in range(3)]
           + [f"curtain_{n}" for n, colour in art.CURTAINS.items() if colour] + ["gate", "chandelier", "vignette"])
 GOLD_D, GOLD_L = (150, 106, 60), (255, 214, 120)
+INK = avatar.INK
 LAMPS = {"amber": (255, 170, 70), "blue": (110, 170, 255), "pink": (255, 130, 190), "green": (110, 240, 130),
          "violet": (180, 120, 255), "white": (230, 232, 255), "red": (255, 90, 80), "aqua": (90, 240, 230)}
 _cache = {}
@@ -37,7 +39,7 @@ FWD = (0.0, _f[1] / _n, _f[2] / _n)
 UP = (0.0, FWD[2], -FWD[1])
 FOCAL = 640 / math.tan(math.radians(23))
 ZB = 12.0
-WIDE, TIGHT = 2.15, 2.0         # screen pixels per game pixel across: the cafe, and arrange mode
+WIDE, TIGHT = 2.15, 1.86        # screen pixels per game pixel across: the cafe, and arrange mode
 SIGN_LIFT = 44                  # the sign stands on the counter's edge, above the back row
 ROW_Z, ROW_Y, PER_Y = 6.7, 128, 2.6 / 90     # game row 128 stands this deep in the room
 CHANDELIER = [(719, 60), (672, 49), (607, 49), (560, 60), (559, 76), (605, 88), (674, 88), (720, 76)]
@@ -248,6 +250,19 @@ def candle():
     return ("candle",), make
 
 
+def bell():
+    """The little bell on every table, to call her with."""
+    def make():
+        s = surf(9, 9)
+        s.fill((112, 70, 42), (3, 0, 3, 3))                             # its handle
+        pygame.draw.ellipse(s, (240, 190, 70), (1, 2, 7, 8))
+        s.fill((240, 190, 70), (0, 6, 9, 2)); s.fill((255, 232, 150), (2, 3, 2, 3)); s.fill((190, 130, 50), (0, 7, 9, 1))
+        s.fill((0, 0, 0, 0), (0, 8, 9, 1)); s.fill((190, 130, 50), (4, 8, 1, 1))
+        return avatar.outlined(s)
+
+    return ("bell",), make
+
+
 def cup():
     def make():
         s = surf(9, 7)
@@ -261,7 +276,10 @@ def cup():
 def treat(n):
     def make():
         s = surf(12, 11)
-        if n == 0:
+        if n == 3:                      # a breakfast sandwich on its plate
+            s.fill((236, 224, 204), (0, 9, 12, 2)); s.fill((206, 148, 80), (2, 7, 8, 2)); s.fill((184, 74, 62), (2, 6, 8, 1))
+            s.fill((255, 200, 60), (1, 5, 10, 1)); s.fill((250, 248, 236), (2, 4, 8, 1)); s.fill((222, 164, 90), (2, 1, 8, 3))
+        elif n == 0:
             s.fill((236, 224, 204), (0, 9, 12, 2)); s.fill((214, 150, 96), (2, 5, 8, 4))
             s.fill((248, 228, 220), (2, 4, 8, 2)); s.fill((220, 60, 76), (5, 1, 3, 3))
         elif n == 1:
@@ -274,6 +292,14 @@ def treat(n):
         return avatar.outlined(s)
 
     return ("treat", n), make
+
+
+def served(item):
+    """What is put down for an order: a bake on its plate, or a cup."""
+    pastries = ["CAKE", "SCONE", "BROWNIE", "COOKIE", "SANDWICH"]
+    if item not in pastries:
+        return cup()
+    return treat(3 if item == "SANDWICH" else pastries.index(item) % 3)
 
 
 def leaves(s, rng, count, x0, x1, y0, y1):
@@ -390,6 +416,8 @@ BARISTA = {"skin": 1, "hair": 2, "colour": 2, "eyes": 0, "top": 7, "legs": 6, "h
 DOORMAN = {"skin": 2, "hair": 0, "colour": 1, "eyes": 1, "top": 2, "legs": 6, "hat": 0}
 STRANGER = {"skin": 1, "hair": 0, "colour": 0, "eyes": 0, "top": 6, "legs": 6, "hat": 0}
 DOORMAN_CAP, APRON = (58, 82, 110), (58, 138, 128)
+# the second one, who has the other half of the day
+DOORMEN = ((DOORMAN, DOORMAN_CAP), ({**DOORMAN, "skin": 4, "hair": 2, "eyes": 0}, (116, 46, 62)))
 WAITRESS = {"skin": 0, "hair": 1, "colour": 6, "eyes": 2, "top": 1, "legs": 6, "hat": 0}
 WAITRESS_APRON, CAT = (244, 236, 224), (190, 90, 140)
 
@@ -454,6 +482,7 @@ def piece_box(p, spread=TIGHT):
 
 SEAT = 1.2                      # how far the chairs stand from the middle of a table
 WAITING = [(-1.0 - n * 1.15, -.35, -1.45) for n in range(8)]
+QUEUE = 5                       # how many are drawn: a sixth would stand behind the CAMERA button
 STAFF_X = (-1.6, 1.7, -.4)
 
 
@@ -483,7 +512,13 @@ def sign_box():
 def curtains(s, styles):
     """Hung over the windows, after the rain."""
     if styles.get("curtains", "red") != "none":
-        s.blit(*layer(f"curtain_{styles.get('curtains', 'red')}"))
+        cloth, at = layer(f"curtain_{styles.get('curtains', 'red')}")
+        gust = wind.step()
+        if gust is None:
+            s.blit(cloth, at)
+        else:
+            moved, spare = wind.latest(cloth, gust)
+            s.blit(moved, (at[0] - spare, at[1]))
 
 
 def room(s, tick, styles):
@@ -511,8 +546,18 @@ def room(s, tick, styles):
         glow(s, sx, sy, 62, lamp, .85)
 
 
-def counter_things(s, styles, level, name, things=()):
+def case_box():
+    """Where the goods show on the painted counter's front."""
+    left, top = project(2.22, 1.12, 9.1)
+    right, foot = project(4.59, .02, 9.1)
+    return pygame.Rect(int(left) + 1, int(top) + 1, int(right - left) - 2, int(foot - top) - 2)
+
+
+def counter_things(s, styles, level, name, things=(), stock=None):
     s.blit(*layer(f"counter_{level}"))
+    if stock is not None and stock < 6:         # not yet stacked full
+        cut = made(("case", stock), lambda: pygame.image.load(str(FOLDERS[0] / f"case_{stock}.png")).convert_alpha())
+        s.blit(cut, case_box())
     for key in sorted(things, key=lambda k: -GEAR_AT[k][2]):
         x, y, z = GEAR_AT[key]
         if key == "blender" and level < 2:
@@ -528,13 +573,14 @@ def counter_things(s, styles, level, name, things=()):
     s.blit(board, (640 - board.get_width() // 2, round(top)))
 
 
-def finish(s, tick, styles):
+def finish(s, tick, styles, bright=1.0):
     """The chandelier, sparkles, dust, rain outside and darkened corners, over everything."""
     lamp = LAMPS[styles["lights"]]
-    glow(s, 640, 70, 230, lamp, .45)
+    if bright:
+        glow(s, 640, 70, 230, lamp, .45 * bright)
     s.blit(*layer("chandelier"))
-    for n, (x, y) in enumerate(CHANDELIER):
-        twinkle = .75 + .25 * math.sin(tick / 7 + n * 2)
+    for n, (x, y) in enumerate(CHANDELIER if bright else ()):
+        twinkle = (.75 + .25 * math.sin(tick / 7 + n * 2)) * bright
         glow(s, x, y, 24, lamp, twinkle)
         s.fill((255, 240, 200), (x - round(14 * twinkle), y, round(28 * twinkle), 1), special_flags=pygame.BLEND_RGB_ADD)
         s.fill((150, 130, 100), (x, y - round(9 * twinkle), 1, round(18 * twinkle)), special_flags=pygame.BLEND_RGB_ADD)
@@ -566,3 +612,22 @@ def dim(styles):
         return soft
 
     return made(("dim", tuple(sorted(styles.items())), clock.phase(), clock.season()), make)
+
+
+def handheld_mark():
+    """A little retro handheld that floats over someone you really met by passing."""
+    def make():
+        s = surf(19, 10)
+        s.fill(INK, (1, 0, 17, 10)); s.fill(INK, (0, 2, 19, 6))
+        s.fill((70, 74, 90), (1, 1, 17, 8))
+        s.fill((120, 220, 210), (6, 2, 7, 5)); s.fill((220, 250, 240), (7, 3, 2, 1))
+        s.fill(INK, (2, 3, 3, 1)); s.fill(INK, (3, 2, 1, 3))            # D-pad
+        s.fill((240, 120, 130), (15, 2, 1, 1)); s.fill((250, 210, 90), (14, 4, 1, 1))
+        s.set_at((3, 7), (170, 176, 190)); s.set_at((15, 7), (170, 176, 190))       # the sticks
+        return s
+    return ("handheld mark",), make
+
+
+def mark_over(s, sx, head, factor, tick):
+    """Bob it over a head; factor is screen pixels to one sprite pixel."""
+    stand(s, *handheld_mark(), sx, head - 3 - (tick // 8 % 2) * 2, max(2.0, factor))

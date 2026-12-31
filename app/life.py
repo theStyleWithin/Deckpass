@@ -9,6 +9,7 @@ import random
 FPS = 30
 SLOT = 6 * FPS                  # each person picks something new this often
 
+OWN = {}                        # someone with lines of their own
 NATURES = {
     "CHATTY": (["HI THERE!", "GUESS WHAT?", "SO ANYWAY...", "NICE HAT!"], ["heart", "note", "dots"]),
     "SLEEPY": (["SO COMFY...", "YAWN...", "FIVE MORE MINUTES", "WARM IN HERE"], ["zzz", "zzz", "dots"]),
@@ -35,7 +36,7 @@ def doing(person, tick, bring=""):
     """{"pose": figure options, "lift": pixels up, "emote": icon or None, "say": words or None}"""
     slot, into = _moment(person, tick)
     rng = random.Random(f"{person} {slot}")
-    lines, emotes = NATURES[nature(person)]
+    lines, emotes = OWN.get(person) or NATURES[nature(person)]
     out = {"pose": {}, "lift": 0, "emote": None, "say": None}
     pick = rng.random()
     active = into < SLOT * 2 // 3

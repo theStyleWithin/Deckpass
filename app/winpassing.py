@@ -5,6 +5,7 @@ and take the same three steps, so either can pass the other. Only ever imported 
 """
 import asyncio
 import sys
+import time
 import uuid
 
 from bleak import BleakClient, BleakScanner
@@ -79,7 +80,7 @@ class Helper(passcore.Passer):
         try:
             await self.bluetooth_ready()
         except Exception as e:
-            print(f"could not switch Bluetooth on: {type(e).__name__}: {e}", flush=True)
+            self.note(f"could not switch Bluetooth on: {type(e).__name__}: {e}")
 
     # ---- being found: our service ------------------------------------------
     def requested(self, handle):
@@ -91,7 +92,7 @@ class Helper(passcore.Passer):
                 try:
                     await handle(args.session.device_id.id, await args.get_request_async())
                 except Exception as e:      # a peer must never be able to stop the helper
-                    print(f"request failed: {type(e).__name__}: {e}", flush=True)
+                    self.note(f"request failed: {type(e).__name__}: {e}")
                 finally:
                     deferral.complete()
 
@@ -172,13 +173,14 @@ class Helper(passcore.Passer):
 
                 return await asyncio.wait_for(self.exchange(device.address, write, read), 60)
         except Exception as e:
-            print(f"pass failed: {type(e).__name__}: {e}", flush=True)
+            self.note(f"PASS = FALSE at step '{self.stage}': {type(e).__name__}: {e}")
             return False
 
     async def look(self):
-        for device in await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)),
-                                                  service_uuids=[SERVICE]):
+        found = await BleakScanner.discover(timeout=max(1.0, min(LOOK_FOR, TICK * 2)), service_uuids=[SERVICE])
+        for device in found:
             if self.due_again(device.address):
+                self.note("found another Deckpass nearby, connecting")
                 await self.met(device.address, lambda device=device: self.meet(device))
 
     def export(self):

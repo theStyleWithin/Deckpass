@@ -22,6 +22,7 @@ result is written down here, flags included, and the source is public.
 | AppImage `370b5f4e` | Cafe features only: constellations, passport stamps, decorating, the cast's reactions | **Clean** (reported by the tester; count not noted) |
 | AppImage `82234a41` | Cafe features only: the sticker passport, layer order behind the counter | **0/58** |
 | AppImage `03f1d288` | Controller mapping (adds SDL's controller list, a text file), playtest fixes, safer saving | 1/64: Microsoft `Trojan:Script/Wacatac.B!ml` |
+| AppImage `6e93f0be` | Cafe features only: solid furniture, pot shelves, album, names, stars, stickers (31 December) | 1/60: Microsoft `Trojan:Script/Wacatac.C!ml` |
 
 ## The final build (`03f1d288`)
 
@@ -44,6 +45,61 @@ made from the whole file is the likeliest explanation, though still not proof. *
 and treating the flag as a false positive.** It has not been reported to Microsoft. Game files were also checked
 against the source (all 172 match) and library files against their published checksums (the only ones that
 differ have the install folder written into them).
+
+## Side experiment: the game and DEBUG as two programs
+
+**The project author's solution**, proposed on 31 December 2026 while testing and investigating the triggers: build
+two AppImages, each with one job.
+
+- **Deckpass**, the game, with DEBUG mode's recording taken out.
+- **Deckpass Maintenance**, a separate tool for testing and research on passing. You run it beside the game, and it
+  records what passing does while you play.
+
+The question: does the game scan clean without DEBUG in it, and does the flag follow the tool? DEBUG has **not**
+been shown to be the cause, so this may well not clear it. Either answer narrows the search. Nothing is disguised:
+both programs are built from the source in this repository, and the game keeps one small, plain hook that tells the
+tool each step of a meeting and any crash, only while the tool is running. The radio report, the counting and the
+state watching are done by the tool itself, and the game saves no record.
+
+| File (start of SHA-256) | Result |
+|---|---|
+| Game without DEBUG `5e49aa54` | Not scanned yet |
+| Maintenance tool `95a1b48b` | Not scanned yet |
+| Game after the team fixes `7ef3a048` | Not scanned yet |
+| Maintenance tool after the team fixes `278454d8` | Not scanned yet |
+| Game after the Steam Deck finetuning `015ebecc` | 1/65: Microsoft `Trojan:Script/Wacatac.B!ml` |
+| Maintenance tool after the Steam Deck finetuning `f67112ab` | **0/65** |
+
+**First answer (31 December, scanned by the author):** the flag did not follow the tool. The research tool is
+clean and the game is still flagged without DEBUG's recording in it. So that recording code is not needed for the
+game to draw the flag. It does not say what is: the two files differ in much more than DEBUG (the game is three
+times the size and carries the passing helper, its libraries, the game code and the assets). The other rows were
+not scanned. **The author is keeping the two programs apart**, because it may help get to the bottom of this.
+
+**The art and music on their own** (from the flagged game `015ebecc`, packed as shipped, scanned by the author):
+
+| Part (start of SHA-256) | Result |
+|---|---|
+| Art `a53982db` | **0/63** |
+| Music and nature sounds `bdb5a8ad` | **0/65** |
+
+Neither draws the flag by itself. A scan of a part does not prove how the scanner judges the whole file.
+
+**Tidied build** (31 December): 105 files only a developer or compiler reads are left out, following rule 7, and
+the build is made in a neutral folder. This is housekeeping, not a change aimed at the scanner.
+
+| File (start of SHA-256) | Result |
+|---|---|
+| Game, tidied `62caf823` | **0/65** |
+| Maintenance tool, tidied `fe366263` | 1/65: Microsoft `Trojan:Script/Wacatac.C!ml` |
+
+**The flag moved.** The same tidy-up went into both. The game went from flagged to clean, and the tool, clean just
+before (`f67112ab`, 0/65), is now flagged, with no change to its code. That points to the scanner's guess changing
+with small changes to a file, not to something either program does. It is still not proof.
+
+**The game build for release is `62caf823`. Do not rebuild it** (the author's decision): a rebuild is a new file
+with its own result. It was built from the source at commit `3bf6cd6`; the version written inside it names the
+commit before, which lacks only the build-script tidy-up. Work on the tool goes on separately.
 
 ## What it shows
 

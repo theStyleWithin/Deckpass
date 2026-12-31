@@ -66,6 +66,12 @@ class View:
     def release(self):
         pass
 
+    def alt_tap(self, pos):
+        """The right mouse button."""
+
+    def wheel(self, dy):
+        """The mouse wheel."""
+
     def act(self, name, arg=None):
         pass
 

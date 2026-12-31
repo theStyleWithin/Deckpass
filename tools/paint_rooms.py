@@ -16,6 +16,8 @@ import pygame  # noqa: E402
 from scipy.ndimage import gaussian_filter  # noqa: E402
 
 import art  # noqa: E402
+import bakecase  # noqa: E402
+import hd  # noqa: E402
 
 OUT = ROOT / "assets" / "hd"
 SS = 2
@@ -309,7 +311,7 @@ def finish(shade_fn=None, floor=False):
     return np.clip((lit - .5) * 1.07 + .51, 0, 1), geo
 
 
-def save(name, rgb, alpha=None):
+def save(name, rgb, alpha=None, cut=None):
     """Shrink to the game's 1280x800 and write it."""
     a = np.ones((H, W)) if alpha is None else alpha.astype(float)
     pre = np.dstack([rgb * a[..., None], a])
@@ -320,7 +322,7 @@ def save(name, rgb, alpha=None):
     pygame.surfarray.pixels3d(s)[:] = (np.clip(out_c, 0, 1) * 255).astype(np.uint8).swapaxes(0, 1)
     if alpha is not None:
         pygame.surfarray.pixels_alpha(s)[:] = (np.clip(out_a, 0, 1) * 255).astype(np.uint8).swapaxes(0, 1)
-    pygame.image.save(s, str(OUT / f"{name}.png"))
+    pygame.image.save(s.subsurface(cut) if cut else s, str(OUT / f"{name}.png"))
     print(name)
 
 
@@ -462,11 +464,15 @@ def paint_curtain(name):
     save(f"curtain_{name}", rgb, geo)
 
 
-def paint_counter(level):
-    """The counter with what each upgrade puts on it."""
+def paint_counter(level, stock=bakecase.FULL):
+    """The counter with what each upgrade puts on it. Part stocked, only the case is kept."""
     reset()
     front = planks(200, 30, (110, 66, 42), 30, 20)
     front[:3, :, :3] = (208, 156, 72); front[-4:, :, :3] = (50, 30, 24)
+    # the bakery case: the right-hand end of the front, painted finer than the planks
+    front = front.repeat(2, axis=0).repeat(2, axis=1)
+    goods = pygame.transform.scale(bakecase.picture(stock).subsurface((0, 8, bakecase.WIDE, bakecase.HIGH - 8)), (104, 54))
+    front[6:, -104:, :3] = pygame.surfarray.array3d(goods).swapaxes(0, 1)
     box(-4.6, 4.6, 0, 1.25, 9.1, 10.0, front, planks(200, 16, (168, 112, 66), 8, 40), solid((86, 52, 34)))
     case = solid((238, 200, 130), 70, 22, 3)
     for i, x in enumerate(range(5, 62, 11)):
@@ -480,7 +486,7 @@ def paint_counter(level):
         box(x, x + .2, 1.55, 1.75, 9.4, 9.45, solid((60, 40, 40)), solid((60, 40, 40)), solid((60, 40, 40)))
 
     # stools
-    for x in (-3.5, -2.0, 2.0, 3.5):
+    for x in (-3.5, -2.0, 1.45):            # none in front of the bakery case
         cylinder(x, 8.55, 0, .6, .09, solid((86, 66, 50)), disc((86, 66, 50), (60, 44, 34), 12, False), 6)
         cylinder(x, 8.55, .6, .75, .36, solid((150, 52, 60)), disc((186, 72, 74), (208, 156, 72), 20, False), 10)
 
@@ -490,7 +496,10 @@ def paint_counter(level):
         box(3.45, 4.35, 1.25, 2.1, 9.45, 9.95, brass, top, solid((150, 108, 50)))
         box(3.75, 4.05, 1.55, 1.75, 9.4, 9.45, solid((60, 40, 40)), solid((60, 40, 40)), solid((60, 40, 40)))
     rgb, geo = finish()
-    save(f"counter_{level}", rgb, geo)
+    if stock < bakecase.FULL:
+        save(f"case_{stock}", rgb, geo, cut=hd.case_box())
+    else:
+        save(f"counter_{level}", rgb, geo)
 
 
 def paint_gate():
@@ -577,6 +586,7 @@ def main():
             **{f"wall_{n}": (lambda n=n: paint_wall(n)) for n in WALLS},
             **{f"curtain_{n}": (lambda n=n: paint_curtain(n)) for n, c in art.CURTAINS.items() if c},
             **{f"counter_{n}": (lambda n=n: paint_counter(n)) for n in range(3)},
+            **{f"case_{n}": (lambda n=n: paint_counter(0, n)) for n in range(bakecase.FULL)},
             "gate": paint_gate, "chandelier": paint_chandelier, "vignette": paint_vignette}
     for name, job in jobs.items():
         if len(sys.argv) < 2 or name in sys.argv[1:]:

@@ -46,7 +46,7 @@ class DayScreen(View):
         elif name == "minute":
             self.minute = (self.minute + arg) % 60
         elif name == "page":
-            self.page += 1
+            self.page += arg or 1
         elif name == "remove":
             try:
                 plans.remove(app.folder, arg)
@@ -69,6 +69,8 @@ class DayScreen(View):
     def press(self, button):
         if button in ("b", "start"):
             self.act("back")
+        elif button in ("l", "r"):
+            self.act("page", 1 if button == "r" else -1)
         else:
             View.press(self, button)
 

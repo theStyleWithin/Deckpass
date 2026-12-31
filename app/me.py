@@ -27,7 +27,8 @@ def blank():
     return {"version": 1, "done": False, "name": "", "status": "", "cafe": "", "device": True, "os": True, "hide_machine": False, "picture": "pet",
             "shared": [], "favorites": [], "child": False, "pin": None, "blurred": False, "hide_status": False,
             "hide_names": False, "lock_sharing": True, "approve": False,
-            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": [], "before_child": {}, "role": "adult", "avatar": {}, "hide_parent": False, "simulated": False, "share_cafe": False, "cheats_ok": False, "punch_ok": False}
+            "passing": "always", "hours": [15, 19], "blocked": [], "blocked_games": [], "before_child": {}, "role": "adult", "avatar": {}, "hide_parent": False, "simulated": False, "share_cafe": False, "share_record": False, "share_pots": False, "cheats_ok": False, "punch_ok": False,
+            "rough": True}       # punching, lifting, throwing and smashing: anyone may switch it off
 
 
 class Me:

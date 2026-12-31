@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Deckpass: pass people, and they visit your Cafe Deckadia."""
 import argparse
+import datetime
 import array
+import math
 import io
 import os
 import random
@@ -15,8 +17,13 @@ from pathlib import Path
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 # never pop up Steam's keyboard by ourselves; Steam + X still opens it
 os.environ.setdefault("SDL_ENABLE_SCREEN_KEYBOARD", "0")
+# buttons by where they are, not what is printed on them: press() swaps A and B for Nintendo pads itself
+os.environ.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
 # Windows handhelds scale their screens by 150% or more: draw real pixels, or everything is blurred
 os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
+# mappings for pads SDL does not know by itself, so any pad's buttons sit in the same places
+os.environ.setdefault("SDL_GAMECONTROLLERCONFIG_FILE",
+                      os.path.join(os.path.dirname(os.path.abspath(__file__)), "gamecontrollerdb.txt"))
 import pygame  # noqa: E402
 from pygame._sdl2 import controller  # noqa: E402
 
@@ -26,17 +33,27 @@ import backup  # noqa: E402
 import floor  # noqa: E402
 import antics  # noqa: E402
 import calendar_screen  # noqa: E402
+import chef  # noqa: E402
 import clock  # noqa: E402
 import day_screen  # noqa: E402
+import dimmer  # noqa: E402
 import plans  # noqa: E402
+import pottery  # noqa: E402
 import punch  # noqa: E402
 import hd  # noqa: E402
+import kitchen_layout  # noqa: E402
+import nature  # noqa: E402
 import pads  # noqa: E402
+import pat  # noqa: E402
+import payroll  # noqa: E402
 import plugins  # noqa: E402
 import simulate  # noqa: E402
 import service  # noqa: E402
 from art import CREAM, GOLD, INK, W, H, center, rect  # noqa: E402
-from cafe_screens import BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen  # noqa: E402
+import cafe_screens
+from porch_arrange import PorchArrange
+from cafe_screens import (BackupScreen, ArrangeScreen, BookScreen, CafeScreen, CardScreen, LayoutScreen,  # noqa: E402
+                          SettingsMenu, LightsScreen)
 from guests import Guests, ordinal, seating  # noqa: E402
 import card  # noqa: E402
 import family  # noqa: E402
@@ -44,15 +61,21 @@ import games  # noqa: E402
 import playtime  # noqa: E402
 import hardware  # noqa: E402
 import recipes  # noqa: E402
+import shifts  # noqa: E402
+import townsfolk  # noqa: E402
 from library import Library  # noqa: E402
 from player import MUSIC, Player  # noqa: E402
 from player_screen import PlayerScreen  # noqa: E402
 from family_screens import FamilyScreen, PickerScreen  # noqa: E402
 from wardrobe import WardrobeScreen  # noqa: E402
 from roam import RoamScreen  # noqa: E402
+from porch import PorchScreen
+from porch_sky import StarScreen
 from setup_screens import Screens  # noqa: E402
 import boss  # noqa: E402
 import state  # noqa: E402
+import trackpad  # noqa: E402
+import watch  # noqa: E402
 import traylink  # noqa: E402
 from state import Cafe  # noqa: E402
 from store import data_dir, read_json, single_instance, write_json  # noqa: E402
@@ -61,7 +84,7 @@ SALE_EVERY = 45      # seconds between purchases by each seated visitor
 SCENE = 120          # frames the doorman takes to see someone off
 SMOOTH_LIMIT = 0.02  # seconds; a device slower than this at smoothing gets plain scaling
 REPEAT_WAIT, REPEAT_EVERY = 0.45, 0.13
-STICK_ON, STICK_OFF = 0.6, 0.35      # how far to push, and how far to let go
+STICK_ON, STICK_OFF = 0.6, 0.5       # how far to push, and how far to let go
 SAME_PRESS = 0.15                    # one press reported twice arrives within this many seconds
 DEMO_NAMES = ["RAINYDAY77", "MOSSY CAT", "NIGHT OWL", "PIXEL PIP", "TEA LEAF", "SOFT RESET",
               "LOW BATTERY", "SIDE QUEST", "HALF HEART", "SAVE POINT", "COZY CRAB", "LATE TRAIN"]
@@ -79,7 +102,8 @@ def demo_visitor(n):
             "last": games[0] if sharing else "", "fav": games[1:2] if sharing else [],
             "most": games if sharing else [],
             "device": rng.choice(hardware.DEVICES), "os": rng.choice(["SteamOS", "Bazzite", "CachyOS", "Arch"]),
-            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng)}
+            "bring": rng.choice(recipes.INGREDIENTS), "cafe": state.made_up(rng),
+            "record": [rng.randrange(n) for n in (30, 60, 25, 9, 80)]}
 
 
 def rain_sound():
@@ -103,6 +127,8 @@ class App:
         self.in_tray, self.noted_window = False, 0.0
         self.told_tray = (0.0, None)
         self.rain_channel, self.quiet = None, False
+        self.falls_sound, self.falls_channel, self.falls_loud = None, None, 0.0
+        self.wild, self.wild_sounds = {}, {}                # sounds of nature playing, and loaded
         self.hail = boss.Hail()
         traylink.cafe_gone(folder)          # nothing left over from last time
         # the demo keeps its own cafe, so it never touches the real one
@@ -121,6 +147,9 @@ class App:
             mixer = False
         pygame.init()
         controller.init()
+        self.trackpad, self.pointer, self.pointed = trackpad.Pad() if pads.on_steam_deck() else None, None, 0.0
+        self.system_moved = -10.0       # when the system's own pointer last did something
+        self.pad_press = None           # where our trackpad press began, until it is let go
         # as last chosen: full screen unless told otherwise. --windowed wins for this run only
         saved = read_json(self.root / "display.json", {}).get("mode")
         self.display_mode = "windowed" if windowed else saved if saved in DISPLAY_MODES else "fullscreen"
@@ -144,9 +173,12 @@ class App:
         self.tick = 0
         self.running = True
         self.held_way, self.repeat = None, 0.0
-        self.stick_way, self.heard = None, {}
+        self.pulled = set()                     # triggers that are in
+        self.stick_way, self.stick_pad, self.heard = None, None, {}
         self.helper_state, self.checked = "", 0.0
         self.sound_ok = mixer and pygame.mixer.get_init() is not None
+        if self.sound_ok:
+            pygame.mixer.set_num_channels(16)       # room for nature alongside the falls and the knocks
         if self.sound_ok:
             self.rain = rain_sound()
             self.rain_channel = self.rain.play(loops=-1)
@@ -166,13 +198,13 @@ class App:
             self.say("BACKUP IMPORTED")
 
     # ---- backups -------------------------------------------------------------
-    def open_backup(self):
+    def open_backup(self, back=None):
         """Export and import. Never from a child's cafe, and behind a PIN where there is one."""
         if backup.is_child(self.me):
             return
 
         def show():
-            self.screen = BackupScreen(self, self.home)
+            self.screen = BackupScreen(self, back or self.home)
 
         if self.me.data["role"] != "parent" and family.children(self.root):
             return self.ask_parent(show, "A PARENT'S PIN")
@@ -303,6 +335,7 @@ class App:
         """Load one person's save: their cafe, visitors, settings and music."""
         self.hail.expect()
         self.profile, self.folder = pid, family.folder_of(self.root, pid)
+        self.chess_table = None                 # the next person gets their own board
         self.cafe = Cafe(self.folder / "cafe.json")
         self.data = self.cafe.data
         self.me = family.open_me(self.root, pid)
@@ -321,7 +354,12 @@ class App:
         self.found, self.noted = None, -60.0
         self.sales = 0.0
         self.floor, self.floor_clock = floor.Floor(), 0     # who is walking in and being served
+        self.chef = chef.Chef()     # the pastry chef's routine, wherever you are looking
+        self.shift = shifts.Shifts()        # which of the two doormen is on
+        self.town = townsfolk.Town()        # the built-in visitors
+        self.patting = self.patted = self.purring = None    # head pats: [since, answer], the last one, the sound
         self.antics = antics.Antics()                       # who the player is dangling
+        self.antics.can_lift = self.punching_allowed
         self.brawl = punch.Brawl()                          # who has just been punched
         self.my_seat = None                                 # the chair you are sitting in
         self.noted = -60.0                                  # when the calendar last looked for a game
@@ -424,6 +462,7 @@ class App:
         if not self.chosen or time.monotonic() - self.reminded < 5:
             return
         self.reminded = time.monotonic()
+        self.call_auction()
         try:
             now = plans.due(self.folder)
         except OSError:
@@ -433,6 +472,19 @@ class App:
             self.news.append(f"PLAN: {day_screen.printable(plan['text'])}"[:44])
             self.play_chime()
             awards.pop_up(words, "Deckpass reminder")
+
+    def call_auction(self):
+        """An in-game event: tell a potter, once, on the morning of their auction day."""
+        data, today = self.cafe.data["pottery"], datetime.date(*clock.now()[:3])
+        if not data["pots"] or pottery.next_auction(data, today) != today \
+                or getattr(self, "auction_told", None) == (today, self.folder):
+            return
+        self.auction_told = (today, self.folder)
+        crated = any(p["where"] == "crate" for p in data["pots"])
+        words = "IT IS AUCTION DAY!" + (" POTTERY, THEN AUCTION" if crated else " CRATE A POT TO SELL")
+        self.news.append(words[:44])
+        self.play_chime()
+        awards.pop_up(words, "Deckpass event")
 
     def ask_parent(self, then, prompt=None):
         self.ask(family.gatekeeper(self.root), then, prompt)
@@ -467,12 +519,24 @@ class App:
         if not pid:
             return
         if role == "child":
-            family.new_child(self.root, pid)
+            try:
+                family.new_child(self.root, pid)
+            except OSError:         # never leave a child's profile without its locks
+                try:
+                    family.remove(self.root, pid)
+                except OSError:
+                    pass
+                return self.say("COULD NOT SAVE")
         self.enter(pid)
         self.adding = pid
         family.set_active(self.root, before)        # passing stays on whoever last played
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
+        if self.save_me():      # says "not finished", so quitting here leaves nothing behind
+            try:
+                (family.folder_of(self.root, pid) / family.NEW).touch()
+            except OSError:
+                self.say("COULD NOT SAVE")
         self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon,
                                wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
@@ -482,7 +546,10 @@ class App:
         pid, self.adding = self.adding, None
         self.chosen = False
         self.cancel_keyboard()
-        family.remove(self.root, pid)
+        try:
+            family.remove(self.root, pid)
+        except OSError:                 # a full disk: the half-made profile waits for a later start
+            pass
         self.open_profile(family.load(self.root)["active"])
         self.chosen = False
         self.screen = PickerScreen(self)
@@ -523,10 +590,14 @@ class App:
             self.running = False
         elif name == "roam" and self.hd_on():
             self.screen = RoamScreen(self, self.screen)
+            self.screen.mayhem.held = pottery.carried(self.cafe.data["pottery"])     # as you left off
+            self.screen.resume()
         elif name == "wardrobe":
             self.screen = WardrobeScreen(self, self.screen)
         elif name == "me":
             self.open_setup()
+        elif name == "settings":
+            self.screen = SettingsMenu(self, self.screen)
         elif name == "parents":
             self.open_setup("parents")
         elif name == "family":
@@ -544,9 +615,12 @@ class App:
         elif name == "calendar":
             self.screen = calendar_screen.CalendarScreen(self, self.screen)
         elif name == "music":
-            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player)
+            self.screens = PlayerScreen(self.player, self.data, self.volume, self.close_player, self.button_name)
         elif name == "book":
             self.screen = BookScreen(self, self.screen)
+        elif name == "card" and arg in townsfolk.PEOPLE:
+            person = townsfolk.PEOPLE[arg]
+            self.say(f"{person['name']}: {person['lines'][self.tick // 90 % len(person['lines'])]}")
         elif name == "card" and self.guest(arg):
             self.screen = CardScreen(self, arg, self.screen)
         elif name == "greet":
@@ -557,16 +631,15 @@ class App:
             self.screen = LayoutScreen(self, self.screen)
         elif name == "demo" and self.demo:
             self.add_demo_visitor()
+        elif name == "dim":
+            self.screen = LightsScreen(self, self.screen)
         elif name == "look":
             self.data["look"] = "classic" if self.data["look"] == "hd" else "hd"
             art.HD = self.hd_on()
             self.save()
         elif name == "padtype":
-            kinds = list(pads.TITLES)
-            d = self.data
-            d["pad"] = kinds[(kinds.index(d["pad"]) + 1) % len(kinds)] if d["pad"] in kinds else "auto"
-            self.say("BUTTONS: " + pads.TITLES[d["pad"]])
-            self.save()
+            import cafe_screens
+            self.screen = cafe_screens.ControllerScreen(self, self.screen)
 
     # ---- you, as others see you --------------------------------------------
     def my_picture(self):
@@ -628,6 +701,8 @@ class App:
 
     def sitting(self, seats):
         away = {g["id"] for g in self.staff() + self.guests.at_gate()}
+        if self.hd_on():                    # pretend visitors are the cast: they come and go as townsfolk
+            away |= {g["id"] for g in self.everyone() if g.get("simulated")}
         there = seating([g for g in self.everyone() if g["id"] not in away], seats)
         mine = self.my_seat
         if mine is not None and mine in there:          # you have that chair: they take another
@@ -635,6 +710,8 @@ class App:
             moved = there.pop(mine)
             if free is not None:
                 there[free] = moved
+        if self.hd_on():                    # townsfolk take only what is left
+            there.update(self.town.seated(there, seats, mine, {n for n in range(seats) if self.cafe.blocker(n)}))
         return there
 
     # ---- the gate -------------------------------------------------------------
@@ -674,8 +751,22 @@ class App:
 
     def come_in(self, g):
         """Past the doorman: they walk to a seat and the waitress takes their order."""
+        if g.get("simulated"):
+            key = simulate.townsperson(g["id"])
+            if key and self.hd_on() and key not in self.town.inside and len(self.town.inside) < townsfolk.INDOORS:
+                self.town.outside.pop(key, None)
+                self.town.inside[key] = {"since": self.floor_clock, "seat": None}
+                self.floor.arrive(key, g["count"], self.floor_clock)
+                self.floor.wants[key] = townsfolk.PEOPLE[key]["order"]
+            return
+        self.town.quiet = self.floor_clock
         if self.hd_on():
             self.floor.arrive(g["id"], g["count"], self.floor_clock)
+
+    def met(self, person):
+        """Is this someone real, met by passing? Not a pretend visitor or one of the townsfolk."""
+        g = self.guest(person)
+        return bool(g and not g.get("simulated"))
 
     def chairs(self):
         """{person: where their chair is}, for everyone who has one."""
@@ -691,6 +782,7 @@ class App:
     def effects(self):
         """Tell the clock which of the calendar's effects this person has switched off."""
         clock.off = set(self.cafe.data["effects_off"])
+        clock.set_fast(self.cafe.data["fast_time"])
 
     def note_game(self, force=False):
         """Put the game being played today on the calendar. One a day, the latest; never a blocked one.
@@ -738,6 +830,22 @@ class App:
         self.my_seat = None
         self.floor.cancel(floor.YOU)
 
+    def pat_her(self):
+        """A click on the waitress: a head pat. Holding still lifts her instead."""
+        if self.patting and self.tick - self.patting[0] < pat.AGAIN:
+            return
+        self.patted = pat.pick(self.patted)
+        self.patting = [self.tick, self.patted]
+        self.purr()
+
+    def purr(self):
+        if self.sound_ok and awards.sound_on(self.root):
+            if self.purring is None:
+                freq, _, channels = pygame.mixer.get_init()
+                self.purring = pygame.mixer.Sound(buffer=pat.purr(freq, channels).tobytes())
+            self.purring.stop()
+            self.purring.play()
+
     def goof_about(self):
         """Lifting people works only with the painted cafe in view; anything else puts them back."""
         if self.hd_on() and self.chosen and not self.screens and self.screen is self.home:
@@ -759,11 +867,25 @@ class App:
         """Service goes on while the cafe is in view, and waits while a menu is open."""
         if not self.hd_on():
             self.floor.clear()
+            self.town.clear()
         elif self.chosen and not self.screens and (
                 self.screen is self.home or isinstance(self.screen, RoamScreen) and not self.screen.guest):
             self.floor_clock += 1
             self.floor.pace = 3 if self.cafe.cheat("turbo") else 1
+            seats = len(self.cafe.seats())
+            taken = set(self.sitting(seats)) | ({self.my_seat} - {None})
+            blocked = {n: self.cafe.blocker(n) for n in range(seats) if n not in taken}
+            free = sum(1 for q in blocked.values() if not q)
+            in_the_way = next((((self.cafe.pieces[self.cafe.seats()[n][0]]["x"] + self.cafe.seats()[n][1] * 36,
+                                 q["y"] + 26), q["kind"]) for n, q in blocked.items() if q), None)
+            townsfolk.remember(self.cafe.data["pottery"]["fans"], datetime.date(*clock.now()[:3]))
+            self.town.step(self.floor_clock, self.floor, free,
+                           [g for g in self.guests.at_gate() if not g.get("simulated")], self.chairs, in_the_way)
             self.floor.step(self.floor_clock, self.chairs())
+            self.shift.step()
+            roam = self.screen if isinstance(self.screen, RoamScreen) else None
+            if not (chef.KEY in self.brawl.hurt or roam and chef.KEY in roam.bonked):
+                self.chef.step(self.floor.pace, kitchen_layout.of(self.cafe.data)["spots"])
 
     # ---- recipes and passport --------------------------------------------------
     def jar(self):
@@ -813,11 +935,13 @@ class App:
         if not new:
             return
         d["awards"] += new
+        tip = sum(map(awards.pays, new))
+        d["wallet"] += tip
         for k in new:
             for a in self.addons:
                 a.emit("award", k, awards.TITLES[k])
         words = awards.TITLES[new[0]] if len(new) == 1 else f"{len(new)} ACHIEVEMENTS"
-        self.news.append(f"UNLOCKED: {words}")
+        self.news.append(f"UNLOCKED: {words}. +{tip} TO YOUR WALLET")
         if d["notify"]:
             self.play_chime()
             awards.pop_up(words.capitalize())
@@ -845,22 +969,26 @@ class App:
         me = self.me.data
         return me.get("role") == "child" or bool(me.get("child"))
 
-    def punching_allowed(self):
+    def rough_permitted(self):
         """Grown-ups always; a child only if a parent said so."""
         me = self.me.data
-        if not me["done"]:
-            return False
         return me["punch_ok"] or (me.get("role") != "child" and not me.get("child"))
 
+    def punching_allowed(self):
+        """Punching, lifting, throwing and smashing: permitted, and not switched off."""
+        return self.me.data["done"] and self.me.data["rough"] and self.rough_permitted()
+
     def pretend_visitor(self):
-        """One made-up visitor at the gate, from the game's own lists. False if there is nobody new."""
+        """One of the cast drops by; the doorman waves them straight in. False if there is nobody new."""
         data = simulate.next_visitor(list(self.guests.all.values()), time.strftime("%Y-%m-%d"),
                                      self.me.blocked_ids())
         if not data or data["id"] in self.me.blocked_ids():
             return False
         g, counted = self.guests.meet(data)
-        g.update(simulated=True, revealed=True, approved=True)
+        g.update(simulated=True, revealed=True, approved=True, waiting=False)   # not real: no gate for them
         self.save_guests()
+        self.come_in(g)
+        self.settle([g])
         self.announce(g, counted)
         if counted and self.data["notify"]:
             self.play_chime()
@@ -942,7 +1070,9 @@ class App:
         self.guests.forget(guest_id)
         self.save_guests()
         self.turn_away()
-        self.say("BLOCKED. UNBLOCK IN PARENT CONTROLS")
+        d = self.me.data
+        away = d["hide_parent"] and d["role"] == "adult" and not d["child"]       # as the PARENT tab is
+        self.say("BLOCKED. TO UNDO, SHOW PARENT IN PROFILE" if away else "BLOCKED. UNBLOCK IN PARENT CONTROLS")
 
     def collect(self):
         """Seat anyone the passing helper has brought in."""
@@ -952,6 +1082,7 @@ class App:
             return
         self.turn_away(turned)
         for g, counted in met:
+            watch.say("game", "a visitor arrived at the cafe" + ("" if counted else " (already counted)"))
             self.announce(g, counted)
 
     def announce(self, g, counted):
@@ -962,12 +1093,14 @@ class App:
             who = "".join(c if c in art.FONT else "?" for c in name) if name else "A REGULAR"
             self.news.append(f"{who} IS BACK! {ordinal(g['count'])} VISIT")
         else:
-            self.news.append("SOMEONE IS AT THE GATE")
+            self.news.append(f"{name} DROPPED BY" if g.get("simulated") and name else "SOMEONE IS AT THE GATE")
         del self.news[:-4]
         for a in self.addons:
             a.emit("visitor", {"name": name, "visits": g["count"], "device": g.get("device", "")})
 
     def add_demo_visitor(self):
+        if not self.cafe.seats():               # every table stored: nowhere to put anyone
+            return self.turn_away()
         n = self.demo_next
         self.demo_next += 1
         if n >= len(self.cafe.seats()):
@@ -985,6 +1118,53 @@ class App:
         if counted and self.data["notify"]:
             self.play_chime()
 
+    def waterfall(self):
+        """Out on the patio you can hear the falls. Step indoors, or away, and it fades out."""
+        at = self.screen.back if isinstance(self.screen, StarScreen) else self.screen     # you, on the patio
+        here = ((isinstance(at, PorchScreen) or type(at).__name__ == "PotteryScreen") and not self.screens and not self.quiet
+                and not (self.hidden or self.in_tray))
+        if not self.sound_ok:
+            return
+        heard = here and awards.sound_on(self.root)
+        want = .55 if heard and self.data["falls"] else 0.0
+        self.nature(heard and self.data["nature"])
+        self.falls_loud += max(-.03, min(.012, want - self.falls_loud))
+        if self.falls_loud <= 0:
+            self.falls_loud = 0.0
+            if self.falls_channel:
+                self.falls_channel.stop()
+                self.falls_channel = None
+            return
+        if not self.falls_channel:
+            if self.falls_sound is None:
+                self.falls_sound = pygame.mixer.Sound(str(hd.FOLDERS[0] / "waterfall.ogg"))
+            self.falls_channel = self.falls_sound.play(loops=-1)
+        if self.falls_channel:
+            # it comes from where the falls are in the view, and swells a little toward the railing
+            near = 1.0 - .25 * min(1.0, max(0.0, (at.z - 200) / 200)) if here else .75
+            turn = math.sin(getattr(at, "yaw", 0.0) + .5) if here else 0.0
+            loud = self.falls_loud * near
+            self.falls_channel.set_volume(loud * (1 + .35 * min(0, -turn)), loud * (1 - .35 * max(0, turn)))
+
+    def nature(self, out_there):
+        """Birds, crickets, frogs and weather, by the hour and season; each fades in and out."""
+        wanted = nature.mix(clock.phase(), clock.season()) if out_there else {}
+        for name in list(self.wild) + [n for n in wanted if n not in self.wild]:
+            channel, loud = self.wild.get(name, (None, 0.0))
+            loud += max(-.02, min(.008, wanted.get(name, 0.0) - loud))
+            if loud <= 0:
+                if channel:
+                    channel.stop()
+                self.wild.pop(name, None)
+                continue
+            if not channel:
+                if name not in self.wild_sounds:
+                    self.wild_sounds[name] = pygame.mixer.Sound(str(hd.FOLDERS[0] / f"nature_{name}.ogg"))
+                channel = self.wild_sounds[name].play(loops=-1)
+            if channel:
+                channel.set_volume(loud)
+            self.wild[name] = channel, loud
+
     # ---- sound and saving ---------------------------------------------------
     def volume(self):
         if self.sound_ok:
@@ -1000,6 +1180,15 @@ class App:
         if not self.cafe.save():
             self.say("COULD NOT SAVE")
 
+    def save_me(self):
+        """Save the profile. False, with a message, if the disk will not take it."""
+        try:
+            self.me.save()
+        except OSError:
+            self.say("COULD NOT SAVE")
+            return False
+        return True
+
     # ---- input --------------------------------------------------------------
     def target(self):
         return self.screens or self.screen
@@ -1014,11 +1203,48 @@ class App:
         return pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, self.last_used,
                            self.handheld)
 
+    def behaves_nintendo(self):
+        kind = self.pad_kind()
+        if kind == "keyboard" and self.pads:        # a key was tapped: the pad is still the pad
+            names = [p.name for p in self.pads.values()]
+            kind = pads.choose(self.data["pad"], self.is_deck, self.is_docked, names, None, self.handheld)
+        return pads.nintendo_like(self.data["layout"], kind)
+
     def press(self, button):
-        """button: a b x y l r start back ls rs (positions, not labels)."""
-        if self.pad_kind() == "nintendo":
-            button = {"a": "b", "b": "a"}.get(button, button)   # confirm is on the right
-        self.target().press(button)
+        """A controller button: a b x y l r start back ls rs (positions, not labels). Keys do not come here."""
+        self.target().press(pads.action_of(button, self.data["binds"], self.behaves_nintendo()))
+
+    eat_space = -1.0
+
+    def button_name(self, action):
+        """What is printed on the button, on the controller you hold, that does this."""
+        kind = self.pad_kind()
+        if action in ("lt", "rt"):              # the triggers: a keyboard has none
+            names = {"xbox": ("LT", "RT"), "nintendo": ("ZL", "ZR")}.get(kind, ("L2", "R2"))
+            return names[action == "rt"]
+        if kind == "keyboard":
+            return {"a": "ENTER", "b": "ESC", "x": "X", "y": "Y", "l": "Q", "r": "E", "start": "TAB"}[action]
+        place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
+        return dict(zip(pads.BUTTONS, (*pads.LABELS[kind], pads.START.get(kind, "START"))))[place]
+
+    def held(self, action):
+        """Is a controller button that does this being held down?"""
+        place = pads.place_of(action, self.data["binds"], self.behaves_nintendo())
+        raw = next((raw for raw, name in self.BUTTONS.items() if name == place), None)
+        return raw is not None and any(pad.get_button(raw) for pad in self.pads.values())
+
+    def trigger(self, event):
+        """One press for each pull of a trigger, on the screens that use them: the pottery."""
+        name = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "lt", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "rt"}.get(event.axis)
+        if not name:
+            return
+        which = (event.instance_id, name)
+        if event.value < 8000:
+            self.pulled.discard(which)          # let well back before it counts again
+        elif event.value > 16000 and which not in self.pulled:
+            self.pulled.add(which)
+            if type(self.target()).__name__ == "PotteryScreen" and self.first_report(name, event.instance_id):
+                self.target().press(name)
 
     def direction(self, dx, dy):
         self.target().move(dx, dy)
@@ -1055,13 +1281,16 @@ class App:
         return True
 
     CONTROLS = (pygame.KEYDOWN, pygame.TEXTINPUT, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION,
-                pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP, pygame.CONTROLLERAXISMOTION)
+                pygame.MOUSEWHEEL, pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP, pygame.CONTROLLERAXISMOTION)
 
     def handle(self, event):
         if self.in_tray and event.type in self.CONTROLS:
             return                          # put away: a pad in another game must not play the cafe
         if event.type == pygame.QUIT:
             self.running = False
+        elif event.type == pygame.JOYDEVICEADDED:       # SDL sends no controller event for a pad it cannot map
+            if not controller.is_controller(event.device_index):
+                self.say("THAT CONTROLLER IS NOT RECOGNISED")
         elif event.type == pygame.CONTROLLERDEVICEADDED:
             self.open_pad(event.device_index)
             self.is_docked = pads.docked()
@@ -1069,6 +1298,11 @@ class App:
             self.pads.pop(event.instance_id, None)
             self.last_used = None
             self.is_docked = pads.docked()
+        elif event.type == pygame.CONTROLLERAXISMOTION:
+            if abs(event.value) > 16000:
+                pad = self.pads.get(event.instance_id)      # either stick or a trigger: show this pad's names
+                self.last_used = pad.name if pad else self.last_used
+            self.trigger(event)
         elif event.type == pygame.CONTROLLERBUTTONDOWN:
             pad = self.pads.get(event.instance_id)
             self.last_used = pad.name if pad else self.last_used
@@ -1078,20 +1312,42 @@ class App:
                     self.direction(*way)
             elif event.button in self.BUTTONS:
                 button = self.BUTTONS[event.button]
-                if self.first_report(button, event.instance_id):
+                listening = isinstance(self.screen, cafe_screens.ControllerScreen) and self.screen.waiting
+                if not self.first_report(button, event.instance_id):
+                    pass
+                elif listening and button in pads.BUTTONS and not self.screens:
+                    self.screen.captured(button)        # CONTROLLER is listening for the new button
+                else:
                     self.press(button)
         elif event.type == pygame.TEXTINPUT:
-            if self.screens and isinstance(self.screens, Screens) and self.screens.typing:
+            if event.text == " " and time.monotonic() - self.eat_space < .1:
+                self.eat_space = -1.0
+            elif self.screens and isinstance(self.screens, Screens) and self.screens.typing:
                 self.last_used = "keyboard"
                 self.screens.outside_text(event.text)
+            elif not self.screens and getattr(self.screen, "typing", False):
+                self.last_used = "keyboard"
+                self.screen.outside_text(event.text)        # naming a pot
         elif event.type == pygame.KEYDOWN:
             self.last_used = "keyboard"
             typing = getattr(self.screens, "typing", None)
+            naming = not self.screens and getattr(self.screen, "typing", False)
             what = self.ARROWS.get(event.key) or self.KEYS.get(event.key)
+            aimed = typing and self.screens.aimed and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+            if event.key == pygame.K_SPACE and (aimed or not (typing or naming)):
+                self.eat_space = time.monotonic()       # its letter follows: it was a press, not a space
             if what and not self.first_report(what, "keys"):
                 pass
+            elif aimed:
+                self.screens.external = False
+                self.screens.press("a")
             elif event.key in self.ARROWS:
                 self.direction(*self.ARROWS[event.key])
+            elif naming:
+                edit = {pygame.K_BACKSPACE: "delete", pygame.K_RETURN: "typed",
+                        pygame.K_KP_ENTER: "typed", pygame.K_ESCAPE: "cancel"}.get(event.key)
+                if edit:
+                    self.screen.type_key(edit)
             elif typing:
                 # letters arrive as TEXTINPUT; only editing keys are handled here
                 edit = {pygame.K_BACKSPACE: "delete", pygame.K_RETURN: "typed",
@@ -1099,23 +1355,66 @@ class App:
                 if edit:
                     self.screens.act(edit)
             elif event.key in self.KEYS:
-                self.press(self.KEYS[event.key])
+                self.target().press(self.KEYS[event.key])      # keys keep their own jobs
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.target().tap(self.to_canvas(event.pos))
         elif event.type == pygame.MOUSEMOTION:
             self.target().hover(self.to_canvas(event.pos))
-        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+        elif event.type == pygame.MOUSEBUTTONUP and event.button in (1, 3):
             self.target().release()
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and hasattr(self.target(), "alt_tap"):
+            self.target().alt_tap(self.to_canvas(event.pos))
+        elif event.type == pygame.MOUSEWHEEL and hasattr(self.target(), "wheel"):
+            self.target().wheel(event.y)
+
+    def note_system_pointer(self, event):
+        """A real mouse, or Steam moving the system's pointer from the trackpad: ours steps aside."""
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            self.system_moved, self.pointer = time.monotonic(), None
+
+    def read_trackpad(self):
+        """The Deck's right trackpad, as mouse events of our own."""
+        if not self.trackpad:
+            return
+        happened = self.trackpad.poll()
+        names = [p.name.lower() for p in self.pads.values()]
+        # Steam's own layout may be looking after the trackpads, or the game may not be in front
+        away = (not any("steam deck" in n for n in names) or any("virtual" in n for n in names)
+                or not pygame.key.get_focused())
+        moving = time.monotonic() - self.system_moved < 3
+        if away or moving:
+            if moving:
+                self.pointer = None     # the system's arrow is on the move: one arrow, and one click, are enough
+            # but what we pressed, we let go: when the finger lifts, or at once if we will not hear of it
+            if self.pad_press and (away or any(what == "up" for what, *_ in happened)):
+                self.handle(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=self.pad_press, button=1))
+                self.pad_press = None
+            return
+        width, height = self.window.get_size()
+        for what, *move in happened:
+            if self.pointer is None:
+                self.pointer = [width / 2, height / 2]
+            self.pointed = time.monotonic()
+            if what == "move":
+                k = width / 1280
+                self.pointer = [min(width - 1, max(0, self.pointer[0] + move[0] * k)),
+                                min(height - 1, max(0, self.pointer[1] + move[1] * k))]
+                self.handle(pygame.event.Event(pygame.MOUSEMOTION, pos=tuple(self.pointer)))
+            else:
+                kind = pygame.MOUSEBUTTONDOWN if what == "down" else pygame.MOUSEBUTTONUP
+                self.pad_press = tuple(self.pointer) if what == "down" else None
+                self.handle(pygame.event.Event(kind, pos=tuple(self.pointer), button=1))
 
     def stick_direction(self, pad):
         """The way a stick is pushed. It has to come well back before it counts as let go,
         and near a diagonal it stays with the way it was already going."""
         ax = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTX) / 32767
         ay = pad.get_axis(pygame.CONTROLLER_AXIS_LEFTY) / 32767
-        if max(abs(ax), abs(ay)) < (STICK_OFF if self.stick_way else STICK_ON):
+        pushed = self.stick_way and self.stick_pad is pad       # one pad's push never arms another's drift
+        if max(abs(ax), abs(ay)) < (STICK_OFF if pushed else STICK_ON):
             return None
         sideways = abs(ax) > abs(ay)
-        if self.stick_way and abs(abs(ax) - abs(ay)) < 0.2:
+        if pushed and abs(abs(ax) - abs(ay)) < 0.2:
             sideways = self.stick_way[0] != 0
         return (1 if ax > 0 else -1, 0) if sideways else (0, 1 if ay > 0 else -1)
 
@@ -1124,7 +1423,7 @@ class App:
         for pad in self.pads.values():
             way = self.stick_direction(pad)
             if way:
-                self.stick_way, self.last_used = way, pad.name
+                self.stick_way, self.stick_pad, self.last_used = way, pad, pad.name
                 return way, True
         self.stick_way = None
         for pad in self.pads.values():
@@ -1139,20 +1438,22 @@ class App:
 
     def repeat_held(self, dt):
         way, stick = self.held_direction()
+        wait, every = getattr(self.target(), "repeat_pace", None) or (REPEAT_WAIT, REPEAT_EVERY)
         if way != self.held_way:
-            self.held_way, self.repeat = way, REPEAT_WAIT
-            if way and stick:                     # D-pad and keys already sent a press
+            self.held_way, self.repeat = way, wait
+            if way and stick and self.first_report(way, "stick"):     # D-pad and keys already sent a press
                 self.direction(*way)
         elif way:
             self.repeat -= min(dt, 0.05)          # a slow frame must not bring a repeat early
             if self.repeat <= 0:
-                self.repeat = REPEAT_EVERY
+                self.repeat = every
                 self.direction(*way)
 
     # ---- running ------------------------------------------------------------
     def update(self, dt):
         self.tick += 1
         self.mind_the_tray()
+        self.read_trackpad()
         self.hail.update(self.tick, self.screen is self.home and not self.screens and self.chosen
                          and not (self.hidden or self.in_tray))
         self.player.update()
@@ -1167,7 +1468,8 @@ class App:
         self.simulate(dt)
         self.serve_tables()
         self.goof_about()
-        if isinstance(self.screen, RoamScreen) and not self.screens:
+        self.waterfall()
+        if (isinstance(self.screen, (RoamScreen, StarScreen)) or type(self.screen).__name__ == "PotteryScreen") and not self.screens:
             self.screen.step()
         if self.tick % 90 == 0 and not isinstance(self.screens, Screens):
             self.collect()
@@ -1184,17 +1486,30 @@ class App:
         if self.screens or isinstance(self.screen, PickerScreen):
             return
         if self.news and time.monotonic() >= self.message_until:
-            self.say(self.news.pop(0))
+            words = self.news.pop(0)
+            if words != "SOMEONE IS AT THE GATE" or self.guests.at_gate():     # not once all are let in
+                self.say(words)
         if self.scene:
             self.scene -= 1
         elif self.turned and self.screen is self.home:
             self.turned, self.scene = self.turned - 1, SCENE
         seated = min(len(self.guests.all) - len(self.guests.at_gate()), len(self.cafe.seats()))
+        self.pay_day()
         self.sales += dt * seated / SALE_EVERY
         if self.sales >= 1:
             earned = int(self.sales)
             self.sales -= earned
             self.data["coins"] += earned * self.cafe.sale_value()
+            self.data["takings"] += earned * self.cafe.sale_value()
+            self.save()
+
+    def pay_day(self):
+        """Once a week the staff are paid, and then you are."""
+        before = self.data["payday"]
+        slip = payroll.payday(self.data)
+        if slip:
+            self.news.append(f"PAYDAY! STAFF {slip['wages']}, YOU {slip['salary']}")
+        if self.data["payday"] != before:
             self.save()
 
     def hd_on(self):
@@ -1213,6 +1528,7 @@ class App:
             self.screen.draw(s)             # redrawn each frame, or the shade piles up to black
             self.screens.draw(s)
         elif self.screens:
+            self.screens.button_name = None if self.pad_kind() == "keyboard" else self.button_name
             self.screens.draw(s, self.my_picture())
         else:
             self.screen.draw(s)
@@ -1222,11 +1538,19 @@ class App:
         if time.monotonic() < self.message_until:
             w = art.width(self.message) + 16
             # along the bottom, clear of cards; above the toolbar while arranging
-            y = 346 if isinstance(self.screen, ArrangeScreen) and not self.screens else 379
+            # a friend's cafe keeps its BACK, WALK IN and PATIO buttons down there too
+            raised = isinstance(self.screen, (ArrangeScreen, cafe_screens.VisitScreen)) and not self.screens
+            y = 346 if raised else 379
             if self.screen is self.home and not self.screens and self.guests.at_gate():
                 y = 354                     # leave the waiting count readable
             rect(s, 320 - w // 2, y, w, 19, INK, GOLD)
             center(s, 320, y + 5, self.message, CREAM)
+        if self.pointer and time.monotonic() - self.pointed < 4:
+            # drawn by us: with the trackpad off as far as the system knows, its own arrow cannot move
+            x, y = self.to_canvas(self.pointer)
+            arrow = [(x, y), (x, y + 15), (x + 4, y + 11), (x + 7, y + 17), (x + 10, y + 16), (x + 7, y + 10), (x + 12, y + 10)]
+            pygame.draw.polygon(s, CREAM, arrow)
+            pygame.draw.polygon(s, INK, arrow, 1)
         ww, wh = self.window.get_size()
         if art.behind is not None:          # the painted room, with words and menus laid over it
             if self.large is None:
@@ -1282,7 +1606,7 @@ class App:
         return out
 
     def close(self):
-        if isinstance(self.screen, ArrangeScreen):
+        if isinstance(self.screen, (ArrangeScreen, PorchArrange)):
             self.screen.drop(cancel=True)
         self.save()
         self.save_guests()
@@ -1302,7 +1626,13 @@ class App:
 
     def frame_rate(self):
         """Full speed for someone looking; less for a window in the background; little for one unseen."""
-        return 5 if self.hidden or self.in_tray else 15 if self.behind_another else 30
+        if self.hidden or self.in_tray:
+            return 5
+        if getattr(self.screen, "handling", False) and not self.behind_another:
+            return 60                       # and so should clay under the hands
+        if getattr(getattr(self.screen, "passport", None), "dragging", False):
+            return 60                       # a sticker under the mouse should follow it smoothly
+        return 15 if self.behind_another else 30
 
     def run(self, frames=None):
         clock = pygame.time.Clock()
@@ -1310,6 +1640,7 @@ class App:
         while self.running and (frames is None or n < frames):
             dt = min(0.25, clock.tick(self.frame_rate()) / 1000)     # no windfall after the Deck sleeps
             for event in pygame.event.get():
+                self.note_system_pointer(event)
                 self.watch_window(event.type)
                 self.handle(event)
             self.update(dt)
@@ -1348,9 +1679,13 @@ def main():
             traylink.ask(data_dir(), "window" if args.windowed else "show")      # it may be in the tray
             print("Deckpass is already open", file=sys.stderr)
             return
+        except OSError as e:
+            raise SystemExit(f"Deckpass cannot write to its data folder, {data_dir()}: {e.strerror}")
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
+        watch.say("game", "game opened\n" + watch.hello())
         app.run(frames=10 if args.smoke else None)
+        watch.say("game", "game closed")
         if app.restart:     # same process and lock, so nothing else can slip in
             service.settle()
             pygame.quit()
@@ -1360,6 +1695,7 @@ def main():
             lock = None
             subprocess.Popen(service.command()[:1] + sys.argv[1:], close_fds=True)
     except Exception:
+        watch.crash("game")
         try:
             data_dir().mkdir(parents=True, exist_ok=True)
             (data_dir() / "error.log").write_text(traceback.format_exc())

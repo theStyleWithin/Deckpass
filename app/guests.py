@@ -4,7 +4,8 @@ import time
 from pathlib import Path
 
 import card
-from store import read_json, write_json
+import recipes
+from store import read_kept, write_json
 
 LIMIT = 500
 
@@ -24,6 +25,10 @@ def mended(g):
     for key in ("device", "os", "bring", "picture_mark"):
         if key in g and not isinstance(g[key], str):
             g[key] = ""
+    if g.get("bring", "") not in ("", *recipes.INGREDIENTS):     # from another version, or damaged
+        g["bring"] = ""
+    if "record" in g:
+        g["record"] = card.totals(g["record"])
     return g
 
 
@@ -31,7 +36,7 @@ class Guests:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.path = self.folder / "guests.json"
-        saved = read_json(self.path, {})
+        saved = read_kept(self.path, {})
         self.all = {k: mended(v) for k, v in saved.items() if sound(k, v)} if isinstance(saved, dict) else {}
 
     def save(self):
@@ -82,6 +87,8 @@ class Guests:
         guest["bring"] = data.get("bring", "")
         guest["look"] = data.get("look")
         guest["cafe"] = data.get("cafe")
+        guest["record"] = data.get("record")
+        guest["pots"] = data.get("pots")
         guest["has_picture"], guest["picture_mark"] = bool(data["picture"]), mark
         path = self.picture_path(gid)
         if data["picture"]:
