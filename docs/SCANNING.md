@@ -90,8 +90,16 @@ the build is made in a neutral folder. This is housekeeping, not a change aimed 
 
 | File (start of SHA-256) | Result |
 |---|---|
-| Game, tidied `62caf823` | Not scanned yet |
-| Maintenance tool, tidied `fe366263` | Not scanned yet |
+| Game, tidied `62caf823` | **0/65** |
+| Maintenance tool, tidied `fe366263` | 1/65: Microsoft `Trojan:Script/Wacatac.C!ml` |
+
+**The flag moved.** The same tidy-up went into both. The game went from flagged to clean, and the tool, clean just
+before (`f67112ab`, 0/65), is now flagged, with no change to its code. That points to the scanner's guess changing
+with small changes to a file, not to something either program does. It is still not proof.
+
+**The game build for release is `62caf823`. Do not rebuild it** (the author's decision): a rebuild is a new file
+with its own result. It was built from the source at commit `3bf6cd6`; the version written inside it names the
+commit before, which lacks only the build-script tidy-up. Work on the tool goes on separately.
 
 ## What it shows
 
