@@ -76,6 +76,15 @@ game to draw the flag. It does not say what is: the two files differ in much mor
 times the size and carries the passing helper, its libraries, the game code and the assets). The other rows were
 not scanned. **The author is keeping the two programs apart**, because it may help get to the bottom of this.
 
+**The art and music on their own** (from the flagged game `015ebecc`, packed as shipped, scanned by the author):
+
+| Part (start of SHA-256) | Result |
+|---|---|
+| Art `a53982db` | **0/63** |
+| Music and nature sounds `bdb5a8ad` | **0/65** |
+
+Neither draws the flag by itself. A scan of a part does not prove how the scanner judges the whole file.
+
 ## What it shows
 
 - The launcher's own flag went away with the pinned release. That one has a clear cause and fix.
