@@ -653,8 +653,8 @@ class PorchScreen(roam.RoamScreen):
         out += [("SET DOWN", TEAL, "pot_floor"), ("ON SHELF", WOOD, "put_back")]
         if self.may_smash():
             out.append(("THROW", ROSE, "fling"))
-        if self.near(CAFE_DOOR):                    # you can always walk out: the pot stays yours
-            out.append(("TO THE CAFE", WOOD, "cafe"))
+        if self.near(CAFE_DOOR):                    # the pot comes in with you, so X is the door
+            out.insert(0, ("TO THE CAFE", WOOD, "cafe"))
         if self.near(STEPS):
             out.append(("LEAVE" if self.guest else "MAIN SCREEN", ROSE, "home"))
         return out
@@ -765,6 +765,8 @@ class PorchScreen(roam.RoamScreen):
                 self.greet_wait = porch_cat.wait(porch_cat.NEXT_LOOK)
 
     def near_chair(self):
+        if isinstance(self.mayhem.held, dict):          # not with a pot in your hands
+            return None
         if self.seat or self.hopper.up or not self.tables():
             return None
         best = min(self.chairs_here(), key=lambda c: math.dist(c[:2], (self.x, self.z)))

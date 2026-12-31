@@ -694,6 +694,8 @@ class RoamScreen(View):
     # ---- sitting down and ordering --------------------------------------------
     def near_chair(self):
         """The free chair you are standing by, or None."""
+        if isinstance(self.mayhem.held, dict):          # not with a pot in your hands
+            return None
         if self.seat or self.hopper.up or not self.floor():
             return None
         best = min(self.free_chairs, key=lambda c: math.dist(c[1:3], (self.x, self.z)), default=None)
@@ -1086,6 +1088,12 @@ class RoamScreen(View):
 
     def offers(self):
         """What can be done from where you are standing, first one on the left button."""
+        out = self.offers_here()
+        if isinstance(self.mayhem.held, dict):      # a pot goes with you: at a door, X is the door
+            out.sort(key=lambda offer: offer[2] not in ("door", "kitchen", "cafe"))
+        return out
+
+    def offers_here(self):
         out = []
         if self.seat or self.leaving:
             return out
