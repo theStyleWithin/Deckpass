@@ -78,6 +78,13 @@ fi
 # that guess from scripts have been known to take against them
 rm -rf "$lib"/python3.12/venv "$lib"/python3.12/ctypes/macholib/fetch_macholib* "$lib"/{tdbc*,sqlite*}
 find "$py" -name __pycache__ -type d -prune -exec rm -rf {} +
+# Files only a developer or a compiler reads: test leftovers, helper scripts, static libraries, headers and hints.
+# The game never opens them. Build in a neutral folder (say /tmp/deckpass-build): it gets written into Python's files.
+rm -rf "${py:?}"/etc "${py:?}"/ssl/misc "${py:?}"/.mambarc
+rm -f "${lib:?}"/*.a "${lib:?}"/libgcc_s.so "${lib:?}"/libgcc_s_asneeded.so \
+  "${lib:?}"/python3.12/_sysconfigdata*.orig "${lib:?}"/python3.12/ctypes/macholib/README.ctypes \
+  "${lib:?}"/python3.12/email/architecture.rst
+find "${lib:?}"/python3.12 \( -name '*.h' -o -name '*.pyi' -o -name '*.pxd' \) -type f -delete
 
 name=Deckpass module=deckpass desk=deckpass category=Game out_name=Deckpass
 if [ -n "${DECKPASS_TOOL:-}" ]; then

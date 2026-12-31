@@ -85,6 +85,14 @@ not scanned. **The author is keeping the two programs apart**, because it may he
 
 Neither draws the flag by itself. A scan of a part does not prove how the scanner judges the whole file.
 
+**Tidied build** (31 December): 105 files only a developer or compiler reads are left out, following rule 7, and
+the build is made in a neutral folder. This is housekeeping, not a change aimed at the scanner.
+
+| File (start of SHA-256) | Result |
+|---|---|
+| Game, tidied `62caf823` | Not scanned yet |
+| Maintenance tool, tidied `fe366263` | Not scanned yet |
+
 ## What it shows
 
 - The launcher's own flag went away with the pinned release. That one has a clear cause and fix.
