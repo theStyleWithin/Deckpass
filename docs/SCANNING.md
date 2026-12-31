@@ -67,6 +67,8 @@ state watching are done by the tool itself, and the game saves no record.
 | Maintenance tool `95a1b48b` | Not scanned yet |
 | Game after the team fixes `7ef3a048` | Not scanned yet |
 | Maintenance tool after the team fixes `278454d8` | Not scanned yet |
+| Game after the Steam Deck finetuning `015ebecc` | Not scanned yet |
+| Maintenance tool after the Steam Deck finetuning `f67112ab` | Not scanned yet |
 
 ## What it shows
 
