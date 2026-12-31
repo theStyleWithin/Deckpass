@@ -142,6 +142,7 @@ class CafeLook(Looking, roam.RoamScreen):
         if self.dragging is not False:          # the pointer is down: a moving camera would run away with the piece
             return
         x, z = self.hands
+        z = self.depth(z)               # everything BUILD holds is on the plan; the room walked is deeper
         self.x, self.z = x - math.sin(self.yaw) * BEHIND, z + math.cos(self.yaw) * BEHIND
 
     def put_at(self, x, z):
@@ -266,7 +267,8 @@ class CafeLook(Looking, roam.RoamScreen):
         far = roam.LENS * h / down
         side = (pos[0] - W / 2) * far / roam.LENS
         fx, fz = math.sin(yaw), -math.cos(yaw)
-        return cx + fx * far - fz * side, cz + fz * far + fx * side
+        x, z = cx + fx * far - fz * side, cz + fz * far + fx * side
+        return x, roam.unfar(z) if self.deep else z                  # as the plan has it
 
     def under(self, pos):
         """The piece drawn under the pointer, the nearest one first, by its picture rather than its feet."""
@@ -274,7 +276,7 @@ class CafeLook(Looking, roam.RoamScreen):
         for n, p in enumerate(self.pieces()):
             if p["kind"] in state.RUGS:
                 continue
-            at = self.project(float(p["x"]), float(p["y"]))
+            at = self.project(float(p["x"]), self.depth(float(p["y"])))
             if not at or at[2] < 40:
                 continue
             half, height = state.ITEMS[p["kind"]][2:4]
@@ -303,7 +305,7 @@ class CafeLook(Looking, roam.RoamScreen):
                 self.hands = point
             return
         p = self.pieces()[i]
-        foot = self.project(float(p["x"]), float(p["y"]))
+        foot = self.project(float(p["x"]), self.depth(float(p["y"])))
         self.grip = (pos[0] - foot[0], pos[1] - foot[1]) if foot else (0, 0)     # where on it you took hold
         self.hands = (float(p["x"]), float(p["y"]))
         self.came_from.grab(i)
@@ -331,7 +333,7 @@ class CafeLook(Looking, roam.RoamScreen):
 
     # ---- drawing -------------------------------------------------------------
     def line(self, s, colour, a, b, thick=1):
-        a, b = self.project(*a), self.project(*b)
+        a, b = self.project(a[0], self.depth(a[1])), self.project(b[0], self.depth(b[1]))
         if a and b and a[2] > 24 and b[2] > 24:
             pygame.draw.line(s, colour, a[:2], b[:2], thick)
 

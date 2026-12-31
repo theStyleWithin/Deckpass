@@ -13,7 +13,7 @@ from pathlib import Path
 import family
 import journal
 from me import Me
-from store import write_json
+from store import write_json, replace
 
 SUFFIX = ".deckpass"
 NAMES = re.compile(r"(main|p[0-9]{1,3})/(profile\.json|plans\.json|journal\.json|journal/[0-9a-f]{16}\.png|cafe\.json|guests\.json|key|card\.jpg|picture\.png"
@@ -149,14 +149,26 @@ def restore(root, current, incoming):
         folder = family.folder_of(root, target)
         folder.mkdir(parents=True, exist_ok=True)
         parts = [p for p in PARTS if p != "journal.json" or p in incoming[source]["files"]]    # an older backup
+        fresh = []                      # written beside the old ones first: a full disk must not cost a profile
+        try:
+            for name, data in incoming[source]["files"].items():
+                file = folder / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                new = file.with_name(f".{file.name}.new")
+                fresh.append((new, file))
+                if name == "key":
+                    new.touch(mode=0o600)
+                new.write_bytes(data)
+        except OSError:
+            for new, _ in fresh:
+                new.unlink(missing_ok=True)
+            raise
+        keep = {file for _, file in fresh}
         for old in [folder / part for part in parts] + list((folder / "pictures").glob("*.jpg")):
-            old.unlink(missing_ok=True)
-        for name, data in incoming[source]["files"].items():
-            file = folder / name
-            file.parent.mkdir(parents=True, exist_ok=True)
-            if name == "key":
-                file.touch(mode=0o600)
-            file.write_bytes(data)
+            if old not in keep:
+                old.unlink(missing_ok=True)
+        for new, file in fresh:
+            replace(new, file)
         (folder / "card.dirty").touch()
         count += 1
     if count:

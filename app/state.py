@@ -174,7 +174,7 @@ def carded(p):
 def porch_pieces(pieces):
     out = []
     for p in pieces[:PORCH_MOST]:
-        if isinstance(p, dict) and porch_item(p.get("kind")) and all(type(p.get(k)) is int for k in "xy"):
+        if isinstance(p, dict) and isinstance(p.get("kind"), str) and porch_item(p["kind"]) and all(type(p.get(k)) is int for k in "xy"):
             x, y = porch_clamp(p["kind"], p["x"], p["y"])
             paint = p.get("paint", 0)
             out.append(with_turn({"kind": p["kind"], "x": x, "y": y,
@@ -447,7 +447,7 @@ def bounds(kind, x=None, behind=True):
 
 
 def valid_piece(p):
-    return (isinstance(p, dict) and p.get("kind") in ITEMS
+    return (isinstance(p, dict) and isinstance(p.get("kind"), str) and p["kind"] in ITEMS
             and all(isinstance(p.get(k), int) for k in ("x", "y")))
 
 

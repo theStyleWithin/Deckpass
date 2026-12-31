@@ -99,6 +99,13 @@ NAME_MOST = 16
 NAME_LETTERS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '.,!?-")
 
 
+def good_day(value):
+    try:
+        return datetime.date.fromisoformat(value).isoformat() == value
+    except (TypeError, ValueError):
+        return False
+
+
 def clean_name(value):
     """A pot's name as it may be kept: capitals the pixel font has, and not too long. "" for none."""
     if not isinstance(value, str):
@@ -260,7 +267,7 @@ def cleaned(saved):
                 continue
             n, pot, day = kept.get("n"), kept.get("pot"), kept.get("day")
             if type(n) is int and 0 < n < 10 ** 6 and isinstance(pot, str) and len(pot) <= 30 and isinstance(day, str) \
-                    and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                    and good_day(day):
                 data["fans"][who] = {"n": n, "pot": pot, "day": day}
                 stars, total = kept.get("stars"), kept.get("total")
                 if type(stars) is int and 1 <= stars <= 5 and type(total) is int and 0 < total < 10 ** 7:

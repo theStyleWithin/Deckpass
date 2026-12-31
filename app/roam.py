@@ -78,6 +78,7 @@ def unfar(z):
     return z if z <= COUNTER_Z else COUNTER_Z + (z - COUNTER_Z) / DEEP
 STAFF_AT = ((250, 68), (390, 68), (320, 62))     # behind the counter's back face
 BEHIND, UP = 170, 108           # where the camera follows you from in third person
+BACK_OUT = 130                  # how far past a side or back wall it goes rather than lose you off the screen
 SHOULDER = 46                   # and how far to your right, so you do not hide what is ahead
 
 
@@ -494,7 +495,7 @@ class RoamScreen(View):
                 out.append((hop.TABLE_TOP, solid.over_top(p["kind"], p["x"], p["y"])))
             elif solid.obstacle(dict(p, plan_y=unfar(p["y"]))):
                 out.append(solid.obstacle(dict(p, plan_y=unfar(p["y"]))))
-        if not self.shown:              # never in the way round the counter, or the kitchen could be shut off
+        if not (self.shown or self.guest):              # never in the way round the counter, or the kitchen could be shut off
             out += wallshelf.obstacles(self, lambda x, z: state.keep_way("oak", x, unfar(z)) != (x, unfar(z)))
         return out
 
@@ -798,7 +799,7 @@ class RoamScreen(View):
                 targets.append((*spot, high))
         if not self.mayhem.case and self.z > COUNTER_Z:
             targets.append((COUNTER_X[1] - bakecase.WIDE / 2, COUNTER_FRONT, COUNTER_HIGH * .5))
-        targets += [(x, z, board + 10) for x, z, board, _ in self.on_display()]
+        targets += [(x, z, board + 10, smash.POT_AIM) for x, z, board, _ in self.on_display()]
         what = self.mayhem.held
         self.mayhem.throw(start, yaw, targets)
         self.flung(what)
@@ -861,7 +862,9 @@ class RoamScreen(View):
         wide, high = image.get_size()
         px, py = wide / (X1 - X0), high / TALL
         box = (int((left - X0) * px), int((TALL - top) * py), int((right - left) * px), int((top - bottom) * py))
+        self.room.blow(None)            # curtains down first, so it is painted on the wall as it hangs
         smash.break_window(image, box, (hit[0] * px, (TALL - hit[1]) * py), n)
+        self.room.still = None          # and the breeze takes its copy again, broken glass and all
 
     def breakages(self):
         """A frame of what is in the air."""
@@ -999,9 +1002,10 @@ class RoamScreen(View):
     def arrive(self, yaw):
         """Back through a door into this room: facing on into it, not back at the door you used."""
         self.yaw, self.toward, self.moving = yaw % math.tau, False, False
-        self.z = min(self.z, FLOOR_DEEP - 60)               # a step inside, so the view is not against the wall
+        self.z = min(self.z, self.end - 60)                 # a step inside, so the view is not against the wall
         if self.z < COUNTER_Z + 70:                         # from the kitchen: out round the counter, onto the floor
-            self.x, self.z = self.around(self.x, COUNTER_Z + 70)
+            self.z = COUNTER_Z + 70
+        self.x, self.z = self.around(self.x, self.z)
         self.glide = [0.0] * 5
 
     def near_door(self):
@@ -1161,6 +1165,17 @@ class RoamScreen(View):
                 if far < 1:
                     nx, nz = (nx / far, nz / far) if far else (0, 1)
                     x, z = p["x"] + nx * 44, p["y"] + nz * 22
+        for _ in range(3):                  # solid furniture too: one push can land you in the next piece
+            for p in self.cafe()[0]:
+                feet = solid.footing(p["kind"], p.get("turn"))
+                if not feet or not solid.obstacle(dict(p, plan_y=unfar(p["y"]) if self.deep else p["y"])):
+                    continue
+                rx, rz = feet[0] + 5, feet[1] + 4
+                nx, nz = (x - p["x"]) / rx, (z - p["y"]) / rz
+                far = math.hypot(nx, nz)
+                if far < 1:
+                    nx, nz = (nx / far, nz / far) if far else (0, 1)
+                    x, z = p["x"] + nx * rx * 1.03, p["y"] + nz * rz * 1.03
         back, front = COUNTER_BACK - 4, COUNTER_FRONT + 4        # you have some thickness too
         if COUNTER_X[0] - 10 < x < COUNTER_X[1] + 10 and back < z < front:
             z = front if z >= COUNTER_Z else back                   # whichever side you are on
@@ -1369,14 +1384,20 @@ class RoamScreen(View):
         self.drag = self.pressed = None
 
     # ---- the camera -------------------------------------------------------
+    def cut_away(self):
+        """Third person with the camera behind the counter and you out front: take the counter out of the way."""
+        return self.mode == "third" and not self.seat and self.view[1] < COUNTER_FRONT < self.z
+
     def camera(self):
         """(x, z, height, yaw), with yaw the same steps the floor turns in."""
         yaw = round(self.yaw / TURN) * TURN
         fx, fz = math.sin(yaw), -math.cos(yaw)
         if self.mode == "third":                   # sat down, the camera stands further off
             back, up = (SEATED_BEHIND, SEATED_UP) if self.seat else (BEHIND, UP)
-            return (clamp(self.x - fx * back - fz * SHOULDER, *self.lens_room[:2]),
-                    clamp(self.z - fz * back + fx * SHOULDER, *self.lens_room[2:]), up + self.hopper.up * .6, yaw)
+            left, right, deep_end, near = self.lens_room
+            return (clamp(self.x - fx * back - fz * SHOULDER, left - BACK_OUT, right + BACK_OUT),
+                    clamp(self.z - fz * back + fx * SHOULDER, deep_end - BACK_OUT, near),
+                    up + self.hopper.up * .6, yaw)
         if self.seat:
             return self.x, self.z, float(SEATED_EYES), yaw
         return self.x, self.z, EYES + self.hopper.up if self.mode == "first" else self.height, yaw
@@ -1989,6 +2010,11 @@ class RoamScreen(View):
         things += wallshelf.floor_things(self)
         fx, fz = math.sin(self.view[3]), -math.cos(self.view[3])
         things.sort(key=lambda t: -((t[0] - self.view[0]) * fx + (t[1] - self.view[1]) * fz))
+        cut = self.cut_away()
+        if cut:                                   # whoever and whatever stands behind the counter goes with it
+            hidden = lambda x, z: z < COUNTER_FRONT and COUNTER_X[0] - 20 < x < COUNTER_X[1] + 20
+            things = [t for t in things if not hidden(t[0], t[1])]
+            says = [t for t in says if not hidden(t[0], t[1])]
         front = self.view[1] > COUNTER_Z          # which side of the counter the camera is on
         high = self.mine if self.hopper.up >= hop.TABLE_TOP - hop.STEP else None
         if high:
@@ -2000,7 +2026,8 @@ class RoamScreen(View):
             ahead.insert(0, high)
         for thing in behind:
             self.put(s, *thing)
-        self.counter(s)
+        if not cut:
+            self.counter(s)
         for thing in ahead:
             self.put(s, *thing)
         lamp = hd.LAMPS[styles["lights"]]
@@ -2035,12 +2062,12 @@ class RoamScreen(View):
     shelving = None             # a shelf's grid is open: which shelf, which place, which pot
 
     def shelves(self, s):
-        if not self.shown:                              # someone else's cafe has its own
+        if not (self.shown or self.guest):              # someone else's cafe has its own
             wallshelf.draw(self, s)
 
     def on_display(self):
         """(x, z, board height, pot) of each pot on this room's shelves, for things that fly."""
-        if self.shown:
+        if self.shown or self.guest or self.customer:
             return []
         return [(*wallshelf.spot(self, unit, cell), wallshelf.BOARD[self.shelf_room], pot)
                 for (unit, cell), pot in wallshelf.placed(self.app.cafe.data, self.shelf_room).items()] + \
@@ -2126,6 +2153,9 @@ class RoamScreen(View):
         if isinstance(self.mayhem.held, dict) and self.offers():     # one of your pots: X is its first offer
             a, x = (self.app.button_name(n) for n in "ax")
             hint = f"MOVE: STICK OR ARROWS   JUMP: {a}   {x}: {self.offers()[0][0]}   " + self.way
+        if wallshelf.wants_look(self):
+            how = "R" if self.app.pad_kind() == "keyboard" else "RIGHT STICK UP"
+            hint = f"MOVE: STICK OR ARROWS   LOOK UP AT THE SHELF TO PLACE A POT: {how}"
         if self.mode == "free":
             up, down = self.app.button_name("r"), self.app.button_name("l")
             keys = self.app.pad_kind() == "keyboard"

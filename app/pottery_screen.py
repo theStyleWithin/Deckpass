@@ -1,6 +1,7 @@
 """The pottery on screen: the wheel, the shelf and the weekly auction. Calm: big buttons, plain words, no clock."""
 import datetime
 import math
+import textwrap
 import random
 import time
 
@@ -37,7 +38,7 @@ UNDOS = 200
 PAGE = 8                            # pots to a page of the shelf
 BRUSHES = (("small", "SMALL"), ("big", "BIG"), ("ring", "RING"), ("stripe", "STRIPE"),
            ("dots", "DOTS"), ("erase", "ERASER"))
-STICK_SIZE, STICK_FOOT = 230, 312   # the pot being decorated: how big, and where it stands
+STICK_SIZE, STICK_FOOT = 230, 298   # the pot being decorated: how big, and where it stands
 CRATE = 4                           # pots to a page of the crate
 FIRING = 4.0                        # seconds in the kiln
 SKIN = (214, 164, 124)
@@ -138,10 +139,13 @@ def draw_sticker(surface, form, which, up, across):
     if which not in passport.CATALOGUE:
         return
     turn = max(.35, math.sqrt(max(0.0, 1 - across * across)))
-    wide, high = round(form.size * .3 * turn), round(form.size * .3 * passport.HIGH / passport.WIDE)
+    full = min(form.size * .3, max(form.half) * 1.2, form.tall * .7 * passport.WIDE / passport.HIGH)
+    wide, high = round(full * turn), round(full * passport.HIGH / passport.WIDE)
     if wide >= 4 and high >= 3:
         image = pygame.transform.smoothscale(passport.picture(which), (wide, high))
-        surface.blit(image, image.get_rect(center=[round(v) for v in form.point(up * form.tall, across)]))
+        x, y = form.point(up * form.tall, across)
+        y = max(form.base - form.tall + high / 2, min(form.floor - high / 2, y))     # all of it on the pot
+        surface.blit(image, image.get_rect(center=(round(x), round(y))))
 
 
 def draw_stars(s, cx, cy, n):
@@ -651,7 +655,11 @@ class PotteryScreen(View):
 
     # ---- buttons --------------------------------------------------------------
     def move(self, dx, dy):
-        if self.view == "stick":
+        if self.view == "name":
+            self.walked = True
+            View.move(self, dx, dy)
+        elif self.view == "stick":
+            self.want = "stick"
             self.cursor = [min(.95, max(.05, self.cursor[0] - dy * .07)), min(.9, max(-.9, self.cursor[1] + dx * .12))]
         elif self.view == "shape" and not self.more:
             self.side = 1                               # arrows: right is out, so the hand is on the right
@@ -711,11 +719,13 @@ class PotteryScreen(View):
                 self.act("smooth")
         elif view == "stick":
             if button == "a":
-                self.stick()
+                View.press(self, button)                # whatever is outlined, STICK IT unless you point elsewhere
             elif button in ("l", "r"):
                 self.act("which", 1 if button == "r" else -1)
+                self.want = "stick"             # A still sticks
             elif button in ("x", "y"):
                 self.act("peel")
+                self.want = "stick"
             elif button in ("b", "start"):
                 self.act("back")
         elif view == "name" and button in ("x", "y", "start"):
@@ -811,7 +821,8 @@ class PotteryScreen(View):
             pygame.draw.circle(s, INK, (x, y), 9, 3)
             pygame.draw.circle(s, GOLD, (x, y), 8, 2)
             s.blit(passport.picture(which), (482, 120))
-            center(s, 510, 172, passport.CATALOGUE[which][1][:14], INK, 1)
+            for n, line in enumerate(textwrap.wrap(passport.CATALOGUE[which][1], 11)[:3]):
+                center(s, 510, 174 + n * 16, line, INK)
             self.big(466, 122, 14, "<", BTN, "which", -1, h=40)
             self.big(540, 122, 14, ">", BTN, "which", 1, h=40)
             center(s, 510, 102, "STICKER", WOOD)
@@ -821,7 +832,9 @@ class PotteryScreen(View):
         self.big(245, 346, 150, "PEEL LAST", WOOD, "peel", h=36)
         self.big(428, 346, 150, "DONE", GREEN, "stuck", h=36)
         if which:
-            center(s, 320, 330, "CLICK THE POT, OR MOVE AND PRESS " + self.app.button_name("a"), WOOD)
+            key = self.app.button_name
+            center(s, 320, 316, f"CLICK THE POT, OR MOVE AND PRESS {key('a')}", WOOD)
+            center(s, 320, 332, f"{key('l')} {key('r')}: STICKER   {key('x')}: PEEL   {key('b')}: DONE", WOOD)
 
     # -- naming: a keyboard for pads and mouse, and a real one types straight in ----
     @property
@@ -830,9 +843,19 @@ class PotteryScreen(View):
 
     def outside_text(self, words):
         self.entry = (self.entry + pottery.clean_name(f".{words}.")[1:-1])[:pottery.NAME_MOST]
+        self.walked = False
 
     def type_key(self, edit):
-        self.act({"delete": "rub", "typed": "named", "cancel": "back"}[edit])
+        if edit == "typed":
+            if self.walked:
+                View.press(self, "a")       # the letter you walked to with the arrows
+            else:
+                self.act("named")
+        elif edit == "delete":
+            self.act("rub")
+            self.walked = False
+        else:
+            self.act("back")
 
     def draw_name(self, s):
         from setup_screens import LETTERS
@@ -849,7 +872,10 @@ class PotteryScreen(View):
         self.big(113, 328, 120, "SPACE", BTN, "letter", " ", h=30)
         self.big(239, 328, 120, "RUB OUT", WOOD, "rub", h=30)
         self.big(405, 328, 122, "DONE", GREEN, "named", h=30)
-        center(s, 320, 370, "LEAVE IT EMPTY FOR NO NAME.", WOOD)
+        key = self.app.button_name
+        center(s, 320, 364, "LEAVE IT EMPTY FOR NO NAME.", WOOD)
+        center(s, 320, 378, "JUST TYPE. ENTER: DONE   ESC: BACK" if self.app.pad_kind() == "keyboard" else
+               f"{key('x')}: RUB OUT   {key('y')}: SPACE   {key('start')}: DONE   {key('b')}: BACK", WOOD)
 
     def neighbour(self, step):
         """The pot before or after the one you are looking at."""
@@ -967,7 +993,7 @@ class PotteryScreen(View):
         elif name == "stickers":
             if self.find(self.shown):
                 self.came_from, self.cursor = self.view, [.5, 0.0]
-                self.go("stick")
+                self.go("stick", "stick")
         elif name == "stick":
             self.stick()
         elif name == "peel":
@@ -987,7 +1013,7 @@ class PotteryScreen(View):
             pot = self.find(self.shown)
             if pot:
                 came = self.view
-                self.entry, self.came_from = pot.get("name", ""), came
+                self.entry, self.came_from, self.walked = pot.get("name", ""), came, False
                 self.go("name", ("letter", "q"))
                 pygame.key.start_text_input()
         elif name == "letter":
@@ -1097,10 +1123,12 @@ class PotteryScreen(View):
 
     def plate(self, cx, y, words, color=CREAM):
         """Words on a small dark board, easy to read against any sky."""
-        w = art.width(words) + 16
+        lines = textwrap.wrap(words, 62) if art.width(words) > 620 else [words]     # one board, two lines
+        w = max(art.width(line) for line in lines) + 16
         x = max(2, min(638 - w, cx - w // 2))
-        rect(self.s, x, y, w, 17, INK, GOLD)
-        text(self.s, x + 8, y + 4, words, color)
+        rect(self.s, x, y, w, 5 + 12 * len(lines), INK, GOLD)
+        for n, line in enumerate(lines):
+            text(self.s, x + (w - art.width(line)) // 2, y + 4 + n * 12, line, color)
 
     def sheet(self, s, title):
         self.outside(s)

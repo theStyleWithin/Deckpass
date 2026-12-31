@@ -14,6 +14,7 @@ import pottery
 
 GRAVITY, SPEED = .3, 11.0       # per frame
 REACH = 62                      # how near a table or some glass must be to take from it
+POT_AIM = .18                  # a pot of yours is only helped to when you are squarely facing it
 AIM = .5                        # how far off (radians) a throw still finds a window or the case
 RETURNS = 1800                  # frames before a table has a new cup
 ALARM = 110                     # frames everyone stays shaken
@@ -85,9 +86,9 @@ class Mayhem:
         """Let go. It finds the nearest window or the case in front of you, or just sails."""
         x, z, up = start
         best = None
-        for tx, tz, tup in targets:
+        for tx, tz, tup, *cone in targets:
             off = abs((math.atan2(tx - x, z - tz) - yaw + math.pi) % math.tau - math.pi)
-            if off <= AIM and (best is None or off < best[0]):
+            if off <= (cone[0] if cone else AIM) and (best is None or off < best[0]):
                 best = off, tx, tz, tup
         if best:
             _, tx, tz, tup = best

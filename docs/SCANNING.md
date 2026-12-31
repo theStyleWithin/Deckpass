@@ -22,6 +22,7 @@ result is written down here, flags included, and the source is public.
 | AppImage `370b5f4e` | Cafe features only: constellations, passport stamps, decorating, the cast's reactions | **Clean** (reported by the tester; count not noted) |
 | AppImage `82234a41` | Cafe features only: the sticker passport, layer order behind the counter | **0/58** |
 | AppImage `03f1d288` | Controller mapping (adds SDL's controller list, a text file), playtest fixes, safer saving | 1/64: Microsoft `Trojan:Script/Wacatac.B!ml` |
+| AppImage `6e93f0be` | Cafe features only: solid furniture, pot shelves, album, names, stars, stickers (31 December) | 1/60: Microsoft `Trojan:Script/Wacatac.C!ml` |
 
 ## The final build (`03f1d288`)
 

@@ -27,6 +27,8 @@ def mended(g):
             g[key] = ""
     if g.get("bring", "") not in ("", *recipes.INGREDIENTS):     # from another version, or damaged
         g["bring"] = ""
+    if "record" in g:
+        g["record"] = card.totals(g["record"])
     return g
 
 

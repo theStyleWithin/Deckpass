@@ -184,10 +184,14 @@ def set_down(screen):
 
 
 # ---- what you can do by one ----------------------------------------------------
+def own(screen):
+    """Your own room, on your feet: enough to be rid of a pot you are carrying, in any view."""
+    return not (screen.seat or screen.leaving or screen.guest or screen.customer or screen.shown)
+
+
 def may(screen):
     """Your own room, in third person, on your feet."""
-    return screen.mode == "third" and not (screen.seat or screen.leaving or screen.guest or screen.customer
-                                           or screen.shown)
+    return screen.mode == "third" and own(screen)
 
 
 def near(screen):
@@ -216,6 +220,12 @@ def looked_at(screen):
     return best and best[1]
 
 
+def wants_look(screen):
+    """By a shelf with a pot to put there, but looking straight ahead: say how."""
+    return may(screen) and near(screen) is not None and looked_at(screen) is None \
+        and bool(isinstance(screen.mayhem.held, dict) or waiting(screen.app.cafe.data))
+
+
 def to_take(screen):
     """The pot TAKE POT would give you: one by your feet, one from the shelf you are by, or one still waiting."""
     down = by_your_feet(screen)
@@ -234,7 +244,7 @@ def to_take(screen):
 
 def offers(screen):
     """(label, colour, action) of what a shelf offers from where you stand."""
-    if not may(screen):
+    if not own(screen) or not (may(screen) or isinstance(screen.mayhem.held, dict)):
         return []
     out = []
     if looked_at(screen) is not None:
@@ -256,7 +266,7 @@ def act(screen, name):
         pottery.take_down(data, pot["id"])
         screen.mayhem.held = pot
         screen.app.save()
-    elif name == "pot_down" and may(screen) and isinstance(screen.mayhem.held, dict):
+    elif name == "pot_down" and own(screen) and isinstance(screen.mayhem.held, dict):
         set_down(screen)
     elif name == "pot_away" and isinstance(screen.mayhem.held, dict):
         pottery.set_where(data, screen.mayhem.held["id"], "shelf")

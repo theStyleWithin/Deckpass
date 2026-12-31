@@ -129,3 +129,22 @@ Measured in a cloud container, **not on a Steam Deck**.
 | Slowest screen (patio) | about 10 ms a frame, against 33 ms available at 30 frames a second |
 
 Stronger packing was tried and saved only 1 MB, so it was left alone.
+
+## Round 3, pot features (31 December)
+
+Four testers on build `6e93f0be`: pottery, walking the rooms, profiles and saves, controls.
+
+| Found | State |
+|---|---|
+| X destroyed a carried pot in first person or free camera | Fixed: SET DOWN and PUT AWAY in every view |
+| Throwing one thing could smash a second pot; a customer could smash yours | Fixed |
+| BUILD indoors drew furniture in one place and picked it up in another | Fixed |
+| Third person lost you off the screen near a wall or the counter | Fixed: the camera backs out, the counter is cut away |
+| Coming in from the patio put you mid-room; furniture could land on top of you | Fixed |
+| A damaged date in a save crashed every launch; a failed backup import could wipe a profile | Fixed |
+| Damaged guest record or furniture entry | Fixed |
+| Sticker and naming screens: A did not match the outline, buttons unnamed, stickers cut off | Fixed |
+| The long auction line ran off the screen; nothing said to look up at a shelf | Fixed |
+| Wide furniture is narrower to bump into than it looks | Left as is, so rooms stay walkable |
+| Very full rooms came close to the frame budget on the test machine | Open: needs a Steam Deck |
+| With a mouse alone, a room view can only be left by keys or pad | Open |
