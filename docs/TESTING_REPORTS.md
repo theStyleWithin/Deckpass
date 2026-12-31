@@ -237,3 +237,12 @@ were not downloaded again from the publishers; the AppImage launcher was not par
 - deckpass-art.zip: a53982db9fe7acc12354e93771ed40c622d3488957be9328f74e807ab2b27ba9
 - deckpass-music.zip: bdb5a8adb9b0ac0122d771f97f731a6be1028a9f951370ad61a82c3ce7013880
 - Game AppImage checked: 015ebeccef54115c846074ef4345bd7950e860b50c531f0933cec64a44096004
+
+### 31 December 2026: the flag hunt and the tidied build
+
+AI agents (Claude): two "bounty hunters", a play tester and a mini boss. About 03:55 to 04:20 UTC. No scanner was run by any of them.
+
+- **History:** no change in the code explains the flag, and no suspect is proven. The most likely reading, still a guess, is a machine-learning judgement of the whole file.
+- **Parts:** four unaltered bundles of the flagged game were prepared and checked, for the author to scan if the whole file is flagged again.
+- **Tidy-up, agreed by the author:** 105 developer-only files are left out of the game (74 of them also from the tool), and the build is made in a neutral folder, so the builder's folder path is no longer written inside.
+- **Retest of the tidied builds:** start, imports, sound, pictures, saving, pottery, shelves, kitchen, the passing helper against a pretend radio, the tray, and a recording with the tool all behaved as before. Not tried: a real Deck, controller or Bluetooth, two devices exchanging cards, other packages.
