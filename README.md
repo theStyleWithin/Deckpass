@@ -19,6 +19,8 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 
 ## New in 0.2.0
 
+**[Get 0.2.0 from the release page](https://github.com/theStyleWithin/Deckpass/releases/tag/v02.0)**
+
 **Added since the last round of notes**
 - **You pick up where you left off.** Walk in again and you are in the same room and spot, even after closing the game. The game still opens on the main screen.
 - **A pot in your hands stays there**, from room to room and after closing, until you set it down, put it away or throw it.
