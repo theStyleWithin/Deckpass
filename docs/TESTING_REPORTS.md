@@ -261,6 +261,10 @@ Built by Claude from the release code (tag `v02.0`). Each was checked with the g
 
 ## Who was sent in, when and why
 
+**How the teams fit together** (the setup from 31 December): findings and fixes travel down the tree to the author.
+
+![Team role tree: four teams, each with testers and a finetuner, then a finetuner mini boss, the team mini bosses, Claude and the author](screens/tester-tree.png)
+
 48 AI agents (Claude) were started between 29 and 31 December 2026, listed here by the job each was given. Not all were testers: some planned, built, fine-tuned or signed off. Times are UTC, taken from the session log when each was started; an agent brought back later is counted once. The log starts on 29 December, so agents before that are not listed. The Windows files and Linux packages for 0.2.0 were checked by the main assistant, with no extra agents.
 
 ### 29 December 2026: 12 agents
