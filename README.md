@@ -17,6 +17,32 @@ Pass someone else running Deckpass and you each get the other's profile card. Th
 >
 > **See for yourself:** [the passing diary](docs/PASSING_DIARY.md) (what has gone wrong and what was fixed) and the [VirusTotal history](docs/SCANNING.md) (every scan result, flags included). What testing found is in the [testing reports](docs/TESTING_REPORTS.md).
 
+## New in 0.2.0
+
+**Added since the last round of notes**
+- **You pick up where you left off.** Walk in again and you are in the same room and spot, even after closing the game. The game still opens on the main screen.
+- **A pot in your hands stays there**, from room to room and after closing, until you set it down, put it away or throw it.
+- **The patio door moved** to between the two front windows.
+- **TAKE POT in every view**, first person and free camera too.
+- **No accidents at the wheel:** a held pot cannot be thrown by the pottery wheel or its shelf, and clicking the left stick no longer undoes.
+- **Steam Deck:** only one pointer on screen, the trackpad comes back after sleep, and more PlayStation pads get their own button names.
+- **Deckpass Maintenance** is now its own program, coming soon. The game itself keeps no research log.
+
+**Fixed**
+- A full or read-only disk no longer crashes the game, and failed saves leave no stray files.
+- A trackpad press could stay stuck down.
+- The small **PATIO** sign over the door could read as something else.
+- Wrong pottery button hints and button map entries, a wrong shelf hint, crowded lines, and pots set down on top of each other.
+
+**Known issues**
+- Passing has not yet worked between two real devices.
+- With **ROUGH PLAY** on, away from the wheel, D-pad left, left, **A** throws a held pot with no warning. Turn rough play off to rule it out.
+- Where **X** takes a pot, the hint at the bottom can still say PUNCH.
+- In a crowded cafe, two pots can end up in the same spot.
+- The trackpad after sleep has only been tested in simulation.
+
+How it was tested, by whom and for how long is in the [testing reports](docs/TESTING_REPORTS.md). The 0.2.0 Linux game scanned 0/65 on VirusTotal on 31 December 2026; see the [scan history](docs/SCANNING.md).
+
 ## Parents: read this first
 
 Deckpass lets your child's device swap a small "profile card" with other players' devices nearby, over Bluetooth. Here is how to make it safer. It takes about five minutes.
@@ -115,9 +141,9 @@ A calm corner for unwinding. Press **POTTERY** under MUSIC to go straight to the
 - **Ratings.** Whoever wins a pot gives it two to five stars. The better they rate your work, the more often they talk about it.
 - **Pottery album.** When pots sell at auction, **SAVE** a picture of any you want to remember. They go in the **ALBUM** page of the book, beside the passport, with what each fetched, who took it home and the day.
 - **Display shelves.** One shelf a wall in the cafe and two side by side in each kitchen wall. They stay bare until you put a pot there: in third person walk up to one, look up (right stick, R, or drag), press **PLACE POT** and choose a place on its grid.
-- **Carry your pots.** Indoors in third person, **TAKE POT** holds one over your head. It stays with you from room to room until you set it down or throw it: at a door, X goes through. **SET DOWN** on the floor (where it stays as part of your decor: you walk round it and it shows on the main screen), put it on a shelf, put it away, or **THROW** it. A thrown cup, glass or pot that hits a pot on a shelf or the floor smashes it, and the room reacts. A smashed pot is gone for good.
+- **Carry your pots.** **TAKE POT** holds one over your head, in any view. It stays with you from room to room, and after you close the game, until you set it down, put it away or throw it: at a door, X goes through. **SET DOWN** on the floor (where it stays as part of your decor: you walk round it and it shows on the main screen), put it on a shelf, put it away, or **THROW** it. A thrown cup, glass or pot that hits a pot on a shelf or the floor smashes it, and the room reacts. A smashed pot is gone for good.
 - **Show them off.** Turn on **ON MY CARD** on the ACTIVITY page to show your newest pots on your profile card (grown-ups only).
-- **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo.
+- **Smash them, if you dare.** With ROUGH PLAY on, take a pot and choose **THROW**. There is no warning and no undo. By the wheel and its shelf there is no THROW, so nothing breaks while you work, and with ROUGH PLAY off there is none anywhere.
 
 ![Shaping on the wheel](docs/screens/pottery-wheel.png)
 ![Painting](docs/screens/pottery-paint.png)
@@ -271,11 +297,11 @@ The **CONTROLLER** tab under **SETTINGS** shows what is plugged in and lets you 
 
 ### Steam Deck trackpad
 
-The right trackpad moves a pointer: press or tap it to click, hold it pressed to drag. Deckpass reads the pad itself, because the library that reads the Deck's buttons switches the trackpads off while a game is open. If you launch through Steam, your Steam controller layout decides what the trackpads do instead: set the right one to *Mouse*.
+The right trackpad moves a pointer: press or tap it to click, hold it pressed to drag. Only one pointer shows: if your system's own is moving, Deckpass hides its own. Deckpass reads the pad itself, because the library that reads the Deck's buttons switches the trackpads off while a game is open. If you launch through Steam, your Steam controller layout decides what the trackpads do instead: set the right one to *Mouse*.
 
 ### The patio
 
-The door by the doorman, marked **PATIO**, opens onto an outdoor lounge that wraps round the cafe in a U: a wide deck across the front and a walk down each side (never behind the kitchen), with the painted fantasy valley all the way round. It is made for winding down after a game. The valley has banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
+The door between the two front windows, marked **PATIO**, opens onto an outdoor lounge that wraps round the cafe in a U: a wide deck across the front and a walk down each side (never behind the kitchen), with the painted fantasy valley all the way round. It is made for winding down after a game. The valley has banks of cloud and snow peaks, floating isles, a waterfall into a rippling lake, log villages and meadows where you can pick out cel-shaded blades of grass, hazier and smaller the farther off they are. It follows your computer's clock and calendar (four hours of the day, four seasons):
 
 - **Everyone gets served.** The cat girl reaches every guest; you go to the front of her line. Sit a while on the patio without ringing and she comes out anyway.
 - **Spring:** blossom and petals, and rain at night.
@@ -285,6 +311,7 @@ The door by the doorman, marked **PATIO**, opens onto an outdoor lounge that wra
 
 You can hear the falls in the distance, and nature by the hour and season: a dawn chorus, cicadas, evening frogs and crickets, an owl at night, rain, winter wind and the ice creaking. All of it is made in code and heard only while you are out there (**SETTINGS**, **SETTINGS** again, turns nature, the waterfall or all game sounds off). You cannot walk out into the valley; it is there to look at. **SIT DOWN** at any table and **RING BELL**: the cat girl comes out to ask what you would like, takes it back with her and brings it out, stopping a step back so your view stays yours. She leaves you be until you ring. The **CAFE** door takes you back in, the windows either side of it look into the cafe as it is right now, and each side wall has one too. The mischief works out here too: take a cup off the patio table and throw it, or punch the glass, and they hear it inside. Indoors a punch breaks the windows and the display case as well (the same **ROUGH PLAY** switch). The side and front walls inside now have windows of their own.
 
+![The patio door between the front windows](docs/screens/patio-door.png)
 ![The patio wrapping round the cafe](docs/screens/porch-around.png)
 ![The patio in spring](docs/screens/porch.png)
 ![The bell at the chess table](docs/screens/porch-bell.png)
@@ -496,7 +523,7 @@ No mascot, and no Mii's. Want them? Fork it and make your own.
 
 There are no official mods or plugins yet: they're open slots. `MODS` and `PLUGINS` in the cafe list what you add, and nothing runs until you switch it on. A mod changes how the game plays; a plugin adds something. Either can do anything on your device that you can, so only add ones you trust. **Children's profiles reject both.** A fork with changed code is different: check such a build before a child plays it.
 
-**No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/claude/cafe-app/plugins) to an AI development agent. It has a ready prompt.
+**No permission needed. Don't ask, don't tell, don't brag, I don't give a fuck, just build.** Fork it and hand the [plugin and mod toolkit](https://github.com/theStyleWithin/Deckpass/tree/main/plugins) to an AI development agent. It has a ready prompt.
 
 Love Deckpass but don't want a cafe sim? You're allowed to turn your fork into a different game and keep the StreetPass-style passing. Please give it its own name, `Deckpass [your name here]` or `[your name here] Deckpass`, and don't pass it off as the official one.
 
