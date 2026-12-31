@@ -560,6 +560,18 @@ Windows testers are really appreciated. If you find bugs, errors, glitches, anyt
 
 Issues are public, so leave out names, addresses and anything else private.
 
+### A word from the developer
+
+I think the main vision of the game is pretty much complete, and I'm quite satisfied with it. It's an appealing, charming and pretty cozy cafe game, and it's very playable. That's what matters to me.
+
+**What's left:**
+- More research, development, testing and fine-tuning to get **deck-passing** working.
+- Checking that the buttons feel right and comfortable.
+- Visual polish.
+- Maybe a few more mini games and cute ideas, without over-packing it.
+
+**About passing.** It has not worked between two real devices yet. I would particularly like to keep it, because the game is called Deckpass. But if we never get it to work, I might take it out, or I might leave it in even though it never works. I'm an individual, not a corporation, so I can handle this game how I please. **Simulated passing** is there as the stand-in. Some players simply won't mind whether the real thing works: they're easy to please with simulated passing and will treat it like the real thing.
+
 ## Download
 
 Get it from the [Releases page](https://github.com/theStyleWithin/Deckpass/releases):
