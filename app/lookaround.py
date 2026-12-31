@@ -91,6 +91,8 @@ class CafeLook(Looking, roam.RoamScreen):
     """LOOK 3D indoors, with BUILD. came_from is the CUSTOM screen, which does the holding."""
     building = False
 
+    place_name = None           # a look round from BUILD, not you walking about
+
     def __init__(self, app, came_from):
         super().__init__(app, came_from)
         self.look_from(came_from)
@@ -393,6 +395,7 @@ class CafeLook(Looking, roam.RoamScreen):
 
 class PatioLook(Looking, porch.PorchScreen):
     angles = PATIO
+    place_name = None           # a look round from CUSTOM, not you walking about
 
     def __init__(self, app, came_from):
         super().__init__(app, came_from.back)

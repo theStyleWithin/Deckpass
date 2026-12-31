@@ -295,6 +295,10 @@ class RoamScreen(View):
     walk = (X0 + 14, X1 - 14, Z0 + 14, Z1 + 20)         # where you can be: x from and to, z from and to
     lens_room = (X0 + 6, X1 - 6, Z0 + 6, Z1 + 190)      # and where the third person camera can
 
+    place_name = "cafe"         # what this room is remembered as
+    seen_place = None           # where you were the frame before
+    resuming = False            # being put back where you left off, which is not a fresh visit
+
     def __init__(self, app, back, guest=None, customer=False):
         """guest: whose cafe you are visiting, or None for your own. customer: come in as a guest does."""
         super().__init__()
@@ -412,7 +416,55 @@ class RoamScreen(View):
         """Free camera: look straight again, from the usual height. You stay where you are."""
         self.horizon, self.height = LEVEL, 110.0
 
+    def note_place(self):
+        """Keep the room and spot you are stood in, and save it once you stop there."""
+        if (not self.place_name or self.guest or self.customer or self.seat or self.leaving or self.hopper.up
+                or getattr(self, "arranging", None)):      # CUSTOM's camera is not you
+            return
+        data = self.app.cafe.data
+        here = {"room": self.place_name, "x": round(self.x, 1), "z": round(self.z, 1)}
+        data["last_place"] = here
+        if here == self.seen_place and here != self.app.cafe.written_place:
+            self.app.save()
+        self.seen_place = here
+
+    def resume(self):
+        """Walk in where you left off: the same room and spot, or the nearest free one."""
+        place = self.app.cafe.data["last_place"]
+        room = place.get("room")
+        if not room:
+            return
+        if room == "kitchen":
+            self.x, self.z = kitchen.DOOR_AT[0], kitchen.DOOR_AT[1] + 20     # so you come back out by its door
+            self.enter_kitchen()
+        elif room == "patio":
+            self.x, self.z = door.AT[0], self.depth(door.AT[1]) - 30
+            self.resuming = True
+            self.step_out()
+            self.resuming = False
+        self.app.screen.stand_at(place["x"], place["z"])
+
+    def hold(self, x, z, was):
+        """Indoors the walls are all there is to it. The patio has more."""
+        return x, z
+
+    def stand_at(self, x, z):
+        """There, unless something stands there now: then the nearest clear floor."""
+        def clear(px, pz):
+            return (self.walk[0] <= px <= self.walk[1] and self.walk[2] <= pz <= self.walk[3]
+                    and self.hold(px, pz, (px, pz)) == (px, pz)
+                    and not any(over(px, pz) for _, over in self.ledges()))
+
+        x, z = clamp(x, *self.walk[:2]), clamp(z, *self.walk[2:])
+        for far in range(0, 640, 8):
+            for n in range(16 if far else 1):
+                px, pz = x + math.cos(n * math.tau / 16) * far, z + math.sin(n * math.tau / 16) * far
+                if clear(px, pz):
+                    self.x, self.z = px, pz
+                    return
+
     def step(self):
+        self.note_place()
         if self.shelving:                       # stood still, looking at the shelf
             self.moving = False
             return
@@ -1290,6 +1342,7 @@ class RoamScreen(View):
             if self.seat:
                 self.stand()
             self.brawl.release(self.floor(), {} if self.guest else self.app.chairs())
+            self.app.save()
             self.app.screen = self.back
         elif name == "view":
             self.cycle()
@@ -2067,6 +2120,7 @@ class RoamScreen(View):
         return says
 
     shelf_room = "cafe"
+    wall_shelves = True         # are there display shelves here to look up at?
     shelving = None             # a shelf's grid is open: which shelf, which place, which pot
 
     def shelves(self, s):

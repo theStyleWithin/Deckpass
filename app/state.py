@@ -388,7 +388,8 @@ def default_state():
             "owned": [], "counter": 0, "gear": [], "cheats": {}, "staff": "npc", "layouts": [None] * SLOTS,
             "pantry": [], "recipes": [], "stamps": [], "awards": [], "notify": False, "antics": {}, "deeds": {}, "nature": True, "falls": True, "clock": "auto", "fast_time": False, "seasonal": True, "effects_off": [], "track_games": True, "played": {}, "gift_day": "", "polish_day": "",
             "kitchen": {}, "dim": 0, "wallet": 0, "takings": 0, "payday": "", "books": {}, "sky": [], "stickers": {}, "porch": porch_default(),
-            "pottery": pottery.default()}
+            "pottery": pottery.default(),
+            "last_place": {}}       # the room you were last walking in and where: {"room", "x", "z"}
 
 
 # tall enough to peep over the counter: these can stand behind it, and it hides their lower half
@@ -460,12 +461,25 @@ def clamp_piece(p):
                       "paint": paint % PAINTS if isinstance(paint, int) else 0}, p)
 
 
+ROOMS_WALKED = ("cafe", "kitchen", "patio")
+
+
+def place_cleaned(saved):
+    """Where you were last stood, or {} if it is anything else. The room checks it against its furniture."""
+    if not isinstance(saved, dict) or saved.get("room") not in ROOMS_WALKED:
+        return {}
+    spot = saved.get("x"), saved.get("z")
+    if not all(type(n) in (int, float) and -3000 < n < 3000 for n in spot):     # NaN fails this too
+        return {}
+    return {"room": saved["room"], "x": float(spot[0]), "z": float(spot[1])}
+
+
 def cleaned(saved):
     """Saved data laid over the defaults, dropping anything that is not the right shape."""
     data = default_state()
     for key, fallback in data.items():
         value = saved.get(key)
-        if key not in ("version", "pieces", "styles", "layouts", "porch", "pottery") and type(value) is type(fallback):
+        if key not in ("version", "pieces", "styles", "layouts", "porch", "pottery", "last_place") and type(value) is type(fallback):
             data[key] = value
     if isinstance(saved.get("pieces"), list):
         data["pieces"] = [clamp_piece(p) for p in saved["pieces"][:200] if valid_piece(p)]
@@ -479,6 +493,7 @@ def cleaned(saved):
                 data["layouts"][n] = [clamp_piece(p) for p in layout[:200] if valid_piece(p)]
     data["porch"] = porch_cleaned(saved.get("porch"))
     data["pottery"] = pottery.cleaned(saved.get("pottery"))
+    data["last_place"] = place_cleaned(saved.get("last_place"))
     if data["kitchen"]:                 # empty until the kitchen is first visited
         import kitchen_layout
         data["kitchen"] = kitchen_layout.cleaned(data["kitchen"])
@@ -550,7 +565,10 @@ class Cafe:
                 pass
             self.data = default_state()
 
+    written_place = None        # the spot that last went to the file, whoever saved it
+
     def save(self):
+        self.written_place = dict(self.data.get("last_place") or {})
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             write_json(self.path, self.data)     # flushed to disk, so a power cut cannot empty it

@@ -518,14 +518,24 @@ class App:
         if not pid:
             return
         if role == "child":
-            family.new_child(self.root, pid)
+            try:
+                family.new_child(self.root, pid)
+            except OSError:         # never leave a child's profile without its locks
+                try:
+                    family.remove(self.root, pid)
+                except OSError:
+                    pass
+                return self.say("COULD NOT SAVE")
         self.enter(pid)
         self.adding = pid
         family.set_active(self.root, before)        # passing stays on whoever last played
         if role == "parent":
             self.me.data["role"] = "parent"         # the tick box starts ticked
-        self.me.save()          # says "not finished", so quitting here leaves nothing behind
-        (family.folder_of(self.root, pid) / family.NEW).touch()
+        if self.save_me():      # says "not finished", so quitting here leaves nothing behind
+            try:
+                (family.folder_of(self.root, pid) / family.NEW).touch()
+            except OSError:
+                self.say("COULD NOT SAVE")
         self.screens = Screens(self.me, on_done=self.close_setup, trusted=True, cancel=self.abandon,
                                wardrobe=self.cafe.data["owned"])
         pygame.key.start_text_input()
@@ -535,7 +545,10 @@ class App:
         pid, self.adding = self.adding, None
         self.chosen = False
         self.cancel_keyboard()
-        family.remove(self.root, pid)
+        try:
+            family.remove(self.root, pid)
+        except OSError:                 # a full disk: the half-made profile waits for a later start
+            pass
         self.open_profile(family.load(self.root)["active"])
         self.chosen = False
         self.screen = PickerScreen(self)
@@ -576,6 +589,8 @@ class App:
             self.running = False
         elif name == "roam" and self.hd_on():
             self.screen = RoamScreen(self, self.screen)
+            self.screen.mayhem.held = pottery.carried(self.cafe.data["pottery"])     # as you left off
+            self.screen.resume()
         elif name == "wardrobe":
             self.screen = WardrobeScreen(self, self.screen)
         elif name == "me":
@@ -1164,6 +1179,15 @@ class App:
         if not self.cafe.save():
             self.say("COULD NOT SAVE")
 
+    def save_me(self):
+        """Save the profile. False, with a message, if the disk will not take it."""
+        try:
+            self.me.save()
+        except OSError:
+            self.say("COULD NOT SAVE")
+            return False
+        return True
+
     # ---- input --------------------------------------------------------------
     def target(self):
         return self.screens or self.screen
@@ -1648,6 +1672,8 @@ def main():
             traylink.ask(data_dir(), "window" if args.windowed else "show")      # it may be in the tray
             print("Deckpass is already open", file=sys.stderr)
             return
+        except OSError as e:
+            raise SystemExit(f"Deckpass cannot write to its data folder, {data_dir()}: {e.strerror}")
     try:
         app = App(data_dir(), windowed=args.windowed, demo=args.demo)
         watch.say("game", "game opened\n" + watch.hello())

@@ -148,3 +148,23 @@ Four testers on build `6e93f0be`: pottery, walking the rooms, profiles and saves
 | Wide furniture is narrower to bump into than it looks | Left as is, so rooms stay walkable |
 | Very full rooms came close to the frame budget on the test machine | Open: needs a Steam Deck |
 | With a mouse alone, a room view can only be left by keys or pad | Open |
+
+## Stress tests before the next build, 31 December 2026
+
+Three teams of AI agents. **No real controller, Steam Deck or Bluetooth hardware was used**, and none of these runs used the finished AppImages. Times are UTC and overlapped.
+
+| Who | How long | What they did |
+|---|---|---|
+| Pottery tester | about 01:38 to 02:10 | Over 100,000 random inputs, repeated throwing and setting down, save and reload |
+| Pottery finetuner | about 01:45 to 02:10 | 4,000 random leave and enter sequences, 400 cafe layouts |
+| Pottery mini boss | about 12 minutes | 6 runs of 2,000 random steps: no pot lost or doubled |
+| Scanner investigator | about 2 minutes | Read the code only |
+| Virus hunt mini boss | two short checks | Game saves no research log; faults on the maintenance tool |
+| Play tester | 01:37 to 01:52 | 25 feature scripts, 36 screens |
+| Crash hunter | 01:39 to 02:11 | Random input with thousands of steps per seed, damaged save files, full and read-only disk, stopping the tool mid-play |
+| Bugs team mini boss | about 7 minutes | Full and read-only disk, hundreds of random screen visits |
+
+**Found and fixed:** a wrong shelf hint and a squeezed line in pottery; four ways a full, read-only or odd data folder crashed the game; a damaged log, a full disk or a second copy breaking Deckpass Maintenance; the tool forgetting a NO choice; on the Steam Deck, two pointers showing at once.
+
+**Still open:** a second copy of the tool can still delete the log if NO is chosen there; in cramped cafe spots a third or fourth pot can share a spot; adding a profile on a full disk does nothing and says nothing.
+

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import card
 import watch
+from version import version
 import state
 import awards
 import clock
@@ -51,6 +52,7 @@ class Passer:
         self.radio = False       # is Bluetooth on, for the tray light
         self.on_visitor = None   # told how many have arrived today
         self.stage = "connect"   # how far the latest meeting got, for the maintenance tool
+        self.version = version()     # of the code this helper is running, not of what is installed now
         self.drops, self.resume, self.fell = 0, 0.0, -1e9     # signal lost, and how long to leave it
 
     def note(self, message):
@@ -191,7 +193,8 @@ class Passer:
 
     # ---- main loop ----------------------------------------------------------
     def status(self, state):
-        write_json(self.root / "status.json", {"state": state, "bluetooth": self.radio, "at": time.time()})
+        write_json(self.root / "status.json",
+                   {"state": state, "bluetooth": self.radio, "at": time.time(), "version": self.version})
 
     async def step(self):
         # whoever opened the game last; or the same place with a new key, after an import

@@ -45,7 +45,7 @@ class WardrobeScreen(View):
         owned = self.owned()
         self.saved = {key: v if looks.has(owned, key, v) else self.saved[key] for key, v in self.wearing.items()}
         self.app.me.data["avatar"] = dict(self.saved)
-        self.app.me.save()
+        self.app.save_me()
 
     def act(self, name, arg=None):
         app, cafe = self.app, self.app.cafe

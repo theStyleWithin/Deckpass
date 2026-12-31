@@ -25,16 +25,21 @@ class Report:
     def helper(self):
         """How passing says it is doing: the status the game already keeps for its tray icon."""
         status = read_json(self.folder / "status.json", {})
-        fresh = time.time() - status.get("at", 0) < 60
+        try:
+            fresh = time.time() - float(status.get("at", 0)) < 60
+        except (TypeError, ValueError, OverflowError):
+            fresh = False                               # not a time: as good as old
         me = read_json(family.active_folder(self.folder) / "profile.json", {})
-        said = (status.get("state") if fresh else "not running", bool(status.get("bluetooth")),
-                (self.folder / "paused").exists(), me.get("passing"), bool(me.get("done")))
+        said = (str(status.get("state"))[:40] if fresh else "not running", bool(status.get("bluetooth")),
+                (self.folder / "paused").exists(), me.get("passing"), bool(me.get("done")),
+                str(status.get("version") or "unknown")[:40] if fresh else None)
         if said == self.state_said:
             return []
         self.state_said = said
-        state, radio, paused, setting, done = said
+        state, radio, paused, setting, done, build = said
         return [f"passing is {state}, Bluetooth {'on' if radio else 'off'}, setting {setting}"
-                f"{' (paused from the tray)' if paused else ''}, set up {done}"]
+                f"{' (paused from the tray)' if paused else ''}, set up {done}"
+                + (f", DECKPASS {build}" if build else "")]
 
     def radio(self, objects):
         """objects: BlueZ's list, as {path: {interface: {name: value}}}."""

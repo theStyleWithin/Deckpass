@@ -60,7 +60,7 @@ SPREAD = ((0, 1.0), (1, .6), (2, .25))      # how much of a push each near ring 
 
 def default():
     return {"draft": None, "two_hands": False, "pots": [], "day": 5, "day_set": "", "last_auction": "", "fans": {},
-            "album": [], "last_sold": []}       # photos kept of pots sold, and the last auction's, to choose from
+            "album": [], "last_sold": [], "carrying": ""}     # album: photos of sold pots; carrying: the pot in your hands
 
 
 def needed(made, kind, key):
@@ -260,6 +260,9 @@ def cleaned(saved):
     for key in ("album", "last_sold"):
         if isinstance(saved.get(key), list):
             data[key] = [p for p in (_photo(item) for item in saved[key][-ALBUM_MOST:]) if p]
+    held = saved.get("carrying")        # only ever one of your own pots that is not waiting to be sold
+    if any(p["id"] == held and p["where"] != "crate" for p in data["pots"]):
+        data["carrying"] = held
     fans = saved.get("fans")
     if isinstance(fans, dict):
         for who, kept in list(fans.items())[:20]:
@@ -386,11 +389,28 @@ def _find(data, pot_id):
 OUT = ("rail", "floor")             # set out on the patio as decoration
 
 
+def pick_up(data, pot_id):
+    """In your hands until it is stood somewhere, crated, sold or broken."""
+    data["carrying"] = pot_id
+
+
+def carried(data):
+    """The pot you were last holding, or None."""
+    pot = _find(data, data.get("carrying"))
+    return pot if pot and pot["where"] != "crate" else None
+
+
+def _let_go(data, pot_id):
+    if data.get("carrying") == pot_id:
+        data["carrying"] = ""
+
+
 def place(data, pot_id, where, x, z):
     """Set a kept pot on the patio rail or on the deck."""
     pot = next((p for p in data["pots"] if p["id"] == pot_id), None)
     if pot is None or where not in OUT:
         return False
+    _let_go(data, pot_id)
     pot.update(where=where, x=float(x), z=float(z))
     pot.pop("wall", None)
     pot.pop("floor", None)
@@ -401,6 +421,7 @@ def set_where(data, pot_id, where):
     pot = _find(data, pot_id)
     if pot is None or where not in ("shelf", "crate"):
         return False
+    _let_go(data, pot_id)
     pot["where"] = where
     pot.pop("wall", None)
     pot.pop("floor", None)
@@ -412,6 +433,7 @@ def stand_on_wall(data, pot_id, room, shelf, place):
     pot = _find(data, pot_id)
     if pot is None:
         return False
+    _let_go(data, pot_id)
     pot.update(where="shelf", wall=[room, shelf, place])
     pot.pop("floor", None)
     return True
@@ -422,6 +444,7 @@ def stand_on_floor(data, pot_id, room, x, z):
     pot = _find(data, pot_id)
     if pot is None:
         return False
+    _let_go(data, pot_id)
     pot.update(where="shelf", floor=[room, float(x), float(z)])
     pot.pop("wall", None)
     return True
@@ -438,6 +461,7 @@ def remove(data, pot_id):
     """Smashed: gone for good."""
     pot = _find(data, pot_id)
     if pot is not None:
+        _let_go(data, pot_id)
         data["pots"].remove(pot)
     return pot
 

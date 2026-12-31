@@ -173,11 +173,18 @@ def set_down(screen):
     """Stand the pot in your hands a step ahead of you."""
     pot = screen.mayhem.held
     yaw = screen.camera()[3] + (math.pi if screen.mode == "third" and screen.toward else 0)
-    x = roam.clamp(screen.x + math.sin(yaw) * 34, roam.X0 + 16, roam.X1 - 16)
-    z = roam.clamp(screen.z - math.cos(yaw) * 34, roam.Z0 + 16, screen.end - 16)
-    if screen.shelf_room == "cafe" and roam.COUNTER_X[0] - 8 < x < roam.COUNTER_X[1] + 8 \
-            and roam.COUNTER_BACK - 8 < z < roam.COUNTER_FRONT + 8:
-        x, z = screen.x, screen.z               # not inside the counter: at your feet instead
+    fx, fz = math.sin(yaw), -math.cos(yaw)
+    others = [p["floor"][1:] for p in on_floor(screen.app.cafe.data, screen.shelf_room) if p["id"] != pot["id"]]
+    spots = []          # every one of them within lifting reach, the best first
+    for ahead, aside in ((34, 0), (34, 30), (34, -30), (4, 40), (4, -40), (-34, 0), (-30, 30), (-30, -30), (0, 0)):
+        x = roam.clamp(screen.x + fx * ahead - fz * aside, roam.X0 + 16, roam.X1 - 16)
+        z = roam.clamp(screen.z + fz * ahead + fx * aside, roam.Z0 + 16, screen.end - 16)
+        if screen.shelf_room == "cafe" and roam.COUNTER_X[0] - 8 < x < roam.COUNTER_X[1] + 8 \
+                and roam.COUNTER_BACK - 8 < z < roam.COUNTER_FRONT + 8:
+            x, z = screen.x, screen.z               # not inside the counter: at your feet instead
+        spots.append((x, z))
+    # the first place with no pot on it already; if every one is taken, straight ahead
+    x, z = next((at for at in spots if all(math.dist(at, o) >= 26 for o in others)), spots[0])
     pottery.stand_on_floor(screen.app.cafe.data["pottery"], pot["id"], screen.shelf_room, x, z)
     screen.mayhem.held = None
     screen.app.save()
@@ -222,7 +229,7 @@ def looked_at(screen):
 
 def wants_look(screen):
     """By a shelf with a pot to put there, but looking straight ahead: say how."""
-    return may(screen) and near(screen) is not None and looked_at(screen) is None \
+    return screen.wall_shelves and may(screen) and near(screen) is not None and looked_at(screen) is None \
         and bool(isinstance(screen.mayhem.held, dict) or waiting(screen.app.cafe.data))
 
 
@@ -264,6 +271,7 @@ def act(screen, name):
     if name == "pot_take" and may(screen) and not screen.mayhem.held and to_take(screen):
         pot = to_take(screen)
         pottery.take_down(data, pot["id"])
+        pottery.pick_up(data, pot["id"])
         screen.mayhem.held = pot
         screen.app.save()
     elif name == "pot_down" and own(screen) and isinstance(screen.mayhem.held, dict):

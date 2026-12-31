@@ -407,6 +407,8 @@ class PorchRoom(roam.Room):
 
 class PorchScreen(roam.RoamScreen):
     deep = False
+    place_name = "patio"
+    wall_shelves = False        # the patio's pot shelf is its own thing
     way = "HOME: THE SIGNPOST"
     lost = "THE WAY HOME IS BY THE SIGNPOST"
     walk = (LEFT + 14, RIGHT - 14, RAIL + 14, END - 14)
@@ -422,7 +424,7 @@ class PorchScreen(roam.RoamScreen):
         self.room, self.room_of = None, None
         self.lay()
         self.clocked, self.out, self.still = None, 0.0, 0.0
-        if not self.guest:
+        if not (self.guest or back.resuming):
             app.cafe.count("porch_visits")
         self.picture = pygame.Surface((W, H), pygame.SRCALPHA)     # see-through wherever the view is
         self.coming = None              # [item, frames] while she is bringing it out
@@ -636,6 +638,11 @@ class PorchScreen(roam.RoamScreen):
 
     def held_pot(self):
         return self.mayhem.held if isinstance(self.mayhem.held, dict) else None
+
+    def keep_hold(self):
+        """Saved at once, so closing the game does not take it out of your hands."""
+        pottery.pick_up(self.app.cafe.data["pottery"], self.mayhem.held["id"])
+        self.app.save()
 
     def out_pots(self):
         held = self.held_pot()
@@ -1092,8 +1099,10 @@ class PorchScreen(roam.RoamScreen):
             self.set_pot(name[4:])
         elif name == "grab_out" and not self.mayhem.held and self.nearest_out():
             self.mayhem.held = self.nearest_out()
+            self.keep_hold()
         elif name == "grab_pot" and not self.mayhem.held and self.shelf_pots():
             self.mayhem.held = self.shelf_pots()[-1]
+            self.keep_hold()
         elif name == "stars" and not self.seat and self.near_telescope():
             self.drag = self.pressed = None
             self.picking = False

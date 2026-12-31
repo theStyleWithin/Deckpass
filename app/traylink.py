@@ -41,7 +41,10 @@ def asked(folder):
     if not path.exists():
         return None
     saved = _fresh(folder, "window.cmd", 30)
-    path.unlink(missing_ok=True)
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        return None                 # it cannot be taken, so it is not obeyed over and over
     return saved["ask"] if saved and saved.get("ask") in ASKS else None
 
 
@@ -51,7 +54,10 @@ def cafe_says(folder, hidden, quiet):
 
 def cafe_gone(folder):
     for name in ("window.json", "window.cmd"):
-        (Path(folder) / name).unlink(missing_ok=True)
+        try:
+            (Path(folder) / name).unlink(missing_ok=True)
+        except OSError:
+            pass                    # read-only, or a folder where the file should be
 
 
 def cafe(folder):

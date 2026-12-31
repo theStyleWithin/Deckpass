@@ -1291,7 +1291,7 @@ class PotteryScreen(View):
             self.big(SIDE + (i % 2) * 76, 211 + (i // 2) * 33, 72, label,
                      TEAL if name == self.brush else WOOD, "brush", name, h=29)
             if pottery.needed(self.made(), "brush", name):
-                padlock(s, SIDE + (i % 2) * 76 + 60, 217 + (i // 2) * 33)
+                padlock(s, SIDE + (i % 2) * 76 + 63, 217 + (i // 2) * 33)
         self.big(SIDE, 312, 72, "FILL ALL", ROSE, "all", h=29)
         self.big(SIDE + 76, 312, 72, "UNDO", BTN, "undo", h=29)
         self.big(8, 350, 112, "< BACK", BTN, "back", h=28)

@@ -224,7 +224,7 @@ The other patio table has your game journal on it, by one of its chairs: sit the
 
 A **separate program** for researching the StreetPass revival on PC hardware. It is its own AppImage, **Deckpass-Maintenance**, not part of the game: the game keeps no record of its own.
 
-Run it beside Deckpass and press **START RECORDING**. While you play, it records what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio could see, and crashes. It stops by itself after ten minutes. You can leave out what kind of device this is, and which system it runs.
+Run it beside Deckpass and press **START RECORDING**. While you play, it records what passing does: **PASS = TRUE** or **PASS = FALSE**, the step where it stopped, what the radio could see, and crashes. It stops by itself after ten minutes. You can leave out what kind of device this is, and which system it runs, and it remembers your choice.
 
 It keeps one small compressed file (`debug-log-steam-deck.txt.gz`, `debug-log-pc.txt.gz`, or plain `debug-log.txt.gz` if you leave the device type out) in the game's data folder, `~/.local/share/deckpass/`. It has no names, games, plans or journal, and Bluetooth addresses are blanked. Nothing is sent anywhere: attach it to a bug report yourself, and delete it when you like.
 

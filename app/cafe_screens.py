@@ -1623,7 +1623,7 @@ class BookScreen(View):
             self.moments = (int(getattr(self, "moments", 0)) + 1) % 3      # people, moments, pottery
         elif name in ("share_record", "share_pots"):
             self.app.me.data[name] = not self.app.me.data[name]
-            self.app.me.save()
+            self.app.save_me()
             self.app.publish()
         elif name == "sound":
             awards.switch_sound(self.app.root)
@@ -1805,7 +1805,7 @@ class BookScreen(View):
         if page == 2:
             return pottery_table(s, self.app.cafe.data)
         antics_table(s, self.app.cafe.data["antics"], 92)
-        text(s, 116, 310, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
+        text(s, 116, 300, "HOLD TO LIFT. PUNCH FROM THE CAMERA.", WOOD)
         text(s, 116, 340, "SAVED ON THIS DEVICE.", WOOD)
 
     def draw_profit(self, s):
@@ -2085,7 +2085,7 @@ class OptionsScreen(View):
             if not self.app.rough_permitted():
                 return self.app.say("A PARENT HAS TO ALLOW IT")
             self.app.me.data["rough"] = not self.app.me.data["rough"]
-            self.app.me.save()
+            self.app.save_me()
         elif name == "fast":
             data = self.app.cafe.data
             data["fast_time"] = not data["fast_time"]
@@ -2488,7 +2488,7 @@ class LayoutScreen(View):
         if name == "share":
             d = self.app.me.data
             d["share_cafe"] = not d["share_cafe"]
-            self.app.me.save()
+            self.app.save_me()
             self.app.publish()
             return
         if name == "keep":

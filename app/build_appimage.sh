@@ -92,6 +92,8 @@ if [ -n "${DECKPASS_TOOL:-}" ]; then
 else
 mkdir -p AppDir/app/music
 cp "$repo"/app/*.py "$repo"/app/gamecontrollerdb.txt AppDir/app/
+# Windows-only parts of the game stay out
+rm AppDir/app/{winpassing,winshell,winstart,wintray}.py
 git -C "$repo" describe --tags > AppDir/app/RELEASE 2>/dev/null || rm -f AppDir/app/RELEASE  
 cp "$repo"/assets/music/*.mp3 AppDir/app/music/
 mkdir -p AppDir/app/hd
